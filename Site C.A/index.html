@@ -45,8 +45,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
 <link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="any" href="Logo.png">
+<link rel="apple-touch-icon" href="Logo.png">
 <meta name="theme-color" content="#0056b3">
 <script>
   try {
@@ -199,13 +199,14 @@
 
 <!-- Ekran Chajman / Splash Screen Style Samsung Good Lock -->
 <div id="splash-screen" class="goodlock-splash">
-    <div class="splash-card">
-        <img src="icon-192.png" alt="Logo Competence Academy" class="splash-logo"
-             onerror="this.onerror=null; this.src='Logo.png'; this.classList.add('fallback-logo');">
-    </div>
-    <h2 class="splash-title">COMPETENCE ACADEMY</h2>
-    <div class="splash-loader-bar">
-        <div class="splash-loader-progress"></div>
+    <div class="splash-content">
+        <div class="splash-card">
+            <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
+        </div>
+        <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
+        <div class="splash-loader-bar">
+            <div class="splash-loader-progress"></div>
+        </div>
     </div>
 </div>
 
@@ -256,24 +257,39 @@
     applyHomeTheme(document.documentElement.dataset.theme !== "dark" ? "dark" : "light", true);
   }
 
-  /* REGLAGE MENUBAR MOBIL */
-  function toggleMenu(){
+  function setMenuOpen(isOpen) {
     const navLinks = document.getElementById("nav-links");
-    const menuIcon = document.getElementById("menu-btn");
-    
-    navLinks.classList.toggle("active");
-    
-    if(navLinks.classList.contains("active")){
-      menuIcon.innerHTML = "✖";
-    } else {
-      menuIcon.innerHTML = "☰";
-    }
+    const menuButton = document.getElementById("menu-btn");
+    if (!navLinks || !menuButton) return;
+
+    navLinks.classList.toggle("active", isOpen);
+    menuButton.setAttribute("aria-expanded", String(isOpen));
+    menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+    menuButton.innerHTML = isOpen
+      ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
+      : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+  }
+
+  function toggleMenu() {
+    const navLinks = document.getElementById("nav-links");
+    setMenuOpen(!navLinks?.classList.contains("active"));
   }
 
   document.addEventListener("DOMContentLoaded", function() {
     applyHomeTheme(document.documentElement.dataset.theme, false);
     const themeToggle = document.getElementById("theme-toggle");
     if (themeToggle) themeToggle.addEventListener("click", toggleHomeTheme);
+    const menuButton = document.getElementById("menu-btn");
+    const navLinks = document.getElementById("nav-links");
+    if (menuButton) menuButton.addEventListener("click", toggleMenu);
+    if (navLinks) {
+      navLinks.addEventListener("click", (event) => {
+        if (event.target.closest("a")) setMenuOpen(false);
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    });
   });
 
   async function envoyerFormulaire(event) {
@@ -477,112 +493,107 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <body>
 
-<nav class="navbar">
+<nav class="navbar" aria-label="Navigation du site">
   <div class="logo">
-    <img src="icon-192.png" alt="Logo Competence Academy"
-         onerror="this.onerror=null; this.src='Logo.png'; this.classList.add('fallback-logo');">
+    <img src="Logo.png" alt="Logo Competence Academy">
   </div>
 
   <ul class="nav-links" id="nav-links" tabindex="0" aria-label="Navigation principale">
-    <li><a href="#" data-label="Accueil" aria-label="Accueil" title="Accueil"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Accueil</span></a></li>
-    <li><a href="En savoir plus sur l'entreprise.html" data-label="Notre histoire" aria-label="Notre histoire" title="Notre histoire"><i class="fa-solid fa-landmark" aria-hidden="true"></i><span>Notre histoire</span></a></li>
-    <li><a href="#notre-vision" data-label="Notre Vision" aria-label="Notre Vision" title="Notre Vision"><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span>Notre vision</span></a></li>
-    <li><a href="#formations" data-label="Nos cours" aria-label="Nos cours" title="Nos cours"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Nos cours</span></a></li>
-    <li><a href="#why-choose-us" data-label="Pourquoi nous choisir" aria-label="Pourquoi nous choisir" title="Pourquoi nous choisir"><i class="fa-solid fa-star" aria-hidden="true"></i><span>Pourquoi nous choisir</span></a></li>
-    <li><a href="#founders" data-label="Nos fondateurs" aria-label="Nos fondateurs" title="Nos fondateurs"><i class="fa-solid fa-users" aria-hidden="true"></i><span>Fondateurs</span></a></li>
-    <li><a href="Cours en Ligne.html" data-label="Cours en ligne" aria-label="Cours en ligne" title="Cours en ligne"><i class="fa-solid fa-circle-play" aria-hidden="true"></i><span>Cours en ligne</span></a></li>
-    <li><a href="resultats.html" data-label="Résultats" aria-label="Résultats" title="Résultats"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><span>Résultats</span></a></li>
-    <li><a href="#Contact" data-label="Contact" aria-label="Contact" title="Contact"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Contact</span></a></li>
+    <li><a href="#accueil" aria-label="Accueil"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Accueil</span></a></li>
+    <li><a href="#formations" aria-label="Nos cours"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Nos cours</span></a></li>
+    <li><a href="Cours en Ligne.html" aria-label="Cours en ligne"><i class="fa-solid fa-laptop" aria-hidden="true"></i><span>Cours en ligne</span></a></li>
+    <li><a href="inscription.html" aria-label="Inscription"><i class="fa-solid fa-user-pen" aria-hidden="true"></i><span>Inscription</span></a></li>
+    <li><a href="#Contact" aria-label="Contact"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Contact</span></a></li>
   </ul>
 
   <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Passer au mode sombre" aria-pressed="false" title="Passer au mode sombre">
     <i class="fa-solid fa-moon" aria-hidden="true"></i>
   </button>
 
-  <div class="menu-icon" id="menu-btn" onclick="toggleMenu()">
-    ☰
-  </div>
+  <button class="menu-icon" id="menu-btn" type="button" aria-label="Ouvrir le menu" aria-controls="nav-links" aria-expanded="false">
+    <i class="fa-solid fa-bars" aria-hidden="true"></i>
+  </button>
 </nav>
 
 
-<header class="hero-section">
+<header class="hero-section" id="accueil">
     <div class="hero-slider" id="heroSlider">
         
         <div class="slide active">
-            <img src="Slider/IMG_9721.jpg" alt="Slide 1" class="slide-img">
+            <img src="Slider/IMG_5856.jpg" alt="Étudiants de Competence Academy en formation" class="slide-img slide-featured-img">
             <div class="slide-info">
                 <h2>Formations Pratiques & Professionnelles</h2>
                 <div class="slide-tagline">Apprendre • Pratiquer • Réussir</div>
                 <p>Développez des compétences réelles pour propulser votre avenir.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
 
         <div class="slide">
-            <img src="Slider/IMG_9828.jpg" alt="Slide 2" class="slide-img">
+            <img src="Slider/IMG_9828.jpg" alt="Étudiants en apprentissage des outils informatiques" class="slide-img">
             <div class="slide-info">
                 <h2>Informatique Bureautique</h2>
                 <div class="slide-tagline">Maîtriser • Organiser • Progresser</div>
                 <p>Maîtrisez Word, Excel, PowerPoint et les outils numériques essentiels.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
 
          <div class="slide">
-            <img src="Slider/IMG_9827.jpg" alt="Slide 3" class="slide-img">
+            <img src="Slider/IMG_9827.jpg" alt="Formation pratique en photographie professionnelle" class="slide-img">
             <div class="slide-info">
                 <h2>Photographie Professionnelle</h2>
                 <div class="slide-tagline">Observer • Créer • Capturer</div>
                 <p>Capturez chaque instant avec technique et créativité.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
 
          <div class="slide">
-            <img src="Slider/IMG_9729.jpg" alt="Slide 4" class="slide-img">
+            <img src="Slider/IMG_9729.jpg" alt="Équipe en tournage vidéo et création de contenu" class="slide-img">
             <div class="slide-info">
                 <h2>Vidéographie & Montage Vidéo</h2>
                 <div class="slide-tagline">Filmer • Raconter • Inspirer</div>
                 <p>Créez des contenus captivants pour le monde moderne.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
 
 
          <div class="slide">
-            <img src="Slider/IMG_9824.jpg" alt="Slide 5" class="slide-img">
+            <img src="Slider/IMG_9824.jpg" alt="Création graphique réalisée en formation d'infographie" class="slide-img">
             <div class="slide-info">
                 <h2>Infographie Créative</h2>
                 <div class="slide-tagline">Imaginer • Concevoir • Innover</div>
                 <p>Créez des graphismes percutants et engageants pour votre communication.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
 
          <div class="slide">
-            <img src="Slider/IMG_9784.jpg" alt="Slide 5" class="slide-img">
+            <img src="Slider/IMG_9784.jpg" alt="Communauté des étudiants de Competence Academy" class="slide-img">
             <div class="slide-info">
                 <h2>Rejoignez la Famille COMPETENCE ACADEMY</h2>
                 <div class="slide-tagline">Se former • Grandir • S'épanouir</div>
                 <p>Inscrivez-vous dès aujourd'hui et développez votre potentiel.</p>
                 <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'inscrire en ligne</a>
-                    <a href="#formations" class="btn-decouvrir btn-decouvrir-secondary">Découvrir nos formations</a>
+                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
+                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
                 </div>
             </div>
         </div>
@@ -599,7 +610,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
 <section class="about-academy" id="a-propos">
     <div class="about-academy-visual">
-        <img src="Slider/IMG_9721.jpg" alt="Étudiants de Competence Academy en formation">
+        <img src="Slider/IMG_9721.jpg" alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy">
         <div class="about-academy-features" aria-label="Nos engagements">
             <div>
                 <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
@@ -629,16 +640,16 @@ document.addEventListener("DOMContentLoaded", () => {
 </section>
 
 <section class="vision-section" id="notre-vision">
-    <h2 class="section-title">Bâtir l'Avenir par l'Excellence et l'Innovation Technologique.</h2>
-    <p class="section-intro">Chez Competence Academy, nous transformons le potentiel en expertise. Notre mission est de former une nouvelle génération de leaders et de professionnels qualifiés dans les technologies de l'information, la gestion réseau, les énergies renouvelables et la création numérique.</p>
+    <h2 class="section-title">Révéler le potentiel par le numérique</h2>
+    <p class="section-intro">Notre vision est de rendre les compétences technologiques et créatives accessibles, concrètes et utiles au développement professionnel en Haïti.</p>
 
-    <h3 class="vision-commitments-title">NOS ENGAGEMENT CLÉS</h3>
+    <h3 class="vision-commitments-title">Nos engagements clés</h3>
     <ul class="vision-commitments">
-        <li><img src="Logo.png" alt=""><span><strong>Formations Pratiques &amp; Modernes :</strong> Des programmes conçus pour répondre directement aux exigences du marché du travail.</span></li>
-        <li><img src="Logo.png" alt=""><span><strong>Apprentissage Hybride &amp; Flexible :</strong> Une plateforme numérique avancée accessible partout, avec des parcours interactifs et des certifications reconnues.</span></li>
-        <li><img src="Logo.png" alt=""><span><strong>Inclusion &amp; Opportunités :</strong> Un accès démocratisé à des compétences de pointe pour propulser votre carrière et vos projets entrepreneurs.</span></li>
+        <li><i class="fa-solid fa-laptop-code" aria-hidden="true"></i><span><strong>Apprendre par la pratique</strong><span>Des exercices et projets concrets pour transformer chaque notion en savoir-faire.</span></span></li>
+        <li><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span><strong>Suivre les évolutions du secteur</strong><span>Des parcours ancrés dans les outils et méthodes utilisés aujourd'hui.</span></span></li>
+        <li><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Ouvrir des opportunités</strong><span>Un accompagnement qui aide chacun à progresser et à construire son avenir professionnel.</span></span></li>
     </ul>
-    <p class="vision-call-to-action">Inscrivez-vous aujourd'hui et prenez en main votre avenir professionnel.</p>
+    <p class="vision-call-to-action">Une pédagogie tournée vers l'autonomie, la confiance et l'insertion professionnelle.</p>
 </section>
 
   <!-- Section Cours -->
@@ -845,7 +856,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="founder-card">
             <div class="founder-img-wrapper">
                 <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis">
-                <span class="badge-star"><i class="fa-solid fa-star"></i> CEO</span>
+                <span class="badge-star"><i class="fa-solid fa-star" aria-hidden="true"></i> CEO</span>
             </div>
             <div class="founder-info">
                 <h3>WERDY WENDESKY LOUIS</h3>
@@ -860,7 +871,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="founder-card">
             <div class="founder-img-wrapper">
                 <img src="Founders/PGD.jpg" alt="Bermhann Beus">
-                <span class="badge-star"><i class="fa-solid fa-code"></i> PDG</span>
+                <span class="badge-star"><i class="fa-solid fa-code" aria-hidden="true"></i> PDG</span>
             </div>
             <div class="founder-info">
                 <h3>BERMHANN BEUS</h3>
@@ -874,7 +885,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <div class="founder-card">
             <div class="founder-img-wrapper">
                 <img src="Founders/Pouchy.jpg" alt="Pouchy Charles">
-                <span class="badge-star"><i class="far fa-chart-bar"></i> DIR. GÉNÉRAL</span>
+                <span class="badge-star"><i class="far fa-chart-bar" aria-hidden="true"></i> DIR. GÉNÉRAL</span>
             </div>
             <div class="founder-info">
                 <h3>POUCHY CHARLES</h3>
@@ -887,8 +898,8 @@ document.addEventListener("DOMContentLoaded", () => {
         
         <div class="founder-card">
             <div class="founder-img-wrapper">
-                <img src="Founders/IMG-20260624-WA0028.jpg" alt="Nom du quatrième">
-                <span class="badge-star"><i class="fa-solid fa-camera"></i> ASSISTANT</span>
+                <img src="Founders/IMG-20260624-WA0028.jpg" alt="Lova Production, photographe et producteur visuel de Competence Academy">
+                <span class="badge-star"><i class="fa-solid fa-camera" aria-hidden="true"></i> ASSISTANT</span>
             </div>
             <div class="founder-info">
                 <h3>LOVA PRODUCTION</h3>
@@ -1109,6 +1120,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
     <nav class="footer-link-group" aria-label="Entreprise">
       <h2>Entreprise</h2>
+      <a href="#notre-vision">Notre vision</a>
+      <a href="#why-choose-us">Pourquoi nous choisir</a>
+      <a href="#founders">Nos fondateurs</a>
       <a href="En savoir plus sur l'entreprise.html">En savoir plus sur l'entreprise</a>
       <a href="#Contact">Contact</a>
       <a href="mailto:competenceacademy34@gmail.com?subject=Rejoindre%20l%27%C3%A9quipe">Rejoindre l'équipe</a>
