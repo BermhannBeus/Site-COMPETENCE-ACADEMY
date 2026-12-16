@@ -3,7 +3,8 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Inscription - Competence Academy</title>
+    <title>COMPETENCE ACADEMY</title>
+    <link rel="icon" type="image/png" sizes="any" href="Logo.png">
     <link rel="stylesheet" href="inscription.css">
 </head>
 <body>
@@ -68,11 +69,35 @@
                         </div>
                         <div class="field">
                             <label for="phone">Téléphone principal *</label>
-                            <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="(509) 000-0000" required>
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="phoneCountryDial" name="phoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone principal" aria-autocomplete="list" aria-expanded="false" aria-controls="phoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="phoneCountry" name="phoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="phoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="30" placeholder="0000-0000" data-phone-input="phoneCountryDial" required>
+                            </div>
+                            <small class="phone-hint">Saisissez le numéro local ou un numéro international commençant par +.</small>
                         </div>
                         <div class="field">
                             <label for="secondaryPhone">Téléphone secondaire</label>
-                            <input id="secondaryPhone" name="secondaryPhone" type="tel" maxlength="30" placeholder="(509) 000-0000">
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="secondaryPhoneCountryDial" name="secondaryPhoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone secondaire" aria-autocomplete="list" aria-expanded="false" aria-controls="secondaryPhoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="secondaryPhoneCountry" name="secondaryPhoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="secondaryPhoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="secondaryPhone" name="secondaryPhone" type="tel" maxlength="30" placeholder="0000-0000" data-phone-input="secondaryPhoneCountryDial">
+                            </div>
+                            <small class="phone-hint">Saisissez le numéro local ou un numéro international commençant par +.</small>
                         </div>
                         <div class="field">
                             <label for="educationLevel">Niveau d'études *</label>
@@ -122,7 +147,19 @@
                         </div>
                         <div class="field">
                             <label for="emergencyPhone">Téléphone *</label>
-                            <input id="emergencyPhone" name="emergencyPhone" type="tel" maxlength="30" required>
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="emergencyPhoneCountryDial" name="emergencyPhoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone d'urgence" aria-autocomplete="list" aria-expanded="false" aria-controls="emergencyPhoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="emergencyPhoneCountry" name="emergencyPhoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="emergencyPhoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="emergencyPhone" name="emergencyPhone" type="tel" maxlength="30" placeholder="0000-0000" data-phone-input="emergencyPhoneCountryDial" required>
+                            </div>
+                            <small class="phone-hint">Saisissez le numéro local ou un numéro international commençant par +.</small>
                         </div>
                     </div>
                 </section>
@@ -199,6 +236,7 @@
         </section>
     </div>
 </main>
+<script src="phone-countries.js"></script>
 <script>
     const form = document.getElementById('registrationForm');
     const submitButton = document.getElementById('submitButton');
@@ -210,6 +248,22 @@
     const downloadPendingPdfButton = document.getElementById('downloadPendingPdfButton');
     const draftKey = 'competence-academy-registration-draft';
     const pendingKey = 'competence-academy-registration-payment';
+    const phoneCountryEntries = window.registrationPhoneCountryData
+        .split(',')
+        .map((entry) => {
+            const [countryCode, dialCode] = entry.split(':');
+            return { countryCode, dialCode };
+        });
+    const phoneCountryNames = typeof Intl.DisplayNames === 'function'
+        ? new Intl.DisplayNames(['fr'], { type: 'region' })
+        : null;
+    const preferredPhoneCountryNames = {
+        HT: 'Haïti',
+        US: 'États-Unis',
+        DO: 'République dominicaine',
+        JM: 'Jamaïque',
+        GB: 'Royaume-Uni'
+    };
     const apiBase = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000'
         : 'https://site-competence-academy-backend.onrender.com';
@@ -217,6 +271,248 @@
     const currentYear = new Date().getFullYear();
     const birthDateInput = document.getElementById('birthDate');
     birthDateInput.max = `${currentYear}-12-31`;
+
+    function countryFlag(countryCode) {
+        return Array.from(countryCode.toUpperCase(), (letter) =>
+            String.fromCodePoint(127397 + letter.charCodeAt(0))
+        ).join('');
+    }
+
+    function phoneCountryName(countryCode) {
+        return preferredPhoneCountryNames[countryCode]
+            || phoneCountryNames?.of(countryCode)
+            || countryCode;
+    }
+
+    function normalizedDialCode(value) {
+        const digits = value.replace(/\D/g, '');
+        return digits ? `+${digits}` : '';
+    }
+
+    function syncPhoneCountryDisplay(picker, country) {
+        const flag = picker.querySelector('[data-phone-flag]');
+        const name = picker.querySelector('[data-phone-country-name]');
+        const countryCodeInput = picker.querySelector('[data-phone-country]');
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        flag.textContent = countryFlag(country.countryCode);
+        name.textContent = phoneCountryName(country.countryCode);
+        name.title = name.textContent;
+        countryCodeInput.value = country.countryCode;
+        dialInput.setAttribute('aria-valuetext',
+            `${countryFlag(country.countryCode)} ${country.dialCode} ${phoneCountryName(country.countryCode)}`.trim());
+    }
+
+    function matchingDialCountry(value, picker) {
+        const dialCode = normalizedDialCode(value);
+        if (!dialCode) return null;
+        return phoneCountryEntries.find((entry) =>
+            entry.dialCode === dialCode
+            && entry.countryCode === picker.querySelector('[data-phone-country]').value
+        ) || phoneCountryEntries.find((entry) => entry.dialCode === dialCode) || null;
+    }
+
+    function phoneCountryFromInternationalInput(value, picker) {
+        const internationalNumber = value.match(/^(?:\+|00)\s*([\d\s().-]+)/);
+        if (!internationalNumber) return null;
+        const numberDigits = internationalNumber[1].replace(/\D/g, '');
+        return phoneCountryEntries
+            .filter((entry) => entry.dialCode && numberDigits.startsWith(entry.dialCode.replace(/\D/g, '')))
+            .sort((first, second) => second.dialCode.length - first.dialCode.length
+                || Number(second.countryCode === picker.querySelector('[data-phone-country]').value)
+                    - Number(first.countryCode === picker.querySelector('[data-phone-country]').value))[0] || null;
+    }
+
+    function renderPhoneCountryOptions(picker, query = '') {
+        const list = picker.querySelector('.phone-country-options');
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        const normalizedQuery = query.trim().toLocaleLowerCase('fr');
+        const queryDigits = query.replace(/\D/g, '');
+        const matches = phoneCountryEntries.filter((entry) => {
+            const name = phoneCountryName(entry.countryCode).toLocaleLowerCase('fr');
+            return !normalizedQuery
+                || name.includes(normalizedQuery)
+                || entry.countryCode.toLocaleLowerCase('fr').includes(normalizedQuery)
+                || (queryDigits && entry.dialCode.replace(/\D/g, '').startsWith(queryDigits));
+        });
+
+        list.replaceChildren();
+        matches.forEach((entry) => {
+            const option = document.createElement('button');
+            const formattedDialCode = entry.dialCode.replace(/^\+1(\d{3})$/, '+1-$1');
+            option.className = 'phone-country-option';
+            option.type = 'button';
+            option.role = 'option';
+            option.setAttribute('aria-selected',
+                String(entry.countryCode === picker.querySelector('[data-phone-country]').value));
+            option.dataset.countryCode = entry.countryCode;
+            option.dataset.dialCode = entry.dialCode;
+            const flag = document.createElement('span');
+            const dial = document.createElement('span');
+            const name = document.createElement('span');
+            flag.className = 'phone-country-option-flag';
+            flag.setAttribute('aria-hidden', 'true');
+            flag.textContent = countryFlag(entry.countryCode);
+            dial.className = 'phone-country-option-dial';
+            dial.textContent = formattedDialCode || '—';
+            name.className = 'phone-country-option-name';
+            name.textContent = phoneCountryName(entry.countryCode);
+            option.append(flag, dial, name);
+            list.appendChild(option);
+        });
+
+        if (!matches.length) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'phone-country-empty';
+            emptyMessage.textContent = 'Aucun pays correspondant';
+            list.appendChild(emptyMessage);
+        }
+        list.hidden = false;
+        dialInput.setAttribute('aria-expanded', 'true');
+        positionPhoneCountryOptions(picker);
+    }
+
+    function positionPhoneCountryOptions(picker) {
+        const list = picker.querySelector('.phone-country-options');
+        if (list.hidden) return;
+        const viewportWidth = document.documentElement.clientWidth;
+        const horizontalMargin = 12;
+        const listWidth = Math.min(300, viewportWidth - horizontalMargin * 2);
+        const pickerLeft = picker.getBoundingClientRect().left;
+        const leftOffset = Math.max(
+            horizontalMargin - pickerLeft,
+            Math.min(0, viewportWidth - horizontalMargin - listWidth - pickerLeft)
+        );
+        list.style.width = `${listWidth}px`;
+        list.style.left = `${leftOffset}px`;
+        const control = picker.querySelector('.phone-country-control').getBoundingClientRect();
+        const listHeight = list.getBoundingClientRect().height;
+        const availableAbove = control.top;
+        const availableBelow = window.innerHeight - control.bottom;
+        list.classList.toggle('is-above', availableBelow < listHeight && availableAbove > availableBelow);
+    }
+
+    function closePhoneCountryOptions(picker) {
+        picker.querySelector('.phone-country-options').hidden = true;
+        picker.querySelector('[data-phone-country-dial]').setAttribute('aria-expanded', 'false');
+    }
+
+    function selectPhoneCountry(picker, entry) {
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        dialInput.value = entry.dialCode;
+        syncPhoneCountryDisplay(picker, entry);
+        dialInput.dispatchEvent(new Event('change', { bubbles: true }));
+        dialInput.focus();
+        closePhoneCountryOptions(picker);
+    }
+
+    function initializePhoneCountryPickers() {
+        document.querySelectorAll('[data-phone-picker]').forEach((picker) => {
+            const dialInput = picker.querySelector('[data-phone-country-dial]');
+            const list = picker.querySelector('.phone-country-options');
+            const countryInput = picker.querySelector('[data-phone-country]');
+            const initialCountry = phoneCountryEntries.find((entry) => entry.countryCode === countryInput.value)
+                || phoneCountryEntries[0];
+
+            syncPhoneCountryDisplay(picker, initialCountry);
+            renderPhoneCountryOptions(picker);
+            closePhoneCountryOptions(picker);
+
+            dialInput.addEventListener('focus', () => renderPhoneCountryOptions(picker));
+            dialInput.addEventListener('click', () => renderPhoneCountryOptions(picker));
+            dialInput.addEventListener('input', () => {
+                const match = matchingDialCountry(dialInput.value, picker);
+                if (match) syncPhoneCountryDisplay(picker, match);
+                renderPhoneCountryOptions(picker, dialInput.value);
+            });
+            dialInput.addEventListener('keydown', (event) => {
+                const options = Array.from(list.querySelectorAll('[role="option"]'));
+                const activeIndex = options.findIndex((option) => option === document.activeElement);
+                if (event.key === 'ArrowDown' && options.length) {
+                    event.preventDefault();
+                    options[Math.min(activeIndex + 1, options.length - 1)].focus();
+                } else if (event.key === 'Enter' && options.length) {
+                    event.preventDefault();
+                    const match = matchingDialCountry(dialInput.value, picker);
+                    if (match) selectPhoneCountry(picker, match);
+                    else options[0].focus();
+                } else if (event.key === 'Escape') {
+                    closePhoneCountryOptions(picker);
+                }
+            });
+            list.addEventListener('click', (event) => {
+                const option = event.target.closest('[data-country-code]');
+                if (!option) return;
+                const entry = phoneCountryEntries.find((item) => item.countryCode === option.dataset.countryCode);
+                if (entry) selectPhoneCountry(picker, entry);
+            });
+            list.addEventListener('keydown', (event) => {
+                const options = Array.from(list.querySelectorAll('[role="option"]'));
+                const activeIndex = options.indexOf(document.activeElement);
+                if (event.key === 'ArrowDown' && options.length) {
+                    event.preventDefault();
+                    options[Math.min(activeIndex + 1, options.length - 1)].focus();
+                } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    if (activeIndex <= 0) dialInput.focus();
+                    else options[activeIndex - 1].focus();
+                } else if (event.key === 'Escape') {
+                    closePhoneCountryOptions(picker);
+                    dialInput.focus();
+                }
+            });
+            picker.addEventListener('focusout', () => {
+                window.setTimeout(() => {
+                    if (!picker.contains(document.activeElement)) closePhoneCountryOptions(picker);
+                }, 0);
+            });
+            window.addEventListener('scroll', () => positionPhoneCountryOptions(picker), true);
+            window.addEventListener('resize', () => positionPhoneCountryOptions(picker));
+            document.addEventListener('click', (event) => {
+                if (!picker.contains(event.target)) closePhoneCountryOptions(picker);
+            });
+        });
+    }
+
+    function syncPhoneCountriesFromPhoneInput() {
+        document.querySelectorAll('[data-phone-input]').forEach((phoneInput) => {
+            phoneInput.addEventListener('input', () => {
+                const enteredNumber = phoneInput.value.trim();
+                const inputId = phoneInput.dataset.phoneInput;
+                const picker = document.getElementById(inputId).closest('[data-phone-picker]');
+                const match = phoneCountryFromInternationalInput(enteredNumber, picker);
+                if (match) {
+                    const dialInput = picker.querySelector('[data-phone-country-dial]');
+                    dialInput.value = match.dialCode;
+                    syncPhoneCountryDisplay(picker, match);
+                }
+            });
+        });
+    }
+
+    function internationalPhoneValue(inputId, countryDialInputId) {
+        const enteredNumber = document.getElementById(inputId).value.trim();
+        if (!enteredNumber) return '';
+        if (/^(?:\+|00)/.test(enteredNumber)) {
+            return enteredNumber.replace(/^(?:00|\+)\s*/, '+');
+        }
+
+        const dialInput = document.getElementById(countryDialInputId);
+        const typedDialCode = normalizedDialCode(dialInput.value);
+        const selectedCountry = phoneCountryEntries.find((entry) =>
+            entry.countryCode === dialInput.closest('[data-phone-picker]').querySelector('[data-phone-country]').value
+        );
+        const dialCode = phoneCountryEntries.find((entry) => entry.dialCode === typedDialCode)?.dialCode
+            || (typedDialCode && /^\+[\d]{1,4}$/.test(typedDialCode) ? typedDialCode : selectedCountry?.dialCode)
+            || '';
+        const phoneDigits = enteredNumber.replace(/\D/g, '');
+        const selectedDialDigits = dialCode.replace(/\D/g, '');
+        if (selectedDialDigits && phoneDigits.length >= 10 && phoneDigits.length <= 15
+            && phoneDigits.startsWith(selectedDialDigits)
+            && phoneDigits.length - selectedDialDigits.length >= 7) {
+            return `+${phoneDigits}`;
+        }
+        return dialCode ? `${dialCode} ${enteredNumber}` : enteredNumber;
+    }
 
     function setMessage(message, type = '') {
         formMessage.textContent = message;
@@ -394,7 +690,23 @@
 
     form.addEventListener('input', saveDraft);
     form.addEventListener('change', saveDraft);
+    initializePhoneCountryPickers();
+    syncPhoneCountriesFromPhoneInput();
     restoreDraft();
+    document.querySelectorAll('[data-phone-picker]').forEach((picker) => {
+        const restoredCountry = phoneCountryEntries.find((entry) =>
+            entry.countryCode === picker.querySelector('[data-phone-country]').value
+        );
+        if (restoredCountry) {
+            const dialInput = picker.querySelector('[data-phone-country-dial]');
+            const storedDraft = sessionStorage.getItem(draftKey);
+            const draft = storedDraft ? JSON.parse(storedDraft) : {};
+            if (!Object.prototype.hasOwnProperty.call(draft, dialInput.name)) {
+                dialInput.value = restoredCountry.dialCode;
+            }
+            syncPhoneCountryDisplay(picker, restoredCountry);
+        }
+    });
 
     resumeButton.addEventListener('click', () => {
         resumePaymentMethods.hidden = !resumePaymentMethods.hidden;
@@ -460,6 +772,15 @@
             if (!payload.email || !payload.formation) {
                 throw new Error('L’adresse e-mail et la formation sont obligatoires.');
             }
+            payload.phone = internationalPhoneValue('phone', 'phoneCountryDial');
+            payload.secondaryPhone = internationalPhoneValue('secondaryPhone', 'secondaryPhoneCountryDial');
+            payload.emergencyPhone = internationalPhoneValue('emergencyPhone', 'emergencyPhoneCountryDial');
+            delete payload.phoneCountry;
+            delete payload.phoneCountryDial;
+            delete payload.secondaryPhoneCountry;
+            delete payload.secondaryPhoneCountryDial;
+            delete payload.emergencyPhoneCountry;
+            delete payload.emergencyPhoneCountryDial;
             payload.fullName = `${payload.lastName || ''} ${payload.firstName || ''}`.trim();
             const data = await requestJson(`${apiBase}/api/registrations/payment`, {
                 method: 'POST',
