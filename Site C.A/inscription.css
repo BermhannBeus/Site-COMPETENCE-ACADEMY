@@ -645,3 +645,184 @@ body {
     .registration-header, .registration-card, .print-button { display: none !important; }
     .receipt-card { display: block !important; border: 0; box-shadow: none; }
 }
+
+.phone-input-row {
+    display: grid;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.3fr);
+    gap: 6px;
+}
+
+.phone-input-row > * { min-width: 0; }
+
+.phone-country-picker {
+    position: relative;
+    z-index: 1;
+    min-width: 0;
+}
+
+.phone-country-picker:focus-within {
+    z-index: 20;
+}
+
+.phone-country-control {
+    display: flex;
+    min-width: 0;
+    min-height: 48px;
+    align-items: center;
+    gap: 5px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    border-radius: 9px;
+    padding: 0 8px;
+    color: var(--text);
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, .03);
+}
+
+.phone-country-control:focus-within {
+    border-color: var(--navy);
+    box-shadow: 0 0 0 4px rgba(0, 6, 65, .12);
+}
+
+.phone-country-flag,
+.phone-country-option-flag {
+    flex: 0 0 auto;
+    font-family: "Segoe UI Emoji", "Apple Color Emoji", sans-serif;
+    font-size: 17px;
+    line-height: 1;
+}
+
+.phone-country-control [data-phone-country-dial] {
+    width: 52px;
+    min-width: 38px;
+    min-height: 40px;
+    flex: 0 1 52px;
+    border: 0;
+    border-radius: 0;
+    padding: 8px 0;
+    color: var(--text);
+    background: transparent;
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 750;
+}
+
+.phone-country-control [data-phone-country-dial]:focus {
+    outline: none;
+    border: 0;
+    box-shadow: none;
+}
+
+.phone-country-name {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--muted);
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.phone-country-options {
+    position: absolute;
+    top: calc(100% + 5px);
+    left: 0;
+    width: 300px;
+    max-width: calc(100vw - 24px);
+    max-height: 240px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 5px;
+    background: var(--surface);
+    box-shadow: 0 12px 28px rgba(16, 24, 40, .2);
+    z-index: 30;
+    -webkit-overflow-scrolling: touch;
+}
+
+.phone-country-options[hidden] {
+    display: none;
+}
+
+.phone-country-options.is-above {
+    top: auto;
+    bottom: calc(100% + 5px);
+}
+
+.phone-country-option {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-template-columns: 26px 62px minmax(0, 1fr);
+    align-items: center;
+    gap: 7px;
+    border: 0;
+    border-radius: 6px;
+    padding: 8px;
+    color: var(--text);
+    background: transparent;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.phone-country-option:hover,
+.phone-country-option:focus-visible,
+.phone-country-option[aria-selected="true"] {
+    outline: none;
+    color: var(--navy);
+    background: rgba(255, 110, 0, .12);
+}
+
+.phone-country-option-dial {
+    color: var(--navy);
+    font-weight: 750;
+    white-space: nowrap;
+}
+
+.phone-country-option-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.phone-country-empty {
+    margin: 0;
+    padding: 10px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.phone-hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+@media (max-width: 360px) {
+    .phone-input-row {
+        grid-template-columns: minmax(0, .9fr) minmax(0, 1fr);
+        gap: 5px;
+    }
+
+    .phone-country-control {
+        gap: 4px;
+        padding-inline: 6px;
+    }
+
+    .phone-country-control [data-phone-country-dial] {
+        width: 44px;
+        min-width: 35px;
+        flex-basis: 44px;
+        font-size: 13px;
+    }
+
+    .phone-country-name {
+        font-size: 10px;
+    }
+}
