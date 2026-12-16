@@ -1837,6 +1837,44 @@ const getStudentResultSummary = (result) => {
         modules
     };
 };
+const createStudentCertificatePdf = (certificate) => new Promise((resolve, reject) => {
+    const pdf = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 52 });
+    const chunks = [];
+    pdf.on('data', (chunk) => chunks.push(chunk));
+    pdf.on('error', reject);
+    pdf.on('end', () => resolve(Buffer.concat(chunks)));
+    const left = 52;
+    const top = 45;
+    const width = pdf.page.width - left * 2;
+    const issuedDate = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'long' }).format(certificate.issuedAt);
+
+    pdf.rect(left, top, width, pdf.page.height - top * 2).lineWidth(2).strokeColor('#000641').stroke();
+    pdf.rect(left + 9, top + 9, width - 18, pdf.page.height - (top + 9) * 2)
+        .lineWidth(1).strokeColor('#d95700').stroke();
+    pdf.fillColor('#000641').font('Helvetica-Bold').fontSize(13)
+        .text('COMPETENCE ACADEMY', left, 92, { align: 'center', characterSpacing: 2 });
+    pdf.fillColor('#d95700').fontSize(30)
+        .text('CERTIFICAT DE FIN D’ÉTUDES', left + 20, 132, { width: width - 40, align: 'center' });
+    pdf.fillColor('#475569').font('Helvetica').fontSize(15)
+        .text('est décerné à', left + 20, 190, { width: width - 40, align: 'center' });
+    pdf.fillColor('#000641').font('Helvetica-Bold').fontSize(28)
+        .text(certificate.name, left + 35, 222, { width: width - 70, align: 'center' });
+    pdf.fillColor('#475569').font('Helvetica').fontSize(15)
+        .text('pour avoir satisfait aux exigences de la formation', left + 20, 274, { width: width - 40, align: 'center' });
+    pdf.fillColor('#000641').font('Helvetica-Bold').fontSize(21)
+        .text(COURSE_TITLES[certificate.formation], left + 35, 307, { width: width - 70, align: 'center' });
+    pdf.fillColor('#334155').font('Helvetica').fontSize(12)
+        .text(`Moyenne : ${certificate.average.toFixed(2)}/10`, left + 20, 350, { width: width - 40, align: 'center' });
+    pdf.fillColor('#475569').fontSize(10)
+        .text(`Délivré le ${issuedDate}  •  N° ${certificate.certificateNumber}`, left + 20, 415, {
+            width: width - 40,
+            align: 'center'
+        });
+    pdf.fillColor('#000641').font('Helvetica-Bold').fontSize(10)
+        .text('La Direction — Competence Academy', left + 20, 472, { width: width - 40, align: 'center' });
+    pdf.end();
+});
+
 const validateStudentResultInput = (body) => {
     const name = String(body?.name || '').trim();
     const email = sanitizeEmail(body?.email);
@@ -1880,12 +1918,27 @@ app.get('/api/admin/results', requireCourseAdmin, async (req, res) => {
                 .lean(),
             StudentResult.countDocuments({ active: true })
         ]);
+        const certificates = await StudentCertificate.find({
+            resultId: { $in: results.map((result) => result._id) }
+        }).select('resultId certificateNumber issuedAt emailSentAt').lean();
+        const certificatesByResult = new Map(certificates.map((certificate) => [
+            String(certificate.resultId),
+            certificate
+        ]));
         res.json({
             success: true,
             results: results.map((result) => ({
                 ...getStudentResultSummary(result),
                 formation: result.formation,
-                modulesRaw: result.modules.map((module) => ({ name: module.name, score: module.score }))
+                modulesRaw: result.modules.map((module) => ({ name: module.name, score: module.score })),
+                certificate: certificatesByResult.has(String(result._id))
+                    ? {
+                        id: String(certificatesByResult.get(String(result._id))._id),
+                        certificateNumber: certificatesByResult.get(String(result._id)).certificateNumber,
+                        issuedAt: certificatesByResult.get(String(result._id)).issuedAt,
+                        emailSentAt: certificatesByResult.get(String(result._id)).emailSentAt
+                    }
+                    : null
             })),
             total,
             page,
@@ -1941,6 +1994,9 @@ app.put('/api/admin/results/:id', requireCourseAdmin, async (req, res) => {
     const { errors, document } = validateStudentResultInput(req.body);
     if (errors.length) return res.status(400).json({ success: false, message: errors.join(' ') });
     try {
+        if (await StudentCertificate.exists({ resultId: req.params.id })) {
+            return res.status(409).json({ success: false, message: 'Ce bulletin est lié à un certificat déjà délivré et ne peut plus être modifié.' });
+        }
         const code = document.validated ? createStudentResultCode() : '';
         const result = await StudentResult.findByIdAndUpdate(req.params.id, {
             ...document,
@@ -2023,12 +2079,145 @@ app.delete('/api/admin/results/:id', requireCourseAdmin, async (req, res) => {
         return res.status(400).json({ success: false, message: 'Identifiant de bulletin invalide.' });
     }
     try {
+        if (await StudentCertificate.exists({ resultId: req.params.id })) {
+            return res.status(409).json({ success: false, message: 'Ce bulletin est lié à un certificat déjà délivré et ne peut pas être supprimé.' });
+        }
         const result = await StudentResult.findByIdAndDelete(req.params.id);
         if (!result) return res.status(404).json({ success: false, message: 'Bulletin introuvable.' });
         res.json({ success: true, message: 'Bulletin et code d’accès supprimés.' });
     } catch (error) {
         console.error('Admin student result delete error:', error);
         res.status(500).json({ success: false, message: 'Impossible de supprimer le bulletin.' });
+    }
+});
+
+app.post('/api/admin/results/:id/certificate', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de bulletin invalide.' });
+    }
+    try {
+        const result = await StudentResult.findOne({ _id: req.params.id, active: true });
+        if (!result) return res.status(404).json({ success: false, message: 'Bulletin introuvable.' });
+        let certificate = await StudentCertificate.findOne({ resultId: result._id });
+        if (!certificate) {
+            if (!result.validated) {
+                return res.status(409).json({ success: false, message: 'Validez d’abord le bulletin avant de délivrer le certificat.' });
+            }
+            const average = result.modules.length
+                ? result.modules.reduce((sum, module) => sum + module.score, 0) / result.modules.length
+                : 0;
+            if (average < 7 || !result.modules.length || result.modules.some((module) => module.score < 7)) {
+                return res.status(409).json({ success: false, message: 'Le certificat exige une moyenne d’au moins 7/10 et la validation de chaque module.' });
+            }
+            const student = await User.findOne({ email: sanitizeEmail(result.email) }).select('_id').lean();
+            if (!student) {
+                return res.status(409).json({ success: false, message: 'Aucun compte étudiant associé à ce bulletin ne permet de vérifier le paiement.' });
+            }
+            const successfulPayment = await CoursePayment.exists({
+                userId: student._id,
+                courseId: result.formation,
+                status: 'SUCCESSFUL'
+            });
+            if (!successfulPayment) {
+                return res.status(409).json({ success: false, message: 'Aucun paiement confirmé n’a été trouvé pour cette formation.' });
+            }
+            try {
+                certificate = await StudentCertificate.create({
+                    resultId: result._id,
+                    studentId: student._id,
+                    name: result.name,
+                    email: result.email,
+                    formation: result.formation,
+                    modules: result.modules.map((module) => ({ name: module.name, score: module.score })),
+                    average,
+                    certificateNumber: `CA-CERT-${new Date().getFullYear()}-${crypto.randomBytes(5).toString('hex').toUpperCase()}`,
+                    issuedAt: new Date()
+                });
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                certificate = await StudentCertificate.findOne({ resultId: result._id });
+                if (!certificate) throw error;
+            }
+        }
+        return res.status(201).json({
+            success: true,
+            message: 'Le certificat est prêt à être téléchargé et envoyé par e-mail.',
+            certificate: {
+                id: String(certificate._id),
+                certificateNumber: certificate.certificateNumber,
+                email: certificate.email,
+                issuedAt: certificate.issuedAt,
+                emailSentAt: certificate.emailSentAt
+            }
+        });
+    } catch (error) {
+        console.error('Admin student certificate issuance failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de générer le certificat.' });
+    }
+});
+
+app.get('/api/admin/certificates/:id/download', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de certificat invalide.' });
+    }
+    try {
+        const certificate = await StudentCertificate.findById(req.params.id).lean();
+        if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+        const pdf = await createStudentCertificatePdf(certificate);
+        res.set('Cache-Control', 'private, no-store');
+        res.type('application/pdf');
+        res.attachment(`Certificat-${certificate.certificateNumber}.pdf`);
+        return res.send(pdf);
+    } catch (error) {
+        console.error('Admin certificate download failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de télécharger le certificat.' });
+    }
+});
+
+app.post('/api/admin/certificates/:id/send-email', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de certificat invalide.' });
+    }
+    try {
+        const certificate = await StudentCertificate.findById(req.params.id);
+        if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+        const pdf = await createStudentCertificatePdf(certificate);
+        await sendEmail({
+            to: certificate.email,
+            subject: `Votre certificat de fin d’études — ${COURSE_TITLES[certificate.formation]}`,
+            text: `Bonjour ${certificate.name},\n\nVotre certificat de fin d’études pour ${COURSE_TITLES[certificate.formation]} est joint à ce message.\nNuméro du certificat : ${certificate.certificateNumber}`,
+            attachments: [{
+                filename: `Certificat-${certificate.certificateNumber}.pdf`,
+                content: pdf
+            }]
+        });
+        certificate.emailSentAt = new Date();
+        await certificate.save();
+        return res.json({ success: true, message: 'Le certificat a été envoyé par e-mail.' });
+    } catch (error) {
+        console.error('Admin student certificate email delivery failed:', error);
+        return res.status(503).json({ success: false, message: 'Le certificat existe, mais son envoi par e-mail a échoué. Réessayez.' });
+    }
+});
+
+app.get('/api/student/certificates/:id/download', authenticate, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+    }
+    try {
+        const certificate = await StudentCertificate.findOne({
+            _id: req.params.id,
+            studentId: req.user.id
+        }).lean();
+        if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+        const pdf = await createStudentCertificatePdf(certificate);
+        res.set('Cache-Control', 'private, no-store');
+        res.type('application/pdf');
+        res.attachment(`Certificat-${certificate.certificateNumber}.pdf`);
+        return res.send(pdf);
+    } catch (error) {
+        console.error('Student certificate download failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de télécharger le certificat.' });
     }
 });
 
@@ -3372,14 +3561,15 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
             CourseEnrollmentAccess.find({ userId: req.user.id }).select('courseId grantedAt').lean(),
             getOrCreateCourseProgress(req.user.id),
             StudentAssignment.find({ userId: req.user.id }).sort({ createdAt: -1 }).limit(50).lean(),
-            CourseAssignment.find({ active: true }).sort({ dueAt: 1 }).lean(),
+            CourseAssignment.find({}).sort({ dueAt: 1 }).lean(),
             CourseDocument.find({}).select('courseId fileName').lean(),
             StudentCertificate.find({ studentId: req.user.id }).sort({ issuedAt: -1 }).select('formation certificateNumber issuedAt').lean()
         ]);
         if (!user) return res.status(401).json({ success: false, message: 'Session étudiant invalide.' });
         const courseIds = new Set(accesses.map((access) => access.courseId));
-        const activeTasks = homeworkTasks.filter((task) => courseIds.has(task.courseId));
+        const activeTasks = homeworkTasks.filter((task) => task.active && courseIds.has(task.courseId));
         const tasksById = new Map(activeTasks.map((task) => [String(task._id), task]));
+        homeworkTasks.forEach((task) => tasksById.set(String(task._id), task));
         const isAuthorizedVideo = (videoId) => {
             const courseId = getCourseForVideo(videoId);
             return courseId && courseIds.has(courseId);
@@ -3647,6 +3837,164 @@ app.post('/api/course-progress/watch', authenticate, async (req, res) => {
     } catch (error) {
         console.error('Record course video watch progress error:', error);
         res.status(500).json({ success: false, message: 'Impossible d’enregistrer votre progression vidéo.' });
+    }
+});
+
+app.get('/api/admin/course-documents', requireCourseAdmin, async (req, res) => {
+    try {
+        const documents = await CourseDocument.find({})
+            .select('courseId fileName uploadedBy createdAt')
+            .sort({ courseId: 1 })
+            .lean();
+        return res.json({
+            success: true,
+            documents: documents.map((document) => ({
+                id: String(document._id),
+                courseId: document.courseId,
+                courseName: COURSE_TITLES[document.courseId],
+                fileName: document.fileName,
+                uploadedAt: document.createdAt
+            }))
+        });
+    } catch (error) {
+        console.error('Admin course documents list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les documents des formations.' });
+    }
+});
+
+app.post('/api/admin/course-documents/:courseId', requireCourseAdmin, parseCourseDocument, async (req, res) => {
+    if (!COURSE_ACCESS_CATEGORIES.includes(req.params.courseId)) {
+        if (req.file) await fs.promises.unlink(req.file.path).catch((error) => console.error('Could not clean invalid course document upload:', error));
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+    if (!req.file) return res.status(400).json({ success: false, message: 'Sélectionnez un document PDF.' });
+
+    let storageId = null;
+    try {
+        if (!await hasExpectedCourseDocumentSignature(req.file)) {
+            return res.status(400).json({ success: false, message: 'Le fichier sélectionné n’est pas un PDF valide.' });
+        }
+        const fileName = sanitizeStudentAssignmentName(req.file.originalname);
+        if (path.extname(fileName).toLowerCase() !== '.pdf') {
+            return res.status(400).json({ success: false, message: 'Le nom du document doit se terminer par .pdf.' });
+        }
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
+        const uploadStream = bucket.openUploadStream(`${req.params.courseId}-${crypto.randomUUID()}.pdf`, {
+            contentType: 'application/pdf',
+            metadata: { courseId: req.params.courseId, fileName }
+        });
+        storageId = uploadStream.id;
+        await pipeline(fs.createReadStream(req.file.path), uploadStream);
+        const previous = await CourseDocument.findOneAndUpdate(
+            { courseId: req.params.courseId },
+            { courseId: req.params.courseId, fileName, storageId, uploadedBy: req.admin.email },
+            { new: false, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+        );
+        if (previous?.storageId) {
+            await bucket.delete(previous.storageId).catch((error) => {
+                console.error('Could not remove replaced course document from GridFS:', error);
+            });
+        }
+        return res.status(201).json({
+            success: true,
+            message: `Le document PDF de ${COURSE_TITLES[req.params.courseId]} a été enregistré.`,
+            document: { courseId: req.params.courseId, courseName: COURSE_TITLES[req.params.courseId], fileName }
+        });
+    } catch (error) {
+        if (storageId) {
+            const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
+            await bucket.delete(storageId).catch((cleanupError) => console.error('Could not remove rejected course document from GridFS:', cleanupError));
+        }
+        console.error('Admin course document upload failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible d’enregistrer le document PDF.' });
+    } finally {
+        await fs.promises.unlink(req.file.path).catch((error) => {
+            console.error('Could not remove temporary course document upload:', error);
+        });
+    }
+});
+
+app.get('/api/admin/course-assignments', requireCourseAdmin, async (req, res) => {
+    const filter = { active: true };
+    if (req.query.courseId) {
+        const courseId = String(req.query.courseId);
+        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+            return res.status(400).json({ success: false, message: 'Formation invalide.' });
+        }
+        filter.courseId = courseId;
+    }
+    try {
+        const assignments = await CourseAssignment.find(filter).sort({ dueAt: 1 }).lean();
+        return res.json({
+            success: true,
+            assignments: assignments.map((assignment) => ({
+                id: String(assignment._id),
+                courseId: assignment.courseId,
+                courseName: COURSE_TITLES[assignment.courseId],
+                title: assignment.title,
+                instructions: assignment.instructions,
+                dueAt: assignment.dueAt
+            }))
+        });
+    } catch (error) {
+        console.error('Admin course assignments list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les devoirs planifiés.' });
+    }
+});
+
+app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) => {
+    const courseId = String(req.body?.courseId || '');
+    const title = String(req.body?.title || '').trim();
+    const instructions = String(req.body?.instructions || '').trim();
+    const dueAt = new Date(req.body?.dueAt);
+    if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
+        || !title || title.length > 120
+        || !instructions || instructions.length > 2000
+        || !Number.isFinite(dueAt.getTime())
+        || dueAt.getTime() <= Date.now()) {
+        return res.status(400).json({ success: false, message: 'Vérifiez la formation, le titre, la consigne et une date limite future.' });
+    }
+    try {
+        const assignment = await CourseAssignment.create({
+            courseId,
+            title,
+            instructions,
+            dueAt,
+            createdBy: req.admin.email
+        });
+        return res.status(201).json({
+            success: true,
+            message: 'Le devoir a été planifié.',
+            assignment: {
+                id: String(assignment._id),
+                courseId,
+                courseName: COURSE_TITLES[courseId],
+                title: assignment.title,
+                instructions: assignment.instructions,
+                dueAt: assignment.dueAt
+            }
+        });
+    } catch (error) {
+        console.error('Admin course assignment create failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de planifier le devoir.' });
+    }
+});
+
+app.delete('/api/admin/course-assignments/:id', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de devoir invalide.' });
+    }
+    try {
+        const assignment = await CourseAssignment.findOneAndUpdate(
+            { _id: req.params.id, active: true },
+            { $set: { active: false } },
+            { new: true }
+        );
+        if (!assignment) return res.status(404).json({ success: false, message: 'Devoir introuvable.' });
+        return res.json({ success: true, message: 'Le devoir n’est plus visible par les étudiants.' });
+    } catch (error) {
+        console.error('Admin course assignment archive failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de retirer le devoir.' });
     }
 });
 
