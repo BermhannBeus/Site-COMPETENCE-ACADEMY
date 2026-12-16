@@ -8,6 +8,10 @@ const { createHmac, timingSafeEqual } = require('crypto');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5100);
+const ACCOUNT_API_URL = String(process.env.ACCOUNT_API_URL
+  || (process.env.NODE_ENV === 'production'
+    ? 'https://site-competence-academy-backend.onrender.com/api'
+    : 'http://localhost:5000/api')).replace(/\/+$/, '');
 const origins = String(process.env.FRONTEND_URLS || '')
   .split(',')
   .map((origin) => origin.trim().replace(/\/$/, ''))
@@ -66,6 +70,7 @@ const quizSessionQuestionSchema = new mongoose.Schema({
   explanation: { type: String, default: '' }
 }, { _id: false });
 const quizSessionSchema = new mongoose.Schema({
+  userId: { type: String, required: true, index: true },
   formation: { type: String, required: true, enum: ['informatique', 'infographie', 'photographie', 'videographie', 'montage', 'quickbooks', 'surveillance'] },
   questions: { type: [quizSessionQuestionSchema], required: true },
   questionIndex: { type: Number, default: 0 },
@@ -89,6 +94,15 @@ const QUESTIONS_PER_QUIZ = 12;
 const GENERATED_DEMO_QUESTION = /^Dans la formation .+ \(question \d+\)\s*\?$/i;
 const QUESTION_SECONDS = 25;
 const QUESTIONS_PER_FORMATION = 80;
+const FORMATION_ACCESS_IDS = {
+  informatique: 'bureautique',
+  infographie: 'design',
+  photographie: 'photographie',
+  videographie: 'videographie',
+  montage: 'montage',
+  quickbooks: 'quickbooks',
+  surveillance: 'surveillance'
+};
 
 app.get('/health', (req, res) => res.json({ success: true, service: 'quiz-backend' }));
 app.get('/', (req, res) => res.json({ success: true, service: 'quiz-backend' }));
@@ -389,6 +403,85 @@ app.put('/api/admin/questions/bulk', requireQuizAdmin, async (req, res) => {
   }
 });
 
+async function authenticateStudent(req, res, next) {
+  const authorization = req.headers.authorization || '';
+  if (!/^Bearer\s+\S+$/i.test(authorization)) {
+    return res.status(401).json({ success: false, message: 'Connectez-vous pour accéder au quiz.' });
+  }
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(`${ACCOUNT_API_URL}/me`, {
+      headers: { Accept: 'application/json', Authorization: authorization },
+      signal: controller.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success || !data.user?.id) {
+      return res.status(response.status === 401 ? 401 : 503).json({
+        success: false,
+        message: data.message || 'Impossible de vérifier la session étudiant.'
+      });
+    }
+    req.studentId = String(data.user.id);
+    req.studentAuthorization = authorization;
+    return next();
+  } catch (error) {
+    console.error('Quiz student authentication service failed:', error);
+    return res.status(503).json({ success: false, message: 'Le service de session est temporairement indisponible.' });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+async function verifyQuizSessionAccess(req, res, next) {
+  const isQuizProgressRequest = req.path === '/answer' || req.path === '/next';
+  if (!isQuizProgressRequest) return next();
+
+  const quizId = String(req.body?.quizId || '');
+  if (!mongoose.isValidObjectId(quizId)) {
+    return res.status(400).json({ success: false, message: 'Session de quiz invalide.' });
+  }
+  try {
+    const session = await QuizSession.findOne({
+      _id: quizId,
+      userId: req.studentId,
+      expiresAt: { $gt: new Date() }
+    }).select('formation');
+    if (!session) {
+      return res.status(410).json({ success: false, message: 'Cette session de quiz a expiré. Recommencez le quiz.' });
+    }
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    let response;
+    try {
+      response = await fetch(`${ACCOUNT_API_URL}/course-access/status`, {
+        headers: { Accept: 'application/json', Authorization: req.studentAuthorization },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success || !Array.isArray(data.courseIds)) {
+      return res.status(response.status === 401 ? 401 : 503).json({
+        success: false,
+        message: data.message || 'Impossible de vérifier les accès aux formations.'
+      });
+    }
+    if (!data.courseIds.includes(FORMATION_ACCESS_IDS[session.formation])) {
+      return res.status(403).json({ success: false, message: 'L’accès à cette formation n’est plus actif.' });
+    }
+    req.quizSession = session;
+    return next();
+  } catch (error) {
+    console.error('Quiz session access check failed:', error);
+    return res.status(503).json({ success: false, message: 'Le service de vérification des accès est temporairement indisponible.' });
+  }
+}
+
+app.use('/api/quiz', authenticateStudent, verifyQuizSessionAccess);
+
 app.post('/api/quiz/start', async (req, res) => {
   const formation = String(req.query.formation || '').trim().toLowerCase();
   const selectedFormation = String(req.body?.formation || formation).trim().toLowerCase();
@@ -396,6 +489,30 @@ app.post('/api/quiz/start', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Formation invalide.' });
   }
   try {
+    const accessController = new AbortController();
+    const accessTimeout = setTimeout(() => accessController.abort(), 8000);
+    let accessResponse;
+    try {
+      accessResponse = await fetch(`${ACCOUNT_API_URL}/course-access/status`, {
+        headers: { Accept: 'application/json', Authorization: req.studentAuthorization },
+        signal: accessController.signal
+      });
+    } catch (error) {
+      console.error('Quiz course access service failed:', error);
+      return res.status(503).json({ success: false, message: 'Le service de vérification des accès est temporairement indisponible.' });
+    } finally {
+      clearTimeout(accessTimeout);
+    }
+    const accessData = await accessResponse.json().catch(() => ({}));
+    if (!accessResponse.ok || !accessData.success) {
+      return res.status(accessResponse.status === 401 ? 401 : 503).json({
+        success: false,
+        message: accessData.message || 'Impossible de vérifier les accès aux formations.'
+      });
+    }
+    if (!accessData.courseIds.includes(FORMATION_ACCESS_IDS[selectedFormation])) {
+      return res.status(403).json({ success: false, message: 'Cette formation ne dispose pas d’un accès actif.' });
+    }
     const questions = await Question.aggregate([
       { $match: { formation: selectedFormation, active: true, question: { $not: GENERATED_DEMO_QUESTION } } },
       { $sample: { size: QUESTIONS_PER_QUIZ } },
@@ -423,6 +540,7 @@ app.post('/api/quiz/start', async (req, res) => {
     });
     const startedAt = new Date();
     const session = await QuizSession.create({
+      userId: req.studentId,
       formation: selectedFormation,
       questions: questionBank,
       questionIndex: 0,
@@ -451,7 +569,9 @@ app.post('/api/quiz/answer', async (req, res) => {
   }
 
   try {
-    const session = await QuizSession.findOne({ _id: quizId, expiresAt: { $gt: new Date() } });
+    const session = req.quizSession
+      ? await QuizSession.findById(req.quizSession._id)
+      : await QuizSession.findOne({ _id: quizId, userId: req.studentId, expiresAt: { $gt: new Date() } });
     if (!session) return res.status(410).json({ success: false, message: 'Cette session de quiz a expiré. Recommencez le quiz.' });
     if (questionIndex !== session.questionIndex) {
       return res.status(409).json({ success: false, message: 'Cette question n’est plus active. Passez à la question actuelle.' });
@@ -502,7 +622,9 @@ app.post('/api/quiz/next', async (req, res) => {
   }
 
   try {
-    const session = await QuizSession.findOne({ _id: quizId, expiresAt: { $gt: new Date() } });
+    const session = req.quizSession
+      ? await QuizSession.findById(req.quizSession._id)
+      : await QuizSession.findOne({ _id: quizId, userId: req.studentId, expiresAt: { $gt: new Date() } });
     if (!session) return res.status(410).json({ success: false, message: 'Cette session de quiz a expiré. Recommencez le quiz.' });
     if (session.advancedToQuestionIndex === session.questionIndex && !session.answers[session.questionIndex]) {
       return res.json({
