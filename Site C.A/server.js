@@ -5,9 +5,13 @@ if (process.env.NODE_ENV !== 'production') {
 const express = require('express');
 const http = require('http');
 const crypto = require('crypto');
+const fs = require('fs');
+const os = require('os');
+const { pipeline } = require('stream/promises');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
+const multer = require('multer');
 const { Server } = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -633,6 +637,7 @@ app.use(cors({
         }
         callback(new Error('Not allowed by CORS'));
     },
+    exposedHeaders: ['Content-Disposition'],
     credentials: true
 }));
 app.use('/api/', rateLimit({
@@ -777,6 +782,16 @@ const videoWatchSessionSchema = new mongoose.Schema({
     lastReportedAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, required: true, index: { expires: 0 } }
 }, { timestamps: true });
+const studentAssignmentSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    courseId: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES },
+    taskId: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseAssignment', default: null },
+    fileName: { type: String, required: true, trim: true, maxlength: 120 },
+    storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
+    mimeType: { type: String, required: true },
+    size: { type: Number, required: true, min: 1, max: 20 * 1024 * 1024 }
+}, { timestamps: true });
+studentAssignmentSchema.index({ userId: 1, courseId: 1, createdAt: -1 });
 const courseAccessCodeSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     courseId: { type: String, required: true },
@@ -866,6 +881,24 @@ const User = mongoose.model('User', userSchema);
 const ResetCode = mongoose.model('ResetCode', resetCodeSchema);
 const CourseProgress = mongoose.model('CourseProgress', courseProgressSchema);
 const VideoWatchSession = mongoose.model('VideoWatchSession', videoWatchSessionSchema);
+const StudentAssignment = mongoose.model('StudentAssignment', studentAssignmentSchema);
+const courseAssignmentSchema = new mongoose.Schema({
+    courseId: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES, index: true },
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    instructions: { type: String, required: true, trim: true, maxlength: 2000 },
+    dueAt: { type: Date, required: true, index: true },
+    active: { type: Boolean, default: true, index: true },
+    createdBy: { type: String, required: true, trim: true, maxlength: 150 }
+}, { timestamps: true });
+courseAssignmentSchema.index({ courseId: 1, active: 1, dueAt: 1 });
+const CourseAssignment = mongoose.model('CourseAssignment', courseAssignmentSchema);
+const courseDocumentSchema = new mongoose.Schema({
+    courseId: { type: String, required: true, unique: true, enum: COURSE_ACCESS_CATEGORIES },
+    fileName: { type: String, required: true, trim: true, maxlength: 120 },
+    storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
+    uploadedBy: { type: String, required: true, trim: true, maxlength: 150 }
+}, { timestamps: true });
+const CourseDocument = mongoose.model('CourseDocument', courseDocumentSchema);
 const CourseEnrollmentAccess = mongoose.model('CourseEnrollmentAccess', courseAccessCodeSchema);
 const CoursePrice = mongoose.model('CoursePrice', coursePriceSchema);
 const CoursePayment = mongoose.model('CoursePayment', coursePaymentSchema);
@@ -893,6 +926,28 @@ const studentResultSchema = new mongoose.Schema({
     createdBy: { type: String, default: 'admin' }
 }, { timestamps: true });
 const StudentResult = mongoose.model('StudentResult', studentResultSchema);
+const studentCertificateSchema = new mongoose.Schema({
+    resultId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentResult', required: true, unique: true },
+    studentId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    name: { type: String, required: true, trim: true, maxlength: 100 },
+    email: { type: String, required: true, lowercase: true, trim: true, maxlength: 150 },
+    formation: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES },
+    modules: {
+        type: [{
+            name: { type: String, required: true, trim: true, maxlength: 100 },
+            score: { type: Number, required: true, min: 7, max: 10 }
+        }],
+        validate: {
+            validator: (modules) => Array.isArray(modules) && modules.length > 0,
+            message: 'Un certificat requiert tous les modules validés.'
+        }
+    },
+    average: { type: Number, required: true, min: 7, max: 10 },
+    certificateNumber: { type: String, required: true, unique: true, index: true },
+    issuedAt: { type: Date, required: true },
+    emailSentAt: { type: Date, default: null }
+}, { timestamps: true });
+const StudentCertificate = mongoose.model('StudentCertificate', studentCertificateSchema);
 
 const generateCourseAccessCode = (courseId = '') => {
     const prefix = String(courseId || 'CA').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'CA';
@@ -1238,6 +1293,13 @@ const recordVideoWatchProgress = async ({ userId, videoId, watchSessionId, curre
     return { watchSession };
 };
 
+const requireStudentBearerToken = (req, res, next) => {
+    if (!/^Bearer\s+\S+$/i.test(req.headers.authorization || '')) {
+        return res.status(401).json({ success: false, message: 'Une session étudiant active est requise.' });
+    }
+    return next();
+};
+
 const authenticate = async (req, res, next) => {
     const token = req.cookies?.ca_token || req.headers.authorization?.replace(/^Bearer\s+/i, '');
 
@@ -1300,6 +1362,132 @@ const authenticate = async (req, res, next) => {
         return res.status(500).json({ success: false, message: 'Impossible de vérifier la session.' });
     }
 };
+
+const STUDENT_ASSIGNMENT_MAX_BYTES = 20 * 1024 * 1024;
+const studentAssignmentTypes = {
+    '.pdf': { mime: 'application/pdf', signatures: [Buffer.from('%PDF-')] },
+    '.doc': { mime: 'application/msword', signatures: [Buffer.from('d0cf11e0a1b11ae1', 'hex')] },
+    '.docx': { mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', signatures: [Buffer.from('504b0304', 'hex')] },
+    '.xls': { mime: 'application/vnd.ms-excel', signatures: [Buffer.from('d0cf11e0a1b11ae1', 'hex')] },
+    '.xlsx': { mime: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', signatures: [Buffer.from('504b0304', 'hex')] },
+    '.zip': { mime: 'application/zip', signatures: [Buffer.from('504b0304', 'hex')] },
+    '.jpg': { mime: 'image/jpeg', signatures: [Buffer.from('ffd8ff', 'hex')] },
+    '.jpeg': { mime: 'image/jpeg', signatures: [Buffer.from('ffd8ff', 'hex')] },
+    '.png': { mime: 'image/png', signatures: [Buffer.from('89504e470d0a1a0a', 'hex')] },
+    '.mp4': { mime: 'video/mp4', signatures: [Buffer.from('66747970', 'hex')] }
+};
+const studentAssignmentTempDirectory = path.resolve(process.env.STUDENT_ASSIGNMENT_TEMP_DIR || os.tmpdir());
+fs.mkdirSync(studentAssignmentTempDirectory, { recursive: true });
+const courseDocumentsDirectory = path.resolve(
+    process.env.COURSE_DOCUMENTS_DIR || path.join(__dirname, 'dokiman')
+);
+const courseDocumentFiles = {
+    bureautique: 'word-guide.pdf',
+    photographie: 'Vitesse_ISO.pdf',
+    design: 'Illustrator_Logo.pdf',
+    videographie: 'Cadrage_Pro.pdf',
+    montage: 'Premiere_Pro.pdf',
+    quickbooks: 'Guide_QuickBooks.pdf',
+    surveillance: 'Guide_Camera.pdf'
+};
+const studentAssignmentUpload = multer({
+    storage: multer.diskStorage({
+        destination: studentAssignmentTempDirectory,
+        filename: (req, file, callback) => callback(null, `${crypto.randomUUID()}${path.extname(file.originalname).toLowerCase()}`)
+    }),
+    limits: {
+        fileSize: STUDENT_ASSIGNMENT_MAX_BYTES,
+        files: 1,
+        fields: 2,
+        fieldSize: 256,
+        fieldNameSize: 50,
+        parts: 3
+    },
+    fileFilter: (req, file, callback) => {
+        const extension = path.extname(file.originalname).toLowerCase();
+        const allowed = studentAssignmentTypes[extension];
+        if (!allowed || (file.mimetype && file.mimetype !== allowed.mime
+            && !(extension === '.zip' && file.mimetype === 'application/x-zip-compressed'))) {
+            callback(new Error('Type de fichier non autorisé.'));
+            return;
+        }
+        req.studentAssignmentMimeType = allowed.mime;
+        callback(null, true);
+    }
+});
+const courseDocumentUpload = multer({
+    storage: multer.diskStorage({
+        destination: studentAssignmentTempDirectory,
+        filename: (req, file, callback) => callback(null, `${crypto.randomUUID()}.pdf`)
+    }),
+    limits: {
+        fileSize: STUDENT_ASSIGNMENT_MAX_BYTES,
+        files: 1,
+        fields: 0,
+        parts: 1
+    },
+    fileFilter: (req, file, callback) => {
+        if (path.extname(file.originalname).toLowerCase() !== '.pdf'
+            || (file.mimetype && file.mimetype !== 'application/pdf')) {
+            callback(new Error('Seuls les fichiers PDF sont autorisés.'));
+            return;
+        }
+        callback(null, true);
+    }
+});
+const parseStudentAssignment = (req, res, next) => {
+    studentAssignmentUpload.single('file')(req, res, (error) => {
+        if (!error) return next();
+        const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        return res.status(status).json({
+            success: false,
+            message: status === 413 ? 'Le fichier dépasse la limite de 20 Mo.' : error.message
+        });
+    });
+};
+const parseCourseDocument = (req, res, next) => {
+    courseDocumentUpload.single('file')(req, res, (error) => {
+        if (!error) return next();
+        const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        return res.status(status).json({
+            success: false,
+            message: status === 413 ? 'Le document dépasse la limite de 20 Mo.' : error.message
+        });
+    });
+};
+const hasExpectedStudentAssignmentSignature = async (file) => {
+    const extension = path.extname(file.originalname).toLowerCase();
+    const allowed = studentAssignmentTypes[extension];
+    const handle = await fs.promises.open(file.path, 'r');
+    try {
+        const header = Buffer.alloc(16);
+        const { bytesRead } = await handle.read(header, 0, header.length, 0);
+        const signatureMatches = allowed.signatures.some((signature) => {
+            const offset = extension === '.mp4' ? 4 : 0;
+            return bytesRead >= offset + signature.length
+                && header.subarray(offset, offset + signature.length).equals(signature);
+        });
+        return signatureMatches;
+    } finally {
+        await handle.close();
+    }
+};
+const hasExpectedCourseDocumentSignature = async (file) => {
+    const handle = await fs.promises.open(file.path, 'r');
+    try {
+        const header = Buffer.alloc(5);
+        const { bytesRead } = await handle.read(header, 0, header.length, 0);
+        return bytesRead === header.length && header.equals(Buffer.from('%PDF-'));
+    } finally {
+        await handle.close();
+    }
+};
+const sanitizeStudentAssignmentName = (value) => path.basename(String(value || '').replace(/\\/g, '/'))
+    .replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[^a-zA-Z0-9._ -]/g, '_')
+    .replace(/^\.+/, '')
+    .trim()
+    .slice(0, 120) || 'devoir';
 
 app.post('/api/admin/request-otp', adminOtpRequestLimiter, async (req, res) => {
     const email = sanitizeEmail(req.body?.email);
@@ -3162,6 +3350,242 @@ app.get('/api/course-progress', authenticate, async (req, res) => {
     } catch (error) {
         console.error('Get course progress error:', error);
         res.status(500).json({ success: false, message: 'Impossible de charger votre progression.' });
+    }
+});
+
+app.get('/api/course-access/status', authenticate, async (req, res) => {
+    try {
+        const accesses = await CourseEnrollmentAccess.find({ userId: req.user.id }).select('courseId').lean();
+        const courseIds = accesses.map((access) => access.courseId);
+        res.set('Cache-Control', 'private, no-store');
+        res.json({ success: true, courseIds });
+    } catch (error) {
+        console.error('Get student course access status error:', error);
+        res.status(500).json({ success: false, message: 'Impossible de vérifier vos accès aux formations.' });
+    }
+});
+
+app.get('/api/student/dashboard', authenticate, async (req, res) => {
+    try {
+        const [user, accesses, progress, assignments, homeworkTasks, documents, certificates] = await Promise.all([
+            User.findById(req.user.id).select('name nameOnCertificate email').lean(),
+            CourseEnrollmentAccess.find({ userId: req.user.id }).select('courseId grantedAt').lean(),
+            getOrCreateCourseProgress(req.user.id),
+            StudentAssignment.find({ userId: req.user.id }).sort({ createdAt: -1 }).limit(50).lean(),
+            CourseAssignment.find({ active: true }).sort({ dueAt: 1 }).lean(),
+            CourseDocument.find({}).select('courseId fileName').lean(),
+            StudentCertificate.find({ studentId: req.user.id }).sort({ issuedAt: -1 }).select('formation certificateNumber issuedAt').lean()
+        ]);
+        if (!user) return res.status(401).json({ success: false, message: 'Session étudiant invalide.' });
+        const courseIds = new Set(accesses.map((access) => access.courseId));
+        const activeTasks = homeworkTasks.filter((task) => courseIds.has(task.courseId));
+        const tasksById = new Map(activeTasks.map((task) => [String(task._id), task]));
+        const isAuthorizedVideo = (videoId) => {
+            const courseId = getCourseForVideo(videoId);
+            return courseId && courseIds.has(courseId);
+        };
+        res.set('Cache-Control', 'private, no-store');
+        res.json({
+            success: true,
+            student: {
+                name: user.nameOnCertificate || user.name,
+                email: user.email
+            },
+            courses: accesses.map((access) => ({
+                id: access.courseId,
+                name: COURSE_TITLES[access.courseId],
+                grantedAt: access.grantedAt
+            })),
+            progress: {
+                unlockedVideoIds: progress.unlockedVideoIds.filter(isAuthorizedVideo),
+                completedVideoIds: progress.completedVideoIds.filter(isAuthorizedVideo)
+            },
+            homeworkTasks: activeTasks.map((task) => ({
+                id: String(task._id),
+                courseId: task.courseId,
+                title: task.title,
+                instructions: task.instructions,
+                dueAt: task.dueAt
+            })),
+            documents: documents
+                .filter((document) => courseIds.has(document.courseId))
+                .map((document) => ({
+                    courseId: document.courseId,
+                    fileName: document.fileName
+                })),
+            certificates: certificates.map((certificate) => ({
+                id: String(certificate._id),
+                courseId: certificate.formation,
+                certificateNumber: certificate.certificateNumber,
+                issuedAt: certificate.issuedAt
+            })),
+            assignments: assignments
+                .filter((assignment) => courseIds.has(assignment.courseId))
+                .map((assignment) => ({
+                    id: String(assignment._id),
+                    courseId: assignment.courseId,
+                    taskId: assignment.taskId ? String(assignment.taskId) : '',
+                    taskTitle: assignment.taskId ? tasksById.get(String(assignment.taskId))?.title || '' : '',
+                    dueAt: assignment.taskId ? tasksById.get(String(assignment.taskId))?.dueAt || null : null,
+                    fileName: assignment.fileName,
+                    mimeType: assignment.mimeType,
+                    size: assignment.size,
+                    createdAt: assignment.createdAt
+                }))
+        });
+    } catch (error) {
+        console.error('Get student dashboard error:', error);
+        res.status(500).json({ success: false, message: 'Impossible de charger votre espace étudiant.' });
+    }
+});
+
+app.post('/api/student/assignments', requireStudentBearerToken, authenticate, parseStudentAssignment, async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Choisissez un fichier à envoyer.' });
+    const courseId = String(req.body?.courseId || '');
+    const uploadedPath = req.file.path;
+    let storageId = null;
+    try {
+        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+            await fs.promises.unlink(uploadedPath);
+            return res.status(400).json({ success: false, message: 'Formation invalide.' });
+        }
+        const hasCourseAccess = await CourseEnrollmentAccess.exists({ userId: req.user.id, courseId });
+        if (!hasCourseAccess) {
+            await fs.promises.unlink(uploadedPath);
+            return res.status(403).json({ success: false, message: 'Vous n’avez pas accès à cette formation.' });
+        }
+        const taskId = String(req.body?.taskId || '').trim();
+        if (taskId && (!mongoose.isValidObjectId(taskId)
+            || !await CourseAssignment.exists({ _id: taskId, courseId, active: true }))) {
+            await fs.promises.unlink(uploadedPath);
+            return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
+        }
+        if (!await hasExpectedStudentAssignmentSignature(req.file)) {
+            await fs.promises.unlink(uploadedPath);
+            return res.status(400).json({ success: false, message: 'Le contenu du fichier ne correspond pas à son type.' });
+        }
+        const fileName = sanitizeStudentAssignmentName(req.file.originalname);
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
+        const uploadStream = bucket.openUploadStream(`${crypto.randomUUID()}${path.extname(req.file.originalname).toLowerCase()}`, {
+            contentType: req.studentAssignmentMimeType,
+            metadata: { userId: String(req.user.id), courseId, fileName }
+        });
+        storageId = uploadStream.id;
+        await pipeline(fs.createReadStream(uploadedPath), uploadStream);
+        const assignment = await StudentAssignment.create({
+            userId: req.user.id,
+            courseId,
+            taskId: taskId || null,
+            fileName,
+            storageId,
+            mimeType: req.studentAssignmentMimeType,
+            size: req.file.size
+        });
+        await fs.promises.unlink(uploadedPath).catch((cleanupError) => {
+            console.error('Could not remove temporary student assignment upload:', cleanupError);
+        });
+        res.status(201).json({
+            success: true,
+            assignment: {
+                id: String(assignment._id),
+                courseId: assignment.courseId,
+                taskId: assignment.taskId ? String(assignment.taskId) : '',
+                fileName: assignment.fileName,
+                mimeType: assignment.mimeType,
+                size: assignment.size,
+                createdAt: assignment.createdAt
+            }
+        });
+    } catch (error) {
+        await fs.promises.unlink(uploadedPath).catch((cleanupError) => {
+            console.error('Could not remove rejected student assignment upload:', cleanupError);
+        });
+        if (storageId) {
+            const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
+            await bucket.delete(storageId).catch((cleanupError) => {
+                console.error('Could not remove rejected GridFS assignment:', cleanupError);
+            });
+        }
+        console.error('Student assignment upload failed:', error);
+        res.status(500).json({ success: false, message: 'Impossible d’enregistrer le devoir.' });
+    }
+});
+
+app.get('/api/student/assignments/:id/download', authenticate, async (req, res) => {
+    try {
+        if (!mongoose.isValidObjectId(req.params.id)) {
+            return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
+        }
+        const assignment = await StudentAssignment.findOne({
+            _id: req.params.id,
+            userId: req.user.id
+        }).lean();
+        if (!assignment
+            || !await CourseEnrollmentAccess.exists({ userId: req.user.id, courseId: assignment.courseId })) {
+            return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
+        }
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
+        const fileCursor = bucket.find({ _id: assignment.storageId });
+        const fileExists = await fileCursor.hasNext();
+        await fileCursor.close();
+        if (!fileExists) {
+            return res.status(404).json({ success: false, message: 'Le fichier n’est plus disponible.' });
+        }
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.type(assignment.mimeType);
+        res.attachment(assignment.fileName);
+        bucket.openDownloadStream(assignment.storageId)
+            .on('error', (error) => {
+                console.error('Student assignment GridFS stream failed:', error);
+                if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce devoir.' });
+                else res.destroy(error);
+            })
+            .pipe(res);
+    } catch (error) {
+        console.error('Student assignment download failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de télécharger ce devoir.' });
+    }
+});
+
+app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
+    try {
+        const courseId = String(req.params.courseId || '');
+        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
+            || !await CourseEnrollmentAccess.exists({ userId: req.user.id, courseId })) {
+            return res.status(404).json({ success: false, message: 'Document introuvable ou accès inactif.' });
+        }
+        const uploadedDocument = await CourseDocument.findOne({ courseId }).lean();
+        if (uploadedDocument) {
+            const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
+            const fileCursor = bucket.find({ _id: uploadedDocument.storageId });
+            const fileExists = await fileCursor.hasNext();
+            await fileCursor.close();
+            if (!fileExists) return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
+            res.set('Cache-Control', 'private, no-store');
+            res.set('X-Content-Type-Options', 'nosniff');
+            res.type('application/pdf');
+            res.attachment(uploadedDocument.fileName);
+            return bucket.openDownloadStream(uploadedDocument.storageId)
+                .on('error', (error) => {
+                    console.error('Course document GridFS stream failed:', error);
+                    if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
+                    else res.destroy(error);
+                })
+                .pipe(res);
+        }
+        if (!courseDocumentFiles[courseId]) {
+            return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
+        }
+        const filePath = path.resolve(courseDocumentsDirectory, courseDocumentFiles[courseId]);
+        if (path.dirname(filePath) !== courseDocumentsDirectory || !fs.existsSync(filePath)) {
+            return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
+        }
+        res.set('Cache-Control', 'private, no-store');
+        return res.download(filePath, courseDocumentFiles[courseId]);
+    } catch (error) {
+        console.error('Course document download failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
     }
 });
 
