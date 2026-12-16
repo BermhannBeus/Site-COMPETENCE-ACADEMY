@@ -83,9 +83,14 @@
   async function quizApiRequest(path, body) {
     let response;
     try {
+      const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
       response = await fetch(`${QUIZ_BACKEND_URL}${path}`, {
         method: 'POST',
-        headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {})
+        },
         body: JSON.stringify(body)
       });
     } catch (error) {
@@ -276,7 +281,11 @@
       console.error('Could not load the saved student profile:', error);
     }
     try {
-      const response = await fetch(`${ACCOUNT_API_URL}/me`, { credentials: 'include' });
+      const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+      const response = await fetch(`${ACCOUNT_API_URL}/me`, {
+        credentials: 'include',
+        headers: token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {}
+      });
       if (!response.ok) {
         if (response.status === 401) {
           const data = await response.json().catch(() => ({}));
