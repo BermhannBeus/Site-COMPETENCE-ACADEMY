@@ -493,6 +493,19 @@ body.sd-open .sd-drawer {
     color: var(--sd-text);
 }
 
+.sd-tab-badge {
+    display: inline-grid;
+    min-width: 16px;
+    height: 16px;
+    place-items: center;
+    padding: 0 4px;
+    border-radius: 99px;
+    color: #fff;
+    background: var(--sd-orange);
+    font-size: 9px;
+    font-weight: 800;
+}
+
 .sd-tab:focus-visible,
 .sd-icon-button:focus-visible,
 .sd-button:focus-visible {
@@ -507,10 +520,11 @@ body.sd-open .sd-drawer {
 
 .sd-card {
     min-width: 0;
-    padding: 15px;
+    padding: 13px;
     border: 1px solid var(--sd-line);
     border-radius: 13px;
     background: var(--sd-surface);
+    box-shadow: 0 2px 6px rgba(0, 6, 65, .025);
 }
 
 .sd-card-row {
@@ -567,6 +581,16 @@ body.sd-open .sd-drawer {
     background: rgba(15, 122, 79, .12);
 }
 
+.sd-chip.sd-due-badge {
+    color: #a64b00;
+    background: rgba(255, 110, 0, .12);
+}
+
+.sd-drawer[data-theme="dark"] .sd-chip.sd-due-badge {
+    color: #ffd1b2;
+    background: rgba(255, 110, 0, .2);
+}
+
 .sd-progress {
     height: 6px;
     margin-top: 12px;
@@ -613,6 +637,253 @@ body.sd-open .sd-drawer {
     opacity: .65;
 }
 
+.sd-section-title {
+    margin: 15px 2px 8px;
+    color: var(--sd-muted);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.sd-course-card .sd-actions {
+    margin-top: 9px;
+}
+
+.sd-course-card .sd-actions .sd-button {
+    min-height: 34px;
+    padding: 7px 9px;
+}
+
+.sd-course-locked {
+    padding-top: 11px;
+    padding-bottom: 11px;
+}
+
+.sd-course-locked .sd-card-icon {
+    color: var(--sd-muted);
+}
+
+.sd-unlock-card {
+    display: grid;
+    gap: 9px;
+    padding: 12px;
+    border: 1px dashed var(--sd-orange);
+    border-radius: 12px;
+    background: var(--sd-surface);
+}
+
+.sd-unlock-card h3 {
+    margin: 0;
+    color: var(--sd-text);
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.sd-unlock-card p {
+    margin: 2px 0 0;
+    color: var(--sd-muted);
+    font-size: 11px;
+}
+
+.sd-unlock-card select,
+.sd-unlock-controls input {
+    min-width: 0;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--sd-line);
+    border-radius: 9px;
+    color: var(--sd-text);
+    background: var(--sd-bg);
+    font: inherit;
+}
+
+.sd-unlock-controls {
+    display: flex;
+    gap: 8px;
+}
+
+.sd-unlock-controls input {
+    flex: 1;
+}
+
+.sd-visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    clip-path: inset(50%);
+}
+
+.sd-live-card {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 10px;
+    margin-top: 10px;
+    padding: 11px;
+    border: 1px solid var(--sd-line);
+    border-left: 3px solid var(--sd-green);
+    border-radius: 12px;
+    color: var(--sd-text);
+    background: var(--sd-surface);
+}
+
+.sd-live-date {
+    display: grid;
+    min-width: 32px;
+    place-items: center;
+    color: var(--sd-orange);
+    line-height: 1;
+}
+
+.sd-live-date strong {
+    font-size: 17px;
+}
+
+.sd-live-date span {
+    font-size: 8px;
+    font-weight: 800;
+}
+
+.sd-live-copy {
+    min-width: 0;
+    flex: 1;
+}
+
+.sd-live-copy h3 {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.sd-live-copy p {
+    margin: 2px 0 0;
+    color: var(--sd-muted);
+    font-size: 10px;
+}
+
+.sd-chip.sd-live-badge {
+    color: var(--sd-green);
+    background: rgba(15, 122, 79, .12);
+}
+
+.sd-button.sd-live-button {
+    min-height: 32px;
+    padding: 6px 9px;
+    color: #fff;
+    background: var(--sd-navy);
+}
+
+.sd-homework-card {
+    padding: 15px;
+}
+
+.sd-homework-card .sd-card-copy h3 {
+    font-size: 14px;
+}
+
+.sd-homework-card .sd-card-copy p:first-of-type {
+    margin-top: 2px;
+}
+
+.sd-assignment-form {
+    margin-top: 12px;
+}
+
+.sd-file-drop {
+    position: relative;
+    display: flex;
+    min-height: 42px;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 9px;
+    overflow: hidden;
+    border: 1px dashed var(--sd-line);
+    border-radius: 9px;
+    color: var(--sd-muted);
+    background: var(--sd-surface);
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.sd-file-drop .sd-icon {
+    width: 16px;
+    height: 16px;
+    color: var(--sd-muted);
+}
+
+.sd-file-name {
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sd-file-input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.sd-assignment-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    color: var(--sd-muted);
+    font-size: 10px;
+}
+
+.sd-assignment-footer .sd-button {
+    min-height: 32px;
+    flex: none;
+    padding: 6px 9px;
+}
+
+.sd-certificate-requirements {
+    display: grid;
+    gap: 5px;
+    margin: 10px 0 0;
+    padding: 0;
+    color: var(--sd-muted);
+    font-size: 11px;
+    list-style: none;
+}
+
+.sd-certificate-requirements li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.sd-certificate-requirements .sd-icon {
+    width: 14px;
+    height: 14px;
+}
+
+.sd-certificate-requirements li.is-complete {
+    color: var(--sd-green);
+}
+
+.sd-quiz-card .sd-card-copy p {
+    font-size: 11px;
+}
+
+.sd-quiz-card > .sd-button {
+    flex: none;
+}
+
 .sd-button.sd-secondary {
     border: 1px solid var(--sd-line);
     color: var(--sd-text);
@@ -633,6 +904,26 @@ body.sd-open .sd-drawer {
 .sd-unlock-form input {
     min-width: 0;
     flex: 1;
+    padding: 9px 10px;
+    border: 1px solid var(--sd-line);
+    border-radius: 9px;
+    color: var(--sd-text);
+    background: var(--sd-bg);
+    font: inherit;
+}
+
+.sd-assignment-select-label {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+    color: var(--sd-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.sd-assignment-select {
+    width: 100%;
+    min-width: 0;
     padding: 9px 10px;
     border: 1px solid var(--sd-line);
     border-radius: 9px;
@@ -662,13 +953,9 @@ body.sd-open .sd-drawer {
     color: #ff9aa6;
 }
 
-.sd-file-input {
-    display: block;
-    width: 100%;
-    margin-top: 12px;
-    color: var(--sd-muted);
-    font: inherit;
-    font-size: 12px;
+.sd-file-drop:focus-within {
+    outline: 2px solid var(--sd-orange);
+    outline-offset: 2px;
 }
 
 .sd-empty {
@@ -742,6 +1029,130 @@ body.sd-open .sd-drawer {
     .sd-icon-button {
         width: 36px;
         height: 36px;
+    }
+
+    .sd-content {
+        padding-top: 12px;
+    }
+
+    .sd-resume {
+        min-height: 112px;
+        margin-bottom: 10px;
+        padding: 12px;
+    }
+
+    .sd-resume-copy p {
+        font-size: 9px;
+        letter-spacing: 0;
+    }
+
+    .sd-resume-copy h3 {
+        font-size: 14px;
+    }
+
+    .sd-resume-button {
+        min-height: 32px;
+        margin-top: 8px;
+        padding: 7px 10px;
+        font-size: 10px;
+    }
+
+    .sd-progress-ring {
+        width: 58px;
+        height: 58px;
+    }
+
+    .sd-progress-ring::before {
+        width: 46px;
+        height: 46px;
+    }
+
+    .sd-progress-ring span {
+        font-size: 12px;
+    }
+
+    .sd-stats {
+        margin-bottom: 9px;
+    }
+
+    .sd-stat {
+        padding: 8px 7px;
+    }
+
+    .sd-stat strong {
+        font-size: 13px;
+    }
+
+    .sd-stat span {
+        font-size: 9px;
+    }
+
+    .sd-tabs {
+        justify-content: space-between;
+        gap: 0;
+        margin-bottom: 10px;
+    }
+
+    .sd-tab {
+        gap: 4px;
+        padding: 9px 5px;
+        font-size: 10px;
+    }
+
+    .sd-tab .sd-icon {
+        width: 14px;
+        height: 14px;
+    }
+
+    .sd-card {
+        padding: 10px;
+        border-radius: 10px;
+    }
+
+    .sd-card-copy h3 {
+        font-size: 12px;
+    }
+
+    .sd-card-copy p {
+        font-size: 10px;
+    }
+
+    .sd-course-card .sd-actions {
+        gap: 6px;
+    }
+
+    .sd-course-card .sd-actions .sd-button {
+        min-height: 30px;
+        padding: 6px 7px;
+        font-size: 10px;
+    }
+
+    .sd-course-card .sd-actions .sd-icon {
+        width: 14px;
+        height: 14px;
+    }
+
+    .sd-homework-card {
+        padding: 12px;
+    }
+
+    .sd-assignment-footer {
+        align-items: flex-start;
+        font-size: 9px;
+    }
+
+    .sd-live-card {
+        gap: 7px;
+        padding: 9px;
+    }
+
+    .sd-live-badge {
+        font-size: 9px;
+        padding: 4px 6px;
+    }
+
+    .sd-live-button {
+        font-size: 10px;
     }
 }
 
