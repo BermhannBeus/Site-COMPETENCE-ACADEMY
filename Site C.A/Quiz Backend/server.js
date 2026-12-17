@@ -89,6 +89,25 @@ const quizSessionSchema = new mongoose.Schema({
   expiresAt: { type: Date, required: true, index: { expires: 0 } }
 }, { timestamps: true });
 const QuizSession = mongoose.model('QuizSession', quizSessionSchema);
+const quizResultSchema = new mongoose.Schema({
+  quizId: { type: mongoose.Schema.Types.ObjectId, ref: 'QuizSession', required: true, unique: true },
+  userId: { type: String, required: true, index: true },
+  formation: { type: String, required: true, enum: ['informatique', 'infographie', 'photographie', 'videographie', 'montage', 'quickbooks', 'surveillance'], index: true },
+  score: { type: Number, required: true, min: 0 },
+  total: { type: Number, required: true, min: 1 },
+  percentage: { type: Number, required: true, min: 0, max: 100 },
+  modules: {
+    type: [{
+      name: { type: String, required: true, trim: true, maxlength: 100 },
+      score: { type: Number, required: true, min: 0, max: 10 }
+    }],
+    default: []
+  },
+  passed: { type: Boolean, required: true },
+  completedAt: { type: Date, required: true }
+}, { timestamps: true });
+quizResultSchema.index({ userId: 1, formation: 1, completedAt: -1 });
+const QuizResult = mongoose.model('QuizResult', quizResultSchema);
 const FORMATIONS = ['informatique', 'infographie', 'photographie', 'videographie', 'montage', 'quickbooks', 'surveillance'];
 const QUESTIONS_PER_QUIZ = 12;
 const GENERATED_DEMO_QUESTION = /^Dans la formation .+ \(question \d+\)\s*\?$/i;
@@ -434,7 +453,7 @@ async function authenticateStudent(req, res, next) {
 }
 
 async function verifyQuizSessionAccess(req, res, next) {
-  const isQuizProgressRequest = req.path === '/answer' || req.path === '/next';
+  const isQuizProgressRequest = req.path === '/answer' || req.path === '/next' || req.path === '/finish';
   if (!isQuizProgressRequest) return next();
 
   const quizId = String(req.body?.quizId || '');
@@ -481,6 +500,75 @@ async function verifyQuizSessionAccess(req, res, next) {
 }
 
 app.use('/api/quiz', authenticateStudent, verifyQuizSessionAccess);
+
+app.get('/api/quiz/dashboard', async (req, res) => {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    let response;
+    try {
+      response = await fetch(`${ACCOUNT_API_URL}/course-access/status`, {
+        headers: { Accept: 'application/json', Authorization: req.studentAuthorization },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timeout);
+    }
+    const accessData = await response.json().catch(() => ({}));
+    if (!response.ok || !accessData.success || !Array.isArray(accessData.courseIds)) {
+      return res.status(response.status === 401 ? 401 : 503).json({
+        success: false,
+        message: 'Impossible de vérifier les accès aux formations.'
+      });
+    }
+    const [counts, latestResults] = await Promise.all([
+      Promise.all(FORMATIONS.map((formation) => Question.countDocuments({
+        formation,
+        active: true,
+        question: { $not: GENERATED_DEMO_QUESTION }
+      }))),
+      QuizResult.find({ userId: req.studentId }).sort({ completedAt: -1 }).lean()
+    ]);
+    const authorizedResults = latestResults.filter((result) =>
+      accessData.courseIds.includes(FORMATION_ACCESS_IDS[result.formation])
+    );
+    const resultByFormation = new Map();
+    authorizedResults.forEach((result) => {
+      if (!resultByFormation.has(result.formation)) resultByFormation.set(result.formation, result);
+    });
+    const quizzes = FORMATIONS.map((formation, index) => {
+      const courseId = FORMATION_ACCESS_IDS[formation];
+      const authorized = accessData.courseIds.includes(courseId);
+      const available = counts[index] >= QUESTIONS_PER_QUIZ;
+      const result = resultByFormation.get(formation);
+      return {
+        formation,
+        courseId,
+        authorized,
+        available,
+        canStart: authorized && available,
+        result: result ? {
+          score: result.score,
+          total: result.total,
+          percentage: result.percentage,
+          modules: result.modules,
+          passed: result.passed,
+          completedAt: result.completedAt
+        } : null
+      };
+    });
+    res.set('Cache-Control', 'private, no-store');
+    const average = authorizedResults.length
+      ? Math.round(authorizedResults.reduce((sum, result) => sum + result.percentage, 0) / authorizedResults.length)
+      : null;
+    return res.json({ success: true, quizzes, metrics: { average } });
+  } catch (error) {
+    console.error('Student quiz dashboard failed:', error);
+    return res.status(503).json({ success: false, message: 'Les résultats des quiz sont momentanément indisponibles.' });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
 
 app.post('/api/quiz/start', async (req, res) => {
   const formation = String(req.query.formation || '').trim().toLowerCase();
@@ -654,6 +742,91 @@ app.post('/api/quiz/next', async (req, res) => {
   } catch (error) {
     console.error('Next quiz question error:', error);
     res.status(500).json({ success: false, message: 'Impossible de charger la question suivante.' });
+  }
+});
+
+app.post('/api/quiz/finish', async (req, res) => {
+  const quizId = String(req.body?.quizId || '');
+  if (!mongoose.isValidObjectId(quizId)) {
+    return res.status(400).json({ success: false, message: 'Session de quiz invalide.' });
+  }
+  try {
+    const existingResult = await QuizResult.findOne({ quizId, userId: req.studentId }).lean();
+    if (existingResult) {
+      return res.json({
+        success: true,
+        result: {
+          score: existingResult.score,
+          total: existingResult.total,
+          percentage: existingResult.percentage,
+          modules: existingResult.modules,
+          passed: existingResult.passed,
+          completedAt: existingResult.completedAt
+        }
+      });
+    }
+
+    const session = await QuizSession.findOne({
+      _id: quizId,
+      userId: req.studentId,
+      expiresAt: { $gt: new Date() }
+    });
+    if (!session) {
+      return res.status(410).json({ success: false, message: 'Cette session de quiz a expiré. Recommencez le quiz.' });
+    }
+    if (session.answers.length !== session.questions.length
+      || session.questionIndex !== session.questions.length - 1) {
+      return res.status(409).json({ success: false, message: 'Terminez toutes les questions avant de consulter le résultat.' });
+    }
+
+    const score = session.answers.filter((answer) => answer.correct).length;
+    const total = session.questions.length;
+    const percentage = Math.round(score / total * 100);
+    const moduleResults = new Map();
+    session.answers.forEach((answer) => {
+      const name = answer.category.trim() || 'Compétences numériques';
+      const module = moduleResults.get(name) || { name, correct: 0, total: 0 };
+      module.total += 1;
+      if (answer.correct) module.correct += 1;
+      moduleResults.set(name, module);
+    });
+    const modules = [...moduleResults.values()].map((module) => ({
+      name: module.name.slice(0, 100),
+      score: Number((module.correct / module.total * 10).toFixed(1))
+    }));
+    let result;
+    try {
+      result = await QuizResult.create({
+        quizId: session._id,
+        userId: req.studentId,
+        formation: session.formation,
+        score,
+        total,
+        percentage,
+        modules,
+        passed: percentage >= PASSING_PERCENTAGE,
+        completedAt: new Date()
+      });
+    } catch (error) {
+      if (error.code !== 11000) throw error;
+      result = await QuizResult.findOne({ quizId, userId: req.studentId });
+      if (!result) throw error;
+    }
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({
+      success: true,
+      result: {
+        score: result.score,
+        total: result.total,
+        percentage: result.percentage,
+        modules: result.modules,
+        passed: result.passed,
+        completedAt: result.completedAt
+      }
+    });
+  } catch (error) {
+    console.error('Quiz result could not be saved:', error);
+    return res.status(500).json({ success: false, message: 'Impossible d’enregistrer le résultat du quiz.' });
   }
 });
 
