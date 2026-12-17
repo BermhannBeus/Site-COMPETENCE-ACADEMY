@@ -1001,6 +1001,10 @@ body.sd-open .sd-drawer {
     font-size: 12px;
 }
 
+.sd-diploma-card > .sd-button {
+    flex: none;
+}
+
 .sd-drawer :focus-visible,
 .sd-trigger:focus-visible {
     outline: 3px solid #ff6e00;
