@@ -771,6 +771,13 @@ const courseProgressSchema = new mongoose.Schema({
     unlockedVideoIds: { type: [String], default: [] },
     completedVideoIds: { type: [String], default: [] }
 }, { timestamps: true });
+const courseStudyActivitySchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    dayKey: { type: String, required: true },
+    watchedSeconds: { type: Number, required: true, min: 0, default: 0 },
+    lastStudyAt: { type: Date, required: true }
+}, { timestamps: true });
+courseStudyActivitySchema.index({ userId: 1, dayKey: 1 }, { unique: true });
 const videoWatchSessionSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     videoId: { type: String, required: true },
@@ -880,6 +887,7 @@ const accessConfirmationSchema = new mongoose.Schema({
 const User = mongoose.model('User', userSchema);
 const ResetCode = mongoose.model('ResetCode', resetCodeSchema);
 const CourseProgress = mongoose.model('CourseProgress', courseProgressSchema);
+const CourseStudyActivity = mongoose.model('CourseStudyActivity', courseStudyActivitySchema);
 const VideoWatchSession = mongoose.model('VideoWatchSession', videoWatchSessionSchema);
 const StudentAssignment = mongoose.model('StudentAssignment', studentAssignmentSchema);
 const courseAssignmentSchema = new mongoose.Schema({
@@ -1280,16 +1288,39 @@ const recordVideoWatchProgress = async ({ userId, videoId, watchSessionId, curre
     }
 
     if (watchSession.duration === 0) watchSession.duration = duration;
+    const watchedDelta = forwardSeconds > 0
+        ? Math.min(forwardSeconds, elapsedSeconds + 1)
+        : 0;
     if (forwardSeconds > 0) {
         watchSession.watchedSeconds = Math.min(
             duration,
-            watchSession.watchedSeconds + Math.min(forwardSeconds, elapsedSeconds + 1)
+            watchSession.watchedSeconds + watchedDelta
         );
     }
     watchSession.furthestPosition = Math.max(watchSession.furthestPosition, safePosition);
     watchSession.lastPosition = safePosition;
     watchSession.lastReportedAt = now;
     await watchSession.save();
+    if (watchedDelta > 0) {
+        const dayKey = now.toISOString().slice(0, 10);
+        try {
+            await CourseStudyActivity.findOneAndUpdate(
+                { userId, dayKey },
+                {
+                    $inc: { watchedSeconds: watchedDelta },
+                    $set: { lastStudyAt: now },
+                    $setOnInsert: { userId, dayKey }
+                },
+                { upsert: true, new: true, runValidators: true }
+            );
+        } catch (error) {
+            if (error.code !== 11000) throw error;
+            await CourseStudyActivity.updateOne(
+                { userId, dayKey },
+                { $inc: { watchedSeconds: watchedDelta }, $set: { lastStudyAt: now } }
+            );
+        }
+    }
     return { watchSession };
 };
 
@@ -3556,20 +3587,130 @@ app.get('/api/course-access/status', authenticate, async (req, res) => {
 
 app.get('/api/student/dashboard', authenticate, async (req, res) => {
     try {
-        const [user, accesses, progress, assignments, homeworkTasks, documents, certificates] = await Promise.all([
+        const [user, accesses, progress, assignments, homeworkTasks, documents, certificates, results, successfulPayments, studyActivities] = await Promise.all([
             User.findById(req.user.id).select('name nameOnCertificate email').lean(),
             CourseEnrollmentAccess.find({ userId: req.user.id }).select('courseId grantedAt').lean(),
             getOrCreateCourseProgress(req.user.id),
             StudentAssignment.find({ userId: req.user.id }).sort({ createdAt: -1 }).limit(50).lean(),
             CourseAssignment.find({}).sort({ dueAt: 1 }).lean(),
-            CourseDocument.find({}).select('courseId fileName').lean(),
-            StudentCertificate.find({ studentId: req.user.id }).sort({ issuedAt: -1 }).select('formation certificateNumber issuedAt').lean()
+            CourseDocument.find({}).select('courseId fileName storageId').lean(),
+            StudentCertificate.find({ studentId: req.user.id }).sort({ issuedAt: -1 }).select('formation certificateNumber issuedAt').lean(),
+            StudentResult.find({ email: sanitizeEmail(req.user.email), active: true })
+                .select('formation modules validated createdAt')
+                .sort({ createdAt: -1 })
+                .lean(),
+            CoursePayment.find({ userId: req.user.id, status: 'SUCCESSFUL' }).distinct('courseId'),
+            CourseStudyActivity.find({ userId: req.user.id }).select('dayKey watchedSeconds').lean()
         ]);
         if (!user) return res.status(401).json({ success: false, message: 'Session étudiant invalide.' });
         const courseIds = new Set(accesses.map((access) => access.courseId));
         const activeTasks = homeworkTasks.filter((task) => task.active && courseIds.has(task.courseId));
         const tasksById = new Map(activeTasks.map((task) => [String(task._id), task]));
         homeworkTasks.forEach((task) => tasksById.set(String(task._id), task));
+        const uploadedDocuments = new Map(documents.map((document) => [document.courseId, document]));
+        const documentDetails = await Promise.all(COURSE_ACCESS_CATEGORIES.map(async (courseId) => {
+            const uploadedDocument = uploadedDocuments.get(courseId);
+            const fallbackFile = courseDocumentFiles[courseId];
+            const fallbackPath = fallbackFile ? path.resolve(courseDocumentsDirectory, fallbackFile) : '';
+            const localFileExists = Boolean(fallbackPath
+                && path.dirname(fallbackPath) === courseDocumentsDirectory
+                && fs.existsSync(fallbackPath));
+            let size = null;
+            let uploadedFileExists = Boolean(uploadedDocument);
+            if (uploadedDocument) {
+                try {
+                    const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
+                    const storedFile = await bucket.find({ _id: uploadedDocument.storageId }).next();
+                    uploadedFileExists = Boolean(storedFile);
+                    if (storedFile && Number.isFinite(storedFile.length)) size = storedFile.length;
+                } catch (error) {
+                    uploadedFileExists = false;
+                    console.error('Could not inspect stored course document:', error);
+                }
+            }
+            if (!uploadedFileExists && localFileExists) {
+                try {
+                    size = (await fs.promises.stat(fallbackPath)).size;
+                } catch (error) {
+                    console.error('Could not read local course document size:', error);
+                }
+            }
+            const effectiveUploadedDocument = uploadedFileExists ? uploadedDocument : null;
+            return {
+                courseId,
+                fileName: effectiveUploadedDocument?.fileName || (fallbackFile ? path.basename(fallbackFile) : `Document-${courseId}.pdf`),
+                available: Boolean(uploadedFileExists || localFileExists),
+                accessible: courseIds.has(courseId),
+                size
+            };
+        }));
+        const resultByCourse = new Map();
+        results.forEach((result) => {
+            if (!resultByCourse.has(result.formation)) resultByCourse.set(result.formation, result);
+        });
+        const certificatesByCourse = new Map();
+        certificates.forEach((certificate) => {
+            if (!certificatesByCourse.has(certificate.formation)) certificatesByCourse.set(certificate.formation, certificate);
+        });
+        const successfulPaymentCourseIds = new Set(successfulPayments);
+        const certificateProgress = COURSE_ACCESS_CATEGORIES.map((courseId) => {
+            const result = resultByCourse.get(courseId);
+            const issued = certificatesByCourse.get(courseId);
+            const allModulesPassed = Boolean(result?.modules.length)
+                && result.modules.every((module) => module.score >= 7);
+            const requirements = {
+                paymentConfirmed: successfulPaymentCourseIds.has(courseId),
+                resultValidated: Boolean(result?.validated),
+                modulesPassed: allModulesPassed
+            };
+            const completedRequirements = Object.values(requirements).filter(Boolean).length;
+            return {
+                courseId,
+                requirements,
+                progress: issued ? 100 : Math.round(completedRequirements / 3 * 100),
+                certificate: issued ? {
+                    certificateNumber: issued.certificateNumber,
+                    issuedAt: issued.issuedAt
+                } : null
+            };
+        });
+        const courseProgress = COURSE_ACCESS_CATEGORIES.map((courseId) => {
+            const courseVideoIds = new Set([
+                ...(COURSE_VIDEO_SEQUENCES[courseId] || []),
+                ...progress.unlockedVideoIds.filter((videoId) => getCourseForVideo(videoId) === courseId),
+                ...progress.completedVideoIds.filter((videoId) => getCourseForVideo(videoId) === courseId)
+            ]);
+            const completedCount = [...courseVideoIds]
+                .filter((videoId) => progress.completedVideoIds.includes(videoId)).length;
+            return {
+                courseId,
+                videoIds: [...courseVideoIds],
+                lessonCount: courseVideoIds.size,
+                completedLessons: completedCount,
+                percent: courseVideoIds.size ? Math.round(completedCount / courseVideoIds.size * 100) : 0
+            };
+        });
+        const resultModules = results.flatMap((result) => result.modules);
+        const average = resultModules.length
+            ? Math.round(resultModules.reduce((sum, module) => sum + module.score, 0) / resultModules.length * 10)
+            : null;
+        const today = new Date();
+        const todayKey = today.toISOString().slice(0, 10);
+        const weekStart = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 6))
+            .toISOString().slice(0, 10);
+        const studyDays = studyActivities.filter((activity) => activity.watchedSeconds >= 60);
+        const weeklySeconds = studyActivities
+            .filter((activity) => activity.dayKey >= weekStart && activity.dayKey <= todayKey)
+            .reduce((sum, activity) => sum + activity.watchedSeconds, 0);
+        const studyDayKeys = new Set(studyDays.map((activity) => activity.dayKey));
+        const streakStart = studyDayKeys.has(todayKey)
+            ? new Date(`${todayKey}T00:00:00.000Z`)
+            : new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - 1));
+        let studyStreakDays = 0;
+        while (studyDayKeys.has(streakStart.toISOString().slice(0, 10))) {
+            studyStreakDays += 1;
+            streakStart.setUTCDate(streakStart.getUTCDate() - 1);
+        }
         const isAuthorizedVideo = (videoId) => {
             const courseId = getCourseForVideo(videoId);
             return courseId && courseIds.has(courseId);
@@ -3586,6 +3727,12 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 name: COURSE_TITLES[access.courseId],
                 grantedAt: access.grantedAt
             })),
+            metrics: {
+                weeklyHours: Math.round(weeklySeconds / 360) / 10,
+                studyStreakDays,
+                average
+            },
+            courseProgress: courseProgress.filter((item) => courseIds.has(item.courseId)),
             progress: {
                 unlockedVideoIds: progress.unlockedVideoIds.filter(isAuthorizedVideo),
                 completedVideoIds: progress.completedVideoIds.filter(isAuthorizedVideo)
@@ -3597,12 +3744,8 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 instructions: task.instructions,
                 dueAt: task.dueAt
             })),
-            documents: documents
-                .filter((document) => courseIds.has(document.courseId))
-                .map((document) => ({
-                    courseId: document.courseId,
-                    fileName: document.fileName
-                })),
+            documents: documentDetails,
+            certificateProgress: certificateProgress.filter((item) => courseIds.has(item.courseId)),
             certificates: certificates.map((certificate) => ({
                 id: String(certificate._id),
                 courseId: certificate.formation,
@@ -3751,18 +3894,20 @@ app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
             const fileCursor = bucket.find({ _id: uploadedDocument.storageId });
             const fileExists = await fileCursor.hasNext();
             await fileCursor.close();
-            if (!fileExists) return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
-            res.set('Cache-Control', 'private, no-store');
-            res.set('X-Content-Type-Options', 'nosniff');
-            res.type('application/pdf');
-            res.attachment(uploadedDocument.fileName);
-            return bucket.openDownloadStream(uploadedDocument.storageId)
-                .on('error', (error) => {
-                    console.error('Course document GridFS stream failed:', error);
-                    if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
-                    else res.destroy(error);
-                })
-                .pipe(res);
+            if (fileExists) {
+                res.set('Cache-Control', 'private, no-store');
+                res.set('X-Content-Type-Options', 'nosniff');
+                res.type('application/pdf');
+                res.attachment(uploadedDocument.fileName);
+                return bucket.openDownloadStream(uploadedDocument.storageId)
+                    .on('error', (error) => {
+                        console.error('Course document GridFS stream failed:', error);
+                        if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
+                        else res.destroy(error);
+                    })
+                    .pipe(res);
+            }
+            console.error(`Course document ${courseId} references a missing GridFS file; trying the configured local PDF.`);
         }
         if (!courseDocumentFiles[courseId]) {
             return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
@@ -4848,4 +4993,3 @@ startServer().catch((error) => {
     console.error('Server startup failed:', error.message);
     process.exit(1);
 });
-
