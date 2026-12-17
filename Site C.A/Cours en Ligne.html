@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="course-loading">
 <head>
     <!--  ========================================================================== -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-BXD7WDY3JD"></script>
@@ -20,11 +20,43 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    html.auth-pending body {
+    html.auth-pending body > :not(#coursePreloader),
+    html.course-loading body > :not(#coursePreloader) {
         visibility: hidden;
+    }
+    html:not(.auth-pending):not(.course-loading) #coursePreloader {
+        display: none;
+    }
+    #coursePreloader {
+        position: fixed;
+        z-index: 9999;
+        inset: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 14px;
+        padding: 24px;
+        background: #edf4fb;
+        color: #17324d;
+        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+        text-align: center;
     }
 </style>
 <script>
+    try {
+        const savedStudentTheme = localStorage.getItem('ca_student_dashboard_theme');
+        if (savedStudentTheme === 'light' || savedStudentTheme === 'dark') {
+            document.documentElement.dataset.preloaderTheme = savedStudentTheme;
+        }
+    } catch (error) {
+        console.warn('Impossible de restaurer le thème du préchargeur.', error);
+    }
+    function finishCoursePreloader() {
+        document.documentElement.classList.remove('course-loading');
+        const preloader = document.getElementById('coursePreloader');
+        if (preloader) preloader.setAttribute('aria-busy', 'false');
+    }
+
     const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api';
@@ -63,12 +95,58 @@
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
     let singleSessionRedirectStarted = false;
 
+    function showSingleSessionConflict() {
+        const showNotice = () => {
+            if (document.getElementById('singleSessionConflictDialog')) return;
+
+            const overlay = document.createElement('div');
+            overlay.id = 'singleSessionConflictDialog';
+            overlay.className = 'session-conflict-overlay';
+            overlay.setAttribute('role', 'alertdialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-labelledby', 'singleSessionConflictTitle');
+
+            const card = document.createElement('div');
+            card.className = 'session-conflict-card';
+            const title = document.createElement('h2');
+            title.id = 'singleSessionConflictTitle';
+            title.textContent = 'Connexion refusée';
+            const message = document.createElement('p');
+            message.textContent = SINGLE_SESSION_MESSAGE;
+            const button = document.createElement('button');
+            button.className = 'session-conflict-button';
+            button.type = 'button';
+            button.textContent = 'Retour à la connexion';
+            button.addEventListener('click', () => {
+                window.location.replace(new URL('Login.html', window.location.href).href);
+            });
+            overlay.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' || event.key === 'Tab') {
+                    event.preventDefault();
+                    button.focus();
+                }
+            });
+            card.append(title, message, button);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            button.focus({ preventScroll: true });
+        };
+
+        if (document.body) {
+            showNotice();
+        } else {
+            document.addEventListener('DOMContentLoaded', showNotice, { once: true });
+        }
+    }
+
     function handleSingleSessionConflict(data) {
         if (data?.message !== SINGLE_SESSION_MESSAGE || singleSessionRedirectStarted) return false;
         singleSessionRedirectStarted = true;
         clearLocalStudentSession();
-        alert(SINGLE_SESSION_MESSAGE);
-        window.location.replace(new URL('Login.html', window.location.href).href);
+        document.documentElement.classList.remove('auth-pending', 'course-loading');
+        const preloader = document.getElementById('coursePreloader');
+        if (preloader) preloader.setAttribute('aria-busy', 'false');
+        showSingleSessionConflict();
         return true;
     }
 
@@ -369,6 +447,9 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
+    <div id="coursePreloader" class="course-preloader" aria-busy="true">
+        <span id="coursePreloaderSpinner" class="course-preloader-spinner" role="progressbar" aria-label="Chargement en cours"></span>
+    </div>
 
     <nav class="navbar">
         <div class="logo">
@@ -401,7 +482,7 @@
             </div>
             <div class="online-count" aria-live="polite">
                 <span class="online-count-dot" aria-hidden="true"></span>
-                <strong id="onlineCount">0</strong>
+                <strong id="onlineCount">—</strong>
                 <span>en ligne</span>
             </div>
         </div>
@@ -1809,8 +1890,9 @@
         });
         const wrapper = document.querySelector('.course-card-wrapper[data-category="bureautique"]');
         if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
+    }).finally(function() {
+        finishCoursePreloader();
     });
-
 
 
 
@@ -1824,9 +1906,9 @@
 
     courseSocket.on('onlineCount', (count) => {
         const counterElement = document.getElementById('onlineCount');
-        if (!counterElement) return;
+        if (!counterElement || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return;
 
-        counterElement.textContent = count;
+        counterElement.textContent = String(count);
     });
 
 </script>
