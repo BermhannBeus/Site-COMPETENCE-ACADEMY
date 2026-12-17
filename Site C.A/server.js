@@ -43,13 +43,7 @@ const server = http.createServer(app);
 app.set('trust proxy', 1);
 const io = new Server(server, {
     cors: {
-        origin: (origin, callback) => {
-            if (isAllowedOrigin(origin)) {
-                callback(null, true);
-                return;
-            }
-            callback(new Error('Not allowed by CORS'));
-        },
+        origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
         methods: ["GET", "POST"],
         credentials: true
     }
@@ -93,20 +87,37 @@ const developmentOrigins = [
 const isDevelopmentHostname = (hostname) => /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[?::1\]?)$/i.test(hostname)
     || hostname.endsWith('.localhost')
     || hostname.endsWith('.local');
-const productionOrigins = [...new Set(FRONTEND_URLS.flatMap((frontendUrl) => {
+const canonicalFrontendOrigins = ['https://competenceacademy.netlify.app'];
+const configuredFrontendOrigins = [...new Set(FRONTEND_URLS.flatMap((frontendUrl) => {
     try {
         const parsedUrl = new URL(frontendUrl);
-        return parsedUrl.protocol === 'https:' && !isDevelopmentHostname(parsedUrl.hostname)
-            ? [parsedUrl.origin]
-            : [];
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) return [];
+        if (process.env.NODE_ENV === 'production'
+            && (parsedUrl.protocol !== 'https:' || isDevelopmentHostname(parsedUrl.hostname))) return [];
+        return [parsedUrl.origin];
     } catch (error) {
         return [];
     }
 }))];
+const productionOrigins = [...new Set([
+    ...canonicalFrontendOrigins,
+    ...configuredFrontendOrigins.filter((origin) => origin.startsWith('https://'))
+])];
 const allowedOrigins = process.env.NODE_ENV === 'production'
     ? productionOrigins
-    : [...new Set([...developmentOrigins, ...FRONTEND_URLS])];
-const isAllowedOrigin = (origin) => !origin || allowedOrigins.includes(origin);
+    : [...new Set([...productionOrigins, ...developmentOrigins, ...configuredFrontendOrigins])];
+const isAllowedOrigin = (origin) => {
+    if (!origin || allowedOrigins.includes(origin)) return true;
+    if (process.env.NODE_ENV === 'production') return false;
+    try {
+        const parsedOrigin = new URL(origin);
+        return ['http:', 'https:'].includes(parsedOrigin.protocol)
+            && parsedOrigin.origin === origin
+            && isDevelopmentHostname(parsedOrigin.hostname);
+    } catch (error) {
+        return false;
+    }
+};
 
 io.use(async (socket, next) => {
     const cookieHeader = socket.handshake.headers.cookie || '';
@@ -632,21 +643,23 @@ app.post('/api/tranzak-webhook', express.raw({ type: 'application/json', limit: 
     }
 });
 app.use(express.json({ limit: '1mb' }));
+app.use(cookieParser());
+const corsOptions = {
+    origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
+    exposedHeaders: ['Content-Disposition'],
+    credentials: true
+};
+app.options('*', cors(corsOptions));
+app.use(cors(corsOptions));
+app.use((req, res, next) => {
+    if (!isAllowedOrigin(req.get('Origin'))) {
+        return res.status(403).json({ success: false, message: 'Origine non autorisée.' });
+    }
+    return next();
+});
 app.get('/api/ping', (req, res) => {
     res.json({ status: 'ok', uptime: process.uptime() });
 });
-app.use(cookieParser());
-app.use(cors({
-    origin: (origin, callback) => {
-        if (isAllowedOrigin(origin)) {
-            callback(null, true);
-            return;
-        }
-        callback(new Error('Not allowed by CORS'));
-    },
-    exposedHeaders: ['Content-Disposition'],
-    credentials: true
-}));
 app.use('/api/', rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 100,
