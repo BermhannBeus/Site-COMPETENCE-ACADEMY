@@ -1,13 +1,12 @@
 (() => {
   'use strict';
 
-  const QUIZ_BACKEND_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+  const QUIZ_BACKEND_URL = window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5100'
-    : 'https://competence-academy-quiz.onrender.com';
-  const ACCOUNT_API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    : 'https://competence-academy-quiz.onrender.com');
+  const ACCOUNT_API_URL = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5000/api'
-    : 'https://site-competence-academy-backend.onrender.com/api';
-  const PASSING_PERCENTAGE = 75;
+    : 'https://site-competence-academy-backend.onrender.com/api');
   const QUESTION_SECONDS = 25;
   const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil.';
   let singleSessionRedirectStarted = false;
@@ -94,19 +93,38 @@
         body: JSON.stringify(body)
       });
     } catch (error) {
-      throw new Error(`Impossible de joindre le serveur de quiz (${QUIZ_BACKEND_URL}). Vérifiez que le service Quiz Backend est actif sur Render et que son Root Directory est « Site C.A/Quiz Backend ».`);
+      const requestError = new Error('Quiz momentanément indisponible. Vérifiez votre connexion et réessayez.');
+      requestError.cause = error;
+      throw requestError;
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-      if (response.status === 404) {
-        throw new Error(`Le serveur ${QUIZ_BACKEND_URL} ne trouve pas l’API du quiz (404). Sur Render, réglez le Root Directory du service sur « Site C.A/Quiz Backend », la commande de démarrage sur « npm start », puis redéployez ce service.`);
-      }
-      throw new Error(data.message || `Le serveur du quiz a répondu avec l’erreur HTTP ${response.status}.`);
+      const error = new Error(data.message || '');
+      error.status = response.status;
+      throw error;
     }
-    if (!data.success) throw new Error(data.message || 'Le serveur du quiz n’a pas pu traiter la demande.');
+    if (!data.success) {
+      const error = new Error(data.message || '');
+      error.status = response.status;
+      throw error;
+    }
     return data;
   }
 
+  function userFacingQuizError(error) {
+    if (error?.status === 401) return 'Connectez-vous à votre compte pour accéder au quiz.';
+    if (error?.status === 403) return 'Cette formation ne dispose pas d’un accès actif pour votre compte.';
+    if (error?.status === 404) return 'Le quiz n’est pas disponible pour le moment.';
+    if (error?.status === 410) return 'Cette session de quiz a expiré. Recommencez le quiz.';
+    if (error?.status >= 500 || !Number.isInteger(error?.status)) {
+      return 'Quiz momentanément indisponible. Vérifiez votre connexion et réessayez.';
+    }
+    const message = String(error?.message || '');
+    if (!message || /failed to fetch|https?:\/\/|http\s*\d{3}|stack|trace|route|endpoint|mongodb|render/i.test(message)) {
+      return 'La demande n’a pas pu être traitée. Réessayez.';
+    }
+    return message;
+  }
   function renderQuestion(question) {
     stopQuestionTimer();
     state.question = question;
@@ -182,7 +200,7 @@
       $('nextButton').disabled = false;
     } catch (error) {
       console.error('Quiz answer could not be saved:', error);
-      $('feedback').textContent = `${error.message} Réessayez.`;
+      $('feedback').textContent = userFacingQuizError(error);
       $('feedback').style.color = 'var(--academy-orange)';
       $('nextButton').textContent = 'Réessayer';
       $('nextButton').disabled = false;
@@ -205,7 +223,7 @@
       renderQuestion(result.question);
     } catch (error) {
       console.error('Next quiz question could not be loaded:', error);
-      $('errorMessage').textContent = error.message;
+      $('errorMessage').textContent = userFacingQuizError(error);
       $('errorMessage').hidden = false;
       $('nextButton').disabled = false;
     }
@@ -216,34 +234,40 @@
     await submitAnswer(null);
   }
 
-  function finish() {
+  async function finish() {
     stopQuestionTimer();
-    const percent = Math.round((state.score / state.total) * 100);
-    const average = (state.score / state.total) * 10;
-    const passed = percent >= PASSING_PERCENTAGE;
+    $('nextButton').disabled = true;
+    $('feedback').textContent = 'Enregistrement de votre résultat…';
+    let result;
+    try {
+      const response = await quizApiRequest('/api/quiz/finish', { quizId: state.quizId });
+      result = response.result;
+    } catch (error) {
+      console.error('Quiz result could not be saved:', error);
+      $('feedback').textContent = userFacingQuizError(error);
+      $('nextButton').textContent = 'Réessayer';
+      $('nextButton').disabled = false;
+      return;
+    }
+    state.score = result.score;
+    const percent = result.percentage;
+    const average = (result.score / result.total) * 10;
+    const passed = result.passed;
     $('certificateStudentName').textContent = $('certificateNameInput').value.trim() || 'Étudiant';
     $('certificateFormation').textContent = formationNames[$('formationSelect').value] || $('formationSelect').value;
     $('certificateStatus').textContent = `STATUT : ${passed ? 'VALIDÉ' : 'NON VALIDÉ'}`;
     $('certificateStatus').classList.toggle('is-validated', passed);
-    $('certificateProgressBar').style.width = `${(state.answers.length / state.total) * 100}%`;
-    $('certificateProgressText').textContent = `${Math.round((state.answers.length / state.total) * 100)}% Complété`;
+    $('certificateProgressBar').style.width = '100%';
+    $('certificateProgressText').textContent = '100% Complété';
     $('certificateAverage').textContent = average.toFixed(2);
     $('certificateMention').textContent = `Mention : ${average >= 8 ? 'Excellent' : average >= 7.5 ? 'Très bien' : average >= 7 ? 'Bien' : 'À renforcer'}`;
-    const modules = new Map();
-    state.answers.forEach((answer) => {
-      const moduleName = answer.category.trim() || 'Module général';
-      const module = modules.get(moduleName) || { correct: 0, total: 0 };
-      module.total += 1;
-      if (answer.correct) module.correct += 1;
-      modules.set(moduleName, module);
-    });
     const moduleRows = $('certificateModules');
     moduleRows.replaceChildren();
-    [...modules.entries()].sort(([first], [second]) => first.localeCompare(second, 'fr')).forEach(([name, module]) => {
-      const grade = (module.correct / module.total) * 10;
+    (result.modules || []).slice().sort((first, second) => first.name.localeCompare(second.name, 'fr')).forEach((module) => {
+      const grade = module.score;
       const row = document.createElement('tr');
       const title = document.createElement('td');
-      title.textContent = name;
+      title.textContent = module.name;
       const scoreCell = document.createElement('td');
       scoreCell.textContent = `${grade.toFixed(1)}/10`;
       scoreCell.className = 'certificate-module-score';
@@ -329,7 +353,7 @@
       renderQuestion(result.question);
     } catch (error) {
       console.error('Quiz could not start:', error);
-      $('errorMessage').textContent = error.message;
+      $('errorMessage').textContent = userFacingQuizError(error);
       $('errorMessage').hidden = false;
     } finally {
       $('startButton').disabled = false;
