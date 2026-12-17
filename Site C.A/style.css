@@ -8039,7 +8039,7 @@ html:not([data-theme="dark"]) body > section .faq-answer,
 html:not([data-theme="dark"]) body > section .vision-commitments li {
   background-color: #ffffff !important;
   background-image: none !important;
-  border-color: rgba(0, 6, 65, 0.08) !important;
+  border: 0 !important;
   box-shadow: 0 8px 24px rgba(0, 6, 65, 0.06) !important;
 }
 
@@ -8049,4 +8049,97 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
   background-color: transparent !important;
   background-image: none !important;
   box-shadow: none !important;
+}
+
+body > section.about-academy,
+body > section.vision-section,
+body > section.courses-section,
+body > section.services-section,
+body > section.why-choose-us,
+body > section.founders-section,
+body > section.Contact-section,
+body > section.faq-section {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding-block: clamp(48px, 6vw, 80px) !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  background-image: none !important;
+}
+
+body > section.about-academy#a-propos {
+  padding-right: max(16px, calc((100% - 1180px) / 2)) !important;
+  padding-left: max(16px, calc((100% - 1180px) / 2)) !important;
+}
+
+.Contact-section .contact-info-box {
+  border: 0 !important;
+  background: #000641 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.Contact-section .contact-info-box h2,
+.Contact-section .contact-info-box p,
+.Contact-section .contact-info-box .contact-details,
+.Contact-section .contact-info-box .contact-details span {
+  color: #ffffff !important;
+}
+
+.Contact-section .contact-form-box {
+  border: 0 !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  box-shadow: none !important;
+}
+
+html body > section[class].Contact-section .Contact-container {
+  border: 1px solid transparent !important;
+}
+
+html:not([data-theme="dark"]) body > section.Contact-section .contact-info-box {
+  border: 0 !important;
+  background: #000641 !important;
+  color: #ffffff !important;
+}
+
+html:not([data-theme="dark"]) body > section.Contact-section .contact-info-box h2,
+html:not([data-theme="dark"]) body > section.Contact-section .contact-info-box p,
+html:not([data-theme="dark"]) body > section.Contact-section .contact-info-box .contact-details,
+html:not([data-theme="dark"]) body > section.Contact-section .contact-info-box .contact-details span {
+  color: #ffffff !important;
+}
+
+html:not([data-theme="dark"]) body > section[class] .card,
+html:not([data-theme="dark"]) body > section[class] .service-card,
+html:not([data-theme="dark"]) body > section[class] .advantage-card,
+html:not([data-theme="dark"]) body > section[class] .founder-card,
+html:not([data-theme="dark"]) body > section[class] .faq-item,
+html:not([data-theme="dark"]) body > section[class] .faq-answer,
+html:not([data-theme="dark"]) body > section.vision-section .vision-commitments li {
+  border: 0 !important;
+}
+
+html:not([data-theme="dark"]) body > section.faq-section .faq-item {
+  border-left: 4px solid #ff6e00 !important;
+}
+
+html:not([data-theme="dark"]) body > section[class].Contact-section .contact-info-box {
+  background: #000641 !important;
+}
+
+html:not([data-theme="dark"]) body > section.faq-section .faq-answer,
+html[data-theme="dark"] body > section.faq-section .faq-answer {
+  border: 1px solid transparent !important;
+}
+
+@media (max-width: 900px) {
+  body > section.about-academy#a-propos {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 28px !important;
+    padding-right: max(16px, calc((100% - 620px) / 2)) !important;
+    padding-left: max(16px, calc((100% - 620px) / 2)) !important;
+  }
 }
