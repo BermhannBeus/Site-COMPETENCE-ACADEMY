@@ -904,7 +904,7 @@
         <div class="sd-content">
             <section class="sd-resume" aria-labelledby="sdResumeTitle">
                 <div class="sd-resume-copy">
-                    <p>FORMATION À REPRENDRE</p>
+                    <p>Reprenez là où vous vous êtes arrêté</p>
                     <h3 id="sdResumeTitle">Chargement…</h3>
                     <button class="sd-resume-button" id="sdContinueButton" type="button" disabled>
                         Continuer le cours
@@ -955,6 +955,10 @@
     const COURSE_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api';
+    window.COURSE_API_BASE_URL = COURSE_API_BASE_URL;
+    window.COURSE_QUIZ_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:5100'
+        : 'https://competence-academy-quiz.onrender.com';
     const courseProgress = { unlockedVideoIds: [], completedVideoIds: [] };
     const furthestWatchedByVideo = new Map();
     const watchSessionByVideo = new Map();
@@ -1496,11 +1500,16 @@
         const fileUrl = URL.createObjectURL(blob);
         const downloadLink = document.createElement('a');
         downloadLink.href = fileUrl;
-        downloadLink.download = link.querySelector('.doc-name')?.textContent.trim() || 'document';
+        const contentDisposition = response.headers.get('Content-Disposition') || '';
+        const encodedFileName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+        const plainFileName = contentDisposition.match(/filename="?([^";]+)"?/i);
+        downloadLink.download = encodedFileName
+            ? decodeURIComponent(encodedFileName[1])
+            : plainFileName?.[1] || link.querySelector('.doc-name')?.textContent.trim() || 'document';
         document.body.appendChild(downloadLink);
         downloadLink.click();
         downloadLink.remove();
-        URL.revokeObjectURL(fileUrl);
+        window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
     }
 
     document.addEventListener('click', function(event) {
@@ -1718,6 +1727,17 @@
         const firstVideo = document.querySelector('.course-video-item');
         if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
         syncCourseProgress();
+        courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
+            (data.documents || []).forEach(function(documentInfo) {
+                const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
+                const documentName = wrapper?.querySelector('.document-list .doc-name');
+                if (documentName && typeof documentInfo.fileName === 'string') {
+                    documentName.textContent = documentInfo.fileName;
+                }
+            });
+        }).catch(function(error) {
+            console.warn('Course document labels could not be refreshed:', error);
+        });
 
         if (pendingEmailCourseAccess) {
             const pendingAccess = pendingEmailCourseAccess;
