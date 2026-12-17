@@ -111,7 +111,7 @@
     let pendingEmailCourseAccess = emailAccessCode && emailAccessCourse
         ? { code: emailAccessCode, course: emailAccessCourse }
         : null;
-    const SESSION_HEARTBEAT_INTERVAL_MS = 5 * 60 * 1000;
+    const SESSION_HEARTBEAT_INTERVAL_MS = 30 * 1000;
     const SESSION_ACTIVITY_WINDOW_MS = 10 * 60 * 1000;
     let lastSessionActivityAt = Date.now();
     let sessionHeartbeatTimer = null;
@@ -160,6 +160,27 @@
         if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
         sessionHeartbeatTimer = setInterval(sendSessionHeartbeat, SESSION_HEARTBEAT_INTERVAL_MS);
     }
+
+    function sendPresenceBeacon() {
+        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        if (!token || token === 'undefined') return;
+
+        const endpoint = `${API_BASE_URL}/auth/heartbeat`;
+        const body = new URLSearchParams({ token });
+        try {
+            if (navigator.sendBeacon && navigator.sendBeacon(endpoint, body)) return;
+            fetch(endpoint, {
+                method: 'POST',
+                credentials: 'include',
+                headers: { Authorization: `Bearer ${token}` },
+                keepalive: true
+            }).catch((error) => console.warn('Impossible d’envoyer la présence à la fermeture de la page.', error));
+        } catch (error) {
+            console.warn('Impossible d’envoyer la présence à la fermeture de la page.', error);
+        }
+    }
+
+    window.addEventListener('pagehide', sendPresenceBeacon);
 
     if (pendingEmailCourseAccess) {
         history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
@@ -970,6 +991,7 @@
         const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
         const headers = { 'Content-Type': 'application/json' };
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
+        sendPresenceBeacon();
         const requestLogout = async function(path) {
             const controller = new AbortController();
             const timeoutId = setTimeout(() => controller.abort(), 4000);
@@ -1788,6 +1810,7 @@
         const wrapper = document.querySelector('.course-card-wrapper[data-category="bureautique"]');
         if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
     });
+
 
 
 
