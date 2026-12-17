@@ -778,7 +778,6 @@ const userSchema = new mongoose.Schema({
     registeredCourse: { type: String, default: '', enum: ['', ...COURSE_ACCESS_CATEGORIES] },
     accessApprovedAt: { type: Date, default: null }
 }, { timestamps: true });
-coursePaymentSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
 userSchema.index({ createdAt: -1 });
 userSchema.index({ isLoggedIn: 1, last_seen: -1 });
 
@@ -795,17 +794,12 @@ const courseProgressSchema = new mongoose.Schema({
     unlockedVideoIds: { type: [String], default: [] },
     completedVideoIds: { type: [String], default: [] }
 }, { timestamps: true });
-coursePaymentSchema.index({ status: 1, paidAt: -1 });
 const courseStudyActivitySchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     dayKey: { type: String, required: true },
     watchedSeconds: { type: Number, required: true, min: 0, default: 0 },
     lastStudyAt: { type: Date, required: true }
 }, { timestamps: true });
-registrationSchema.index({ status: 1, paidAt: -1 });
-registrationSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
-registrationSchema.index({ createdAt: -1 });
-registrationSchema.index({ email: 1, updatedAt: -1 });
 courseStudyActivitySchema.index({ userId: 1, dayKey: 1 }, { unique: true });
 courseStudyActivitySchema.index({ lastStudyAt: -1 });
 const studentPresenceDaySchema = new mongoose.Schema({
@@ -874,6 +868,8 @@ const coursePaymentSchema = new mongoose.Schema({
     receiptEmailSentAt: { type: Date, default: null },
     receiptEmailClaimedAt: { type: Date, default: null }
 }, { timestamps: true });
+coursePaymentSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
+coursePaymentSchema.index({ status: 1, paidAt: -1 });
 const registrationSettingSchema = new mongoose.Schema({
     key: { type: String, required: true, unique: true },
     amount: { type: Number, required: true, min: 1, max: 100000000 }
@@ -917,6 +913,10 @@ const registrationSchema = new mongoose.Schema({
     paidAt: { type: Date, default: null },
     receiptEmailSentAt: { type: Date, default: null }
 }, { timestamps: true });
+registrationSchema.index({ status: 1, paidAt: -1 });
+registrationSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
+registrationSchema.index({ createdAt: -1 });
+registrationSchema.index({ email: 1, updatedAt: -1 });
 const accessConfirmationSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
     challengeId: { type: String, required: true, unique: true },
