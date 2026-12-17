@@ -870,6 +870,7 @@ const coursePaymentSchema = new mongoose.Schema({
 }, { timestamps: true });
 coursePaymentSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
 coursePaymentSchema.index({ status: 1, paidAt: -1 });
+coursePaymentSchema.index({ status: 1, updatedAt: 1 });
 const registrationSettingSchema = new mongoose.Schema({
     key: { type: String, required: true, unique: true },
     amount: { type: Number, required: true, min: 1, max: 100000000 }
@@ -917,6 +918,7 @@ registrationSchema.index({ status: 1, paidAt: -1 });
 registrationSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
 registrationSchema.index({ createdAt: -1 });
 registrationSchema.index({ email: 1, updatedAt: -1 });
+registrationSchema.index({ status: 1, updatedAt: 1 });
 const accessConfirmationSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
     challengeId: { type: String, required: true, unique: true },
@@ -1964,7 +1966,32 @@ const dashboardPresenceStatusExpression = (now = new Date()) => {
     };
 };
 
-const aggregateDashboardPayments = (model, sixMonthStart, thirtyDayStart, rangeEnd) => model.aggregate([
+const PENDING_PAYMENT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const PENDING_PAYMENT_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
+let pendingPaymentCleanupRunning = false;
+
+const expireStalePendingPayments = async () => {
+    if (pendingPaymentCleanupRunning) return;
+    pendingPaymentCleanupRunning = true;
+    try {
+        const cutoff = new Date(Date.now() - PENDING_PAYMENT_MAX_AGE_MS);
+        const stalePendingFilter = { status: 'PENDING', updatedAt: { $lt: cutoff } };
+        const [coursePayments, registrations] = await Promise.all([
+            CoursePayment.updateMany(stalePendingFilter, { $set: { status: 'CANCELLED' } }),
+            Registration.updateMany(stalePendingFilter, { $set: { status: 'CANCELLED' } })
+        ]);
+        const expiredCount = coursePayments.modifiedCount + registrations.modifiedCount;
+        if (expiredCount > 0) {
+            console.info(`Expired stale pending payments: ${coursePayments.modifiedCount} course payments, ${registrations.modifiedCount} registrations.`);
+        }
+    } catch (error) {
+        console.error('Pending payment expiration task failed:', error);
+    } finally {
+        pendingPaymentCleanupRunning = false;
+    }
+};
+
+const aggregateDashboardPayments = (model, sixMonthStart, thirtyDayStart, rangeEnd, pendingSince) => model.aggregate([
     {
         $facet: {
             monthly: [
@@ -1994,7 +2021,13 @@ const aggregateDashboardPayments = (model, sixMonthStart, thirtyDayStart, rangeE
                 { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }
             ],
             pending: [
-                { $match: { status: 'PENDING', currencyCode: COURSE_PAYMENT_CURRENCY } },
+                {
+                    $match: {
+                        status: 'PENDING',
+                        currencyCode: COURSE_PAYMENT_CURRENCY,
+                        updatedAt: { $gte: pendingSince }
+                    }
+                },
                 { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }
             ]
         }
@@ -2015,6 +2048,7 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
     const sevenDayStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const thirtyDayStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     const sixMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+    const pendingPaymentStart = new Date(now.getTime() - PENDING_PAYMENT_MAX_AGE_MS);
 
     try {
         const dashboardSourceLabels = [
@@ -2111,8 +2145,8 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
                     }
                 }
             ]),
-            aggregateDashboardPayments(CoursePayment, sixMonthStart, thirtyDayStart, now),
-            aggregateDashboardPayments(Registration, sixMonthStart, thirtyDayStart, now),
+            aggregateDashboardPayments(CoursePayment, sixMonthStart, thirtyDayStart, now, pendingPaymentStart),
+            aggregateDashboardPayments(Registration, sixMonthStart, thirtyDayStart, now, pendingPaymentStart),
             StudentResult.countDocuments({ active: true, validated: false }),
             AccessConfirmation.countDocuments({ expiresAt: { $gt: now } }),
             StudentCertificate.distinct('studentId', { studentId: { $ne: null } }),
@@ -5950,9 +5984,15 @@ const startServer = async () => {
         }
     })));
     console.log('Course prices initialized');
+    await expireStalePendingPayments();
 
     server.listen(PORT, () => {
         console.log(`Server Competence Academy Run ${PORT}`);
+        const pendingPaymentCleanupTimer = setInterval(
+            expireStalePendingPayments,
+            PENDING_PAYMENT_CLEANUP_INTERVAL_MS
+        );
+        pendingPaymentCleanupTimer.unref();
         const keepAliveUrl = new URL('/api/ping', process.env.RENDER_EXTERNAL_URL || `http://127.0.0.1:${PORT}`);
         const keepAliveTimer = setInterval(async () => {
             const controller = new AbortController();
