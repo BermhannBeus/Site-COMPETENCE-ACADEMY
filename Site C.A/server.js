@@ -732,6 +732,15 @@ const COURSE_TITLES = {
     quickbooks: 'QuickBooks',
     surveillance: 'Surveillance'
 };
+const REGISTRATION_COURSE_LABELS = {
+    bureautique: 'Informatique',
+    photographie: 'Photographie',
+    design: 'Infographie',
+    videographie: 'Vidéographie',
+    montage: 'Montage Vidéo',
+    quickbooks: 'QuickBooks',
+    surveillance: 'Caméra de surveillance'
+};
 const COURSE_ACCESS_CATEGORIES = Object.keys(COURSE_TITLES);
 const COURSE_PRICE_DEFAULT_AMOUNT = 5000;
 const COURSE_PAYMENT_CURRENCY = 'HTG';
@@ -3008,12 +3017,20 @@ app.post('/api/admin/results/:id/certificate', requireCourseAdmin, async (req, r
                     message: 'Plusieurs comptes correspondent à cet e-mail sans tenir compte des majuscules. Corrigez les comptes en doublon avant de délivrer le certificat.'
                 });
             }
-            const successfulPayment = await CoursePayment.exists({
-                userId: studentMatches[0]._id,
-                courseId: result.formation,
-                status: 'SUCCESSFUL'
-            });
-            if (!successfulPayment) {
+            const student = studentMatches[0];
+            const [coursePayment, registrationPayment] = await Promise.all([
+                CoursePayment.exists({
+                    userId: student._id,
+                    courseId: result.formation,
+                    status: 'SUCCESSFUL'
+                }),
+                Registration.exists({
+                    email: resultEmail,
+                    formation: REGISTRATION_COURSE_LABELS[result.formation],
+                    status: 'SUCCESSFUL'
+                }).collation({ locale: 'en', strength: 2 })
+            ]);
+            if (!coursePayment && !registrationPayment) {
                 return res.status(409).json({
                     success: false,
                     code: 'CERTIFICATE_COURSE_PAYMENT_NOT_CONFIRMED',
