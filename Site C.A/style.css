@@ -5647,7 +5647,7 @@ body.dark-theme .courses-section .courses-more-link,
   --ca-blue-deep: #000641;
   --ca-ink: #050505;
   --ca-paper: #ffffff;
-  --ca-canvas: #eaf7ff;
+  --ca-canvas: #f8f9fa;
   --ca-muted: #526174;
   --ca-line: rgba(0, 6, 65, 0.14);
   --ca-accent: #d95700;
@@ -7925,5 +7925,18 @@ html:not([data-theme="dark"]) body > section.about-academy::after {
   .about-academy-visual .about-academy-features > div > span {
     font-size: clamp(0.64rem, 3vw, 0.78rem) !important;
     line-height: 1.2 !important;
+  }
+}
+
+html:not([data-theme="dark"]) body > section.about-academy#a-propos {
+  width: min(1180px, calc(100% - clamp(32px, 8vw, 96px))) !important;
+  max-width: 1180px !important;
+  margin-right: auto !important;
+  margin-left: auto !important;
+}
+
+@media (max-width: 768px) {
+  html:not([data-theme="dark"]) body > section.about-academy#a-propos {
+    width: min(620px, calc(100% - 32px)) !important;
   }
 }
