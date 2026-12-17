@@ -4,8 +4,12 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
-    <title>Administration des formations | Competence Academy</title>
+    <title>COMPETENCE ACADEMY</title>
+    <link rel="icon" type="image/png" sizes="any" href="Logo.png">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap">
     <style>
         :root {
             color-scheme: light;
@@ -148,29 +152,194 @@
             .admin-tab { font-size: .82rem; }
             .panel { padding: 15px; }
         }
+        .admin-app {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+        .admin-sidebar {
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            width: 260px;
+            height: 100vh;
+            min-width: 0;
+            padding: 20px 14px;
+            color: #fff;
+            background: var(--academy-blue);
+        }
+        .sidebar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .admin-sidebar .logo { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+        .admin-sidebar .logo img { width: 38px; height: 38px; }
+        .admin-sidebar .brand-copy { flex: 1 1 auto; }
+        .admin-sidebar .brand-title { font-size: .82rem; letter-spacing: .03em; }
+        .admin-sidebar .brand-caption { margin-top: 3px; font-size: .72rem; }
+        .sidebar-section-label { margin: 4px 10px 0; color: #ffffffa6; font-size: .72rem; font-weight: 700; letter-spacing: .08em; }
+        .admin-tabs {
+            display: grid;
+            flex: 1 1 auto;
+            align-content: start;
+            justify-content: stretch;
+            gap: 5px;
+            width: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+        }
+        .admin-sidebar .admin-tab {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            width: 100%;
+            min-height: 44px;
+            padding: 10px 12px;
+            border: 0;
+            border-radius: 8px;
+            color: #ffffffd9;
+            background: transparent;
+            text-align: left;
+        }
+        .admin-sidebar .admin-tab:hover:not(:disabled) { color: #fff; background: #ffffff1a; }
+        .admin-sidebar .admin-tab[aria-selected="true"] {
+            color: #fff;
+            background: #ffffff1f;
+            box-shadow: inset 3px 0 0 var(--academy-orange);
+        }
+        .admin-sidebar .admin-tab:focus-visible { outline: 3px solid #fff9; outline-offset: -3px; }
+        .admin-sidebar .admin-tab i { width: 18px; margin: 0; text-align: center; }
+        .admin-tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+        .sidebar-footer { padding-top: 12px; border-top: 1px solid #ffffff2b; }
+        .admin-sidebar .admin-logout { width: 100%; text-align: left; }
+        .admin-main { min-width: 0; }
+        .admin-main .topbar {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            min-height: 64px;
+            flex-wrap: nowrap;
+            gap: 14px;
+            padding: 10px 24px;
+            color: var(--ink);
+            background: #fff;
+            box-shadow: 0 2px 12px #0f172a12;
+        }
+        .sidebar-toggle {
+            display: grid;
+            flex: 0 0 42px;
+            place-items: center;
+            width: 42px;
+            min-height: 42px;
+            padding: 0;
+            color: var(--academy-blue);
+            background: #f1f5f9;
+        }
+        .sidebar-toggle i { margin: 0; }
+        .topbar-heading { min-width: 0; }
+        .topbar-eyebrow { margin: 0 0 2px; color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; }
+        .topbar-heading h1 { margin: 0; font-size: 1.2rem; }
+        .topbar-spacer { flex: 1 1 auto; }
+        .admin-content { width: min(100% - 40px, 1180px); margin: 28px auto 42px; }
+        .dashboard-placeholder { margin: 0; color: var(--muted); }
+        .admin-app.is-collapsed { grid-template-columns: 78px minmax(0, 1fr); }
+        .admin-app.is-collapsed .admin-sidebar { width: 78px; padding-right: 10px; padding-left: 10px; }
+        .admin-app.is-collapsed .sidebar-brand { justify-content: center; }
+        .admin-app.is-collapsed .sidebar-brand .brand-copy,
+        .admin-app.is-collapsed .sidebar-section-label,
+        .admin-app.is-collapsed .admin-tab-label,
+        .admin-app.is-collapsed .admin-logout-label { display: none; }
+        .admin-app.is-collapsed .admin-sidebar .admin-tab { justify-content: center; padding-right: 8px; padding-left: 8px; }
+        .admin-app.is-collapsed .admin-sidebar .admin-tab[aria-selected="true"] { box-shadow: inset 0 -3px 0 var(--academy-orange); }
+        .admin-app.is-collapsed .admin-sidebar .admin-logout { padding-right: 8px; padding-left: 8px; text-align: center; }
+        .admin-backdrop { display: none; }
+        @media (max-width: 899px) {
+            .admin-app, .admin-app.is-collapsed { display: block; }
+            .admin-sidebar, .admin-app.is-collapsed .admin-sidebar {
+                position: fixed;
+                z-index: 40;
+                top: 0;
+                bottom: 0;
+                left: 0;
+                width: min(300px, 86vw);
+                height: 100vh;
+                transform: translateX(-105%);
+                transition: transform .2s ease;
+            }
+            body.admin-sidebar-open .admin-sidebar { transform: translateX(0); }
+            .admin-app.is-collapsed .sidebar-brand .brand-copy,
+            .admin-app.is-collapsed .sidebar-section-label,
+            .admin-app.is-collapsed .admin-tab-label,
+            .admin-app.is-collapsed .admin-logout-label { display: initial; }
+            .admin-app.is-collapsed .admin-sidebar .admin-tab { justify-content: flex-start; padding-right: 12px; padding-left: 12px; }
+            .admin-backdrop:not([hidden]) {
+                position: fixed;
+                z-index: 30;
+                inset: 0;
+                display: block;
+                width: 100%;
+                min-height: 100%;
+                padding: 0;
+                border-radius: 0;
+                background: #0f172a80;
+            }
+            .admin-main .topbar { padding-right: 16px; padding-left: 16px; }
+            .admin-content { width: min(100% - 28px, 980px); margin-top: 22px; }
+        }
+        @media (max-width: 380px) {
+            .admin-main .topbar { gap: 9px; padding-right: 10px; padding-left: 10px; }
+            .topbar-heading h1 { font-size: 1rem; }
+            .admin-content { width: min(100% - 20px, 980px); }
+        }
     </style>
+    <link rel="stylesheet" href="gestion-admin.css">
 </head>
 <body>
-    <header class="topbar">
-        <a class="logo" href="index.html" aria-label="Retour à l’accueil Competence Academy">
-            <img src="Logo.png" alt="Logo Competence Academy">
-        </a>
-        <div class="brand-copy">
-            <p class="brand-title">COMPETENCE ACADEMY</p>
-            <p class="brand-caption">Administration de l’espace de formation</p>
-        </div>
-        <div class="admin-tabs" role="tablist" aria-label="Sections de gestion admin" hidden>
-            <button id="resultsTab" class="admin-tab" type="button" role="tab" aria-selected="true" aria-controls="resultsPanel" tabindex="0"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Résultats &amp; Bulletins</button>
-            <button id="accessTab" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="accessPanel" tabindex="-1"><i class="fas fa-key" aria-hidden="true"></i> Gestion des Accès</button>
-            <button id="paymentsTab" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="paymentsPanel" tabindex="-1"><i class="fas fa-credit-card" aria-hidden="true"></i> Paiements &amp; Tarifs</button>
-            <button id="accountsTab" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="accountsPanel" tabindex="-1"><i class="fas fa-users" aria-hidden="true"></i> Gestion des comptes</button>
-            <button id="quizTab" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="quizPanel" tabindex="-1"><i class="fas fa-question-circle" aria-hidden="true"></i> Banque de Quiz</button>
-        </div>
-        <button id="adminLogout" class="admin-logout" type="button" hidden><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Se déconnecter</button>
-    </header>
-    <main>
+    <div id="adminApp" class="admin-app is-unauthenticated">
+        <aside id="adminSidebar" class="admin-sidebar" aria-label="Navigation principale">
+            <div class="sidebar-brand">
+                <a class="logo" href="index.html" aria-label="Retour à l’accueil Competence Academy">
+                    <img src="Logo.png" alt="Logo Competence Academy">
+                </a>
+                <div class="brand-copy">
+                    <p class="brand-title">COMPETENCE ACADEMY</p>
+                    <p class="brand-caption">Administration de l’espace de formation</p>
+                </div>
+            </div>
+            <p class="sidebar-section-label">MENU</p>
+            <nav class="admin-tabs" role="tablist" aria-label="Sections de gestion admin" hidden>
+                <button id="dashboardTab" class="admin-tab" type="button" role="tab" aria-label="Tableau de bord" aria-selected="true" aria-controls="dashboardPanel" tabindex="0" title="Tableau de bord"><i class="fas fa-chart-pie" aria-hidden="true"></i><span class="admin-tab-label">Tableau de bord</span><span id="dashboardOnlineBadge" class="admin-online-badge" hidden></span></button>
+                <button id="resultsTab" class="admin-tab" type="button" role="tab" aria-label="Résultats &amp; Bulletins" aria-selected="false" aria-controls="resultsPanel" tabindex="-1" title="Résultats &amp; Bulletins"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span class="admin-tab-label">Résultats &amp; Bulletins</span></button>
+                <button id="accessTab" class="admin-tab" type="button" role="tab" aria-label="Gestion des Accès" aria-selected="false" aria-controls="accessPanel" tabindex="-1" title="Gestion des Accès"><i class="fas fa-key" aria-hidden="true"></i><span class="admin-tab-label">Gestion des Accès</span></button>
+                <button id="paymentsTab" class="admin-tab" type="button" role="tab" aria-label="Paiements &amp; Tarifs" aria-selected="false" aria-controls="paymentsPanel" tabindex="-1" title="Paiements &amp; Tarifs"><i class="fas fa-credit-card" aria-hidden="true"></i><span class="admin-tab-label">Paiements &amp; Tarifs</span></button>
+                <button id="accountsTab" class="admin-tab" type="button" role="tab" aria-label="Gestion des comptes" aria-selected="false" aria-controls="accountsPanel" tabindex="-1" title="Gestion des comptes"><i class="fas fa-users" aria-hidden="true"></i><span class="admin-tab-label">Gestion des comptes</span></button>
+                <button id="quizTab" class="admin-tab" type="button" role="tab" aria-label="Banque de Quiz" aria-selected="false" aria-controls="quizPanel" tabindex="-1" title="Banque de Quiz"><i class="fas fa-question-circle" aria-hidden="true"></i><span class="admin-tab-label">Banque de Quiz</span></button>
+                <button id="documentsTab" class="admin-tab" type="button" role="tab" aria-label="Documents" aria-selected="false" aria-controls="documentsPanel" tabindex="-1" title="Documents"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="admin-tab-label">Documents</span></button>
+                <button id="homeworkTab" class="admin-tab" type="button" role="tab" aria-label="Planifier les devoirs" aria-selected="false" aria-controls="homeworkPanel" tabindex="-1" title="Planifier les devoirs"><i class="fas fa-calendar-check" aria-hidden="true"></i><span class="admin-tab-label">Planifier les devoirs</span></button>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="adminLogout" class="admin-logout" type="button" hidden><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i><span class="admin-logout-label"> Se déconnecter</span></button>
+            </div>
+        </aside>
+        <button id="adminBackdrop" class="admin-backdrop" type="button" aria-label="Fermer le menu" hidden></button>
+        <div class="admin-main">
+            <header class="topbar">
+                <button id="sidebarToggle" class="sidebar-toggle" type="button" aria-label="Ouvrir ou replier le menu" aria-expanded="false" aria-controls="adminSidebar"><i class="fa-solid fa-bars" aria-hidden="true"></i></button>
+                <div class="topbar-heading">
+                    <p class="topbar-eyebrow">ADMINISTRATION</p>
+                    <h1 id="adminPageTitle">Connexion administrateur</h1>
+                </div>
+                <div class="topbar-spacer"></div>
+                <button id="dashboardLiveToggle" class="dashboard-live-toggle" type="button" aria-pressed="true" aria-label="Mettre à jour le tableau de bord en direct" hidden>
+                    <span class="dashboard-live-dot" aria-hidden="true"></span><span id="dashboardLiveLabel">En direct</span>
+                </button>
+                <button id="dashboardRefreshButton" class="dashboard-refresh-toggle" type="button" aria-label="Actualiser le tableau de bord" title="Actualiser le tableau de bord" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
+                <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false" title="Changer le thème"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
+                <span id="adminThemeNotice" class="theme-notice" role="status" aria-live="polite" hidden></span>
+            </header>
+            <main class="admin-content">
         <section id="adminLoginPanel" class="panel" aria-labelledby="adminLoginTitle">
             <div class="section-heading"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><h2 id="adminLoginTitle">Connexion administrateur</h2></div>
+            <p class="admin-login-subtitle">Accès réservé aux comptes administrateur autorisés. Un code temporaire et un lien sécurisé seront envoyés à votre adresse e-mail.</p>
             <form id="adminEmailForm" class="otp-form">
                 <label for="adminEmail">Adresse e-mail autorisée</label>
                 <input id="adminEmail" type="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="email" required>
@@ -187,8 +356,117 @@
                     <button id="resendAdminOtp" class="secondary" type="button" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i> Renvoyer un nouveau code</button>
                 </div>
             </form>
+            <p class="admin-login-link-hint"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Vous pouvez aussi ouvrir le lien sécurisé inclus dans l’e-mail pour valider votre accès automatiquement.</p>
             <div id="adminLoginNotice" class="notice" role="status" hidden></div>
         </section>
+
+        <div id="dashboardPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="dashboardTab" hidden>
+            <p id="dashboardLastUpdated" class="sr-only" role="status" aria-live="polite">Les données s’afficheront après leur chargement.</p>
+            <div id="dashboardNotice" class="notice" role="status" aria-live="polite" hidden></div>
+            <section id="dashboardKpis" class="dashboard-kpis" aria-label="Indicateurs clés" aria-live="polite"></section>
+            <div class="dashboard-grid dashboard-chart-grid">
+                <section class="panel dashboard-card" aria-labelledby="dashboardTrendTitle">
+                    <div class="dashboard-card-heading">
+                        <div><h3 id="dashboardTrendTitle">Connexions et nouveaux comptes</h3><p class="muted">Étudiants actifs et comptes créés par jour</p></div>
+                        <div class="dashboard-range" role="group" aria-label="Période du graphique">
+                            <button type="button" data-dashboard-range="7" aria-pressed="false">7 j</button>
+                            <button type="button" data-dashboard-range="14" aria-pressed="true">14 j</button>
+                            <button type="button" data-dashboard-range="30" aria-pressed="false">30 j</button>
+                        </div>
+                    </div>
+                    <div id="dashboardConnectionsChart" class="dashboard-chart" role="img" aria-label="Graphique des étudiants actifs et des nouveaux comptes"></div>
+                    <p id="dashboardTrendNote" class="dashboard-footnote"></p>
+                    <div class="dashboard-legend">
+                        <span><i class="dashboard-legend-connected"></i>Étudiants actifs</span>
+                        <span><i class="dashboard-legend-new"></i>Nouveaux comptes</span>
+                    </div>
+                </section>
+                <section class="panel dashboard-card" aria-labelledby="dashboardStatusTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardStatusTitle">Statut des comptes</h3><p class="muted">Présence calculée depuis le dernier heartbeat</p></div></div>
+                    <div class="dashboard-status-layout">
+                        <div id="dashboardStatusDonut" class="dashboard-status-donut" role="img" aria-label="Répartition des statuts des comptes"></div>
+                        <ul id="dashboardStatusLegend" class="dashboard-status-legend"></ul>
+                    </div>
+                </section>
+            </div>
+            <div class="dashboard-grid dashboard-summary-grid">
+                <section class="panel dashboard-card" aria-labelledby="dashboardCoursesTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardCoursesTitle">Étudiants par formation</h3><p class="muted">Comptes disposant d’un accès enregistré</p></div></div>
+                    <div id="dashboardCourseList" class="dashboard-course-list"></div>
+                </section>
+                <section class="panel dashboard-card" aria-labelledby="dashboardRevenueTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardRevenueTitle">Revenus · 6 mois (HTG)</h3><p class="muted">Paiements confirmés avec date de règlement</p></div></div>
+                    <div id="dashboardRevenueList" class="dashboard-revenue-list"></div>
+                </section>
+                <section class="panel dashboard-card" aria-labelledby="dashboardQueueTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardQueueTitle">À traiter</h3><p class="muted">Éléments réels encore en attente</p></div></div>
+                    <div id="dashboardQueueList" class="dashboard-queue-list"></div>
+                </section>
+            </div>
+            <section class="panel dashboard-card dashboard-accounts-card" aria-labelledby="dashboardAccountsTitle">
+                <div class="dashboard-card-heading">
+                    <div><h3 id="dashboardAccountsTitle">Comptes étudiants</h3><p id="dashboardAccountsCount" class="muted" role="status" aria-live="polite">La liste sera chargée depuis le serveur.</p></div>
+                </div>
+                <form id="dashboardAccountFilters" class="dashboard-account-filters">
+                    <label class="dashboard-search-field" for="dashboardAccountSearch">Rechercher
+                        <input id="dashboardAccountSearch" type="search" maxlength="100" placeholder="Nom, e-mail ou formation">
+                    </label>
+                    <label for="dashboardAccountStatus">Présence
+                        <select id="dashboardAccountStatus">
+                            <option value="">Tous les statuts</option>
+                            <option value="online">En ligne</option>
+                            <option value="offline">Hors ligne</option>
+                            <option value="inactive">Inactif depuis plus de 7 jours</option>
+                            <option value="never">Jamais enregistré</option>
+                        </select>
+                    </label>
+                    <label for="dashboardAccountCourse">Formation
+                        <select id="dashboardAccountCourse">
+                            <option value="">Toutes les formations</option>
+                            <option value="bureautique">Informatique Bureautique</option>
+                            <option value="photographie">Photographie</option>
+                            <option value="design">Design Graphic</option>
+                            <option value="videographie">Vidéographie</option>
+                            <option value="montage">Montage Vidéo</option>
+                            <option value="quickbooks">QuickBooks</option>
+                            <option value="surveillance">Surveillance</option>
+                        </select>
+                    </label>
+                    <button class="primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrer</button>
+                </form>
+                <div class="dashboard-table-wrap">
+                    <table class="dashboard-table">
+                        <thead><tr><th scope="col">Étudiant</th><th scope="col">Formation</th><th scope="col">Statut</th><th scope="col">Progression</th><th scope="col">Paiement</th><th scope="col">Dernière activité</th><th scope="col">Fiche</th></tr></thead>
+                        <tbody id="dashboardAccountsTable"></tbody>
+                    </table>
+                </div>
+                <p id="dashboardAccountsEmpty" class="dashboard-empty" hidden>Aucun compte ne correspond à ces filtres.</p>
+                <div class="dashboard-pagination">
+                    <span id="dashboardAccountsPageStatus" class="muted" role="status" aria-live="polite">Page —</span>
+                    <div><button id="dashboardPreviousPage" class="secondary" type="button" aria-label="Page précédente" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button><button id="dashboardNextPage" class="secondary" type="button" aria-label="Page suivante" disabled><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button></div>
+                </div>
+            </section>
+            <div class="dashboard-grid dashboard-bottom-grid">
+                <section class="panel dashboard-card" aria-labelledby="dashboardActivityTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardActivityTitle">Activité en direct</h3><p class="muted">Événements récents enregistrés par le serveur</p></div></div>
+                    <ol id="dashboardActivityList" class="dashboard-activity-list" aria-live="polite"></ol>
+                    <p id="dashboardActivityEmpty" class="dashboard-empty" hidden>Aucune activité enregistrée pour le moment.</p>
+                </section>
+                <section class="panel dashboard-card" aria-labelledby="dashboardShortcutsTitle">
+                    <div class="dashboard-card-heading"><div><h3 id="dashboardShortcutsTitle">Raccourcis</h3><p class="muted">Accès rapide aux sections de gestion</p></div></div>
+                    <div class="dashboard-shortcuts">
+                        <button type="button" data-dashboard-tab="accessTab"><i class="fa-solid fa-key" aria-hidden="true"></i> Gestion des accès</button>
+                        <button type="button" data-dashboard-tab="paymentsTab"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Paiements et tarifs</button>
+                        <button type="button" data-dashboard-tab="accountsTab"><i class="fa-solid fa-users" aria-hidden="true"></i> Gestion des comptes</button>
+                        <button type="button" data-dashboard-tab="resultsTab"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i> Résultats et bulletins</button>
+                        <button type="button" data-dashboard-tab="documentsTab"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i> Documents</button>
+                        <button type="button" data-dashboard-tab="homeworkTab"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i> Planifier les devoirs</button>
+                        <button type="button" data-dashboard-tab="quizTab"><i class="fa-solid fa-circle-question" aria-hidden="true"></i> Banque de quiz</button>
+                    </div>
+                </section>
+            </div>
+            </section>
+        </div>
 
         <div id="accessPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="accessTab" hidden>
         <section class="panel">
@@ -233,6 +511,71 @@
                 <button id="copyButton" class="secondary" type="button"><i class="fa-regular fa-copy"></i> Copier le code</button>
             </div>
         </section>
+        </div>
+
+        <div id="documentsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="documentsTab" hidden>
+            <section class="panel" aria-labelledby="courseDocumentsTitle">
+                <div class="section-heading"><i class="fa-solid fa-file-pdf" aria-hidden="true"></i><h2 id="courseDocumentsTitle">Documents des formations</h2></div>
+                <p class="muted">Associez un document PDF à une formation. Les étudiants disposant d’un accès actif pourront le télécharger. Limite : 20 Mo.</p>
+                <form id="courseDocumentForm">
+                    <div class="field-grid">
+                        <div>
+                            <label for="courseDocumentCourse">Formation</label>
+                            <select id="courseDocumentCourse" required>
+                                <option value="bureautique">Informatique Bureautique</option>
+                                <option value="photographie">Photographie</option>
+                                <option value="design">Design Graphic</option>
+                                <option value="videographie">Vidéographie</option>
+                                <option value="montage">Montage Vidéo</option>
+                                <option value="quickbooks">QuickBooks</option>
+                                <option value="surveillance">Surveillance</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="courseDocumentFile">Fichier PDF</label>
+                            <input id="courseDocumentFile" type="file" accept=".pdf,application/pdf" required>
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> Associer le document</button>
+                        <button id="refreshCourseDocuments" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
+                    </div>
+                </form>
+                <div id="courseDocumentsNotice" class="notice" role="status" hidden></div>
+                <div id="courseDocumentsList" class="access-list" aria-live="polite"></div>
+            </section>
+        </div>
+
+        <div id="homeworkPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="homeworkTab" hidden>
+            <section class="panel" aria-labelledby="courseHomeworkTitle">
+                <div class="section-heading"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><h2 id="courseHomeworkTitle">Planifier un devoir</h2></div>
+                <p class="muted">Le titre, la consigne et l’échéance seront affichés aux étudiants ayant accès à la formation.</p>
+                <form id="courseHomeworkForm">
+                    <div class="field-grid">
+                        <div>
+                            <label for="homeworkCourse">Formation</label>
+                            <select id="homeworkCourse" required>
+                                <option value="bureautique">Informatique Bureautique</option>
+                                <option value="photographie">Photographie</option>
+                                <option value="design">Design Graphic</option>
+                                <option value="videographie">Vidéographie</option>
+                                <option value="montage">Montage Vidéo</option>
+                                <option value="quickbooks">QuickBooks</option>
+                                <option value="surveillance">Surveillance</option>
+                            </select>
+                        </div>
+                        <div><label for="homeworkTitle">Titre du devoir</label><input id="homeworkTitle" maxlength="120" required></div>
+                        <div><label for="homeworkDueAt">Date et heure limite (heure locale)</label><input id="homeworkDueAt" type="datetime-local" required></div>
+                        <div><label for="homeworkInstructions">Consigne</label><textarea id="homeworkInstructions" rows="4" maxlength="2000" required></textarea></div>
+                    </div>
+                    <div class="actions">
+                        <button class="primary" type="submit"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Planifier le devoir</button>
+                        <button id="refreshCourseHomework" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
+                    </div>
+                </form>
+                <div id="courseHomeworkNotice" class="notice" role="status" hidden></div>
+                <div id="courseHomeworkList" class="access-list" aria-live="polite"></div>
+            </section>
         </div>
 
         <div id="accountsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="accountsTab" hidden>
@@ -413,7 +756,44 @@
         </div>
 
         <footer>Competence Academy — Administration réservée à la gestion des formations et de leurs quiz.</footer>
-    </main>
+            </main>
+        </div>
+        <dialog id="dashboardAccountDialog" class="admin-modal dashboard-account-modal" aria-labelledby="dashboardAccountDialogTitle" aria-describedby="dashboardAccountDialogDescription">
+            <div class="admin-modal-card">
+                <div class="dashboard-dialog-heading">
+                    <div class="section-heading">
+                        <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                        <h2 id="dashboardAccountDialogTitle">Fiche étudiant</h2>
+                    </div>
+                    <button id="dashboardAccountDialogClose" class="secondary dashboard-dialog-close" type="button" aria-label="Fermer la fiche"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                </div>
+                <p id="dashboardAccountDialogDescription" class="dashboard-account-email"></p>
+                <div id="dashboardAccountDetails" class="dashboard-account-details"></div>
+                <h3 class="dashboard-access-heading">Accès aux formations</h3>
+                <ul id="dashboardAccountAccesses" class="dashboard-account-accesses"></ul>
+                <p id="dashboardAccountAccessesEmpty" class="dashboard-empty" hidden>Aucun accès de formation enregistré.</p>
+                <div id="dashboardAccountDialogNotice" class="notice" role="status" aria-live="polite" hidden></div>
+                <div class="actions dashboard-account-dialog-actions">
+                    <button id="dashboardViewAccesses" class="secondary" type="button"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Voir les accès</button>
+                    <button id="dashboardDisconnectAccount" class="secondary" type="button"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Déconnecter</button>
+                    <button id="dashboardDeleteAccount" class="danger" type="button"><i class="fa-solid fa-trash" aria-hidden="true"></i> Supprimer le compte</button>
+                </div>
+            </div>
+        </dialog>
+        <dialog id="adminConfirmDialog" class="admin-modal" aria-labelledby="adminConfirmTitle" aria-describedby="adminConfirmMessage">
+            <div class="admin-modal-card">
+                <div class="section-heading">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i>
+                    <h2 id="adminConfirmTitle">Confirmer l’action</h2>
+                </div>
+                <p id="adminConfirmMessage"></p>
+                <div class="actions">
+                    <button id="adminConfirmCancel" class="secondary" type="button">Annuler</button>
+                    <button id="adminConfirmAccept" class="danger" type="button">Confirmer</button>
+                </div>
+            </div>
+        </dialog>
+    </div>
 
     <script>
         const API_BASE_URL = 'https://site-competence-academy-backend.onrender.com/api';
@@ -432,6 +812,18 @@
         const resendAdminOtpButton = document.getElementById('resendAdminOtp');
         const adminLogoutButton = document.getElementById('adminLogout');
         const adminTabsContainer = document.querySelector('.admin-tabs');
+        const adminApp = document.getElementById('adminApp');
+        const adminSidebarToggleButton = document.getElementById('sidebarToggle');
+        const adminBackdrop = document.getElementById('adminBackdrop');
+        const adminPageTitle = document.getElementById('adminPageTitle');
+        const adminThemeToggleButton = document.getElementById('themeToggle');
+        const adminThemeNotice = document.getElementById('adminThemeNotice');
+        const adminConfirmDialog = document.getElementById('adminConfirmDialog');
+        const adminConfirmTitle = document.getElementById('adminConfirmTitle');
+        const adminConfirmMessage = document.getElementById('adminConfirmMessage');
+        const adminConfirmCancelButton = document.getElementById('adminConfirmCancel');
+        const adminConfirmAcceptButton = document.getElementById('adminConfirmAccept');
+        const adminDesktopQuery = window.matchMedia('(min-width: 900px)');
         const emailInput = document.getElementById('studentEmail');
         const lookupNotice = document.getElementById('lookupNotice');
         const issueNotice = document.getElementById('issueNotice');
@@ -464,6 +856,50 @@
         const accountsPageStatus = document.getElementById('accountsPageStatus');
         const previousAccountsPageButton = document.getElementById('previousAccountsPage');
         const nextAccountsPageButton = document.getElementById('nextAccountsPage');
+        const courseDocumentForm = document.getElementById('courseDocumentForm');
+        const courseDocumentFileInput = document.getElementById('courseDocumentFile');
+        const courseDocumentsNotice = document.getElementById('courseDocumentsNotice');
+        const courseDocumentsList = document.getElementById('courseDocumentsList');
+        const courseHomeworkForm = document.getElementById('courseHomeworkForm');
+        const homeworkCourseInput = document.getElementById('homeworkCourse');
+        const courseHomeworkNotice = document.getElementById('courseHomeworkNotice');
+        const courseHomeworkList = document.getElementById('courseHomeworkList');
+        const dashboardPanel = document.getElementById('dashboardPanel');
+        const dashboardNotice = document.getElementById('dashboardNotice');
+        const dashboardKpis = document.getElementById('dashboardKpis');
+        const dashboardLastUpdated = document.getElementById('dashboardLastUpdated');
+        const dashboardLiveToggle = document.getElementById('dashboardLiveToggle');
+        const dashboardRefreshButton = document.getElementById('dashboardRefreshButton');
+        const dashboardLiveLabel = document.getElementById('dashboardLiveLabel');
+        const dashboardOnlineBadge = document.getElementById('dashboardOnlineBadge');
+        const dashboardRangeButtons = Array.from(document.querySelectorAll('[data-dashboard-range]'));
+        const dashboardConnectionsChart = document.getElementById('dashboardConnectionsChart');
+        const dashboardTrendNote = document.getElementById('dashboardTrendNote');
+        const dashboardStatusDonut = document.getElementById('dashboardStatusDonut');
+        const dashboardStatusLegend = document.getElementById('dashboardStatusLegend');
+        const dashboardCourseList = document.getElementById('dashboardCourseList');
+        const dashboardRevenueList = document.getElementById('dashboardRevenueList');
+        const dashboardQueueList = document.getElementById('dashboardQueueList');
+        const dashboardActivityList = document.getElementById('dashboardActivityList');
+        const dashboardActivityEmpty = document.getElementById('dashboardActivityEmpty');
+        const dashboardAccountFilters = document.getElementById('dashboardAccountFilters');
+        const dashboardAccountSearch = document.getElementById('dashboardAccountSearch');
+        const dashboardAccountStatus = document.getElementById('dashboardAccountStatus');
+        const dashboardAccountCourse = document.getElementById('dashboardAccountCourse');
+        const dashboardAccountsTable = document.getElementById('dashboardAccountsTable');
+        const dashboardAccountsCount = document.getElementById('dashboardAccountsCount');
+        const dashboardAccountsEmpty = document.getElementById('dashboardAccountsEmpty');
+        const dashboardAccountsPageStatus = document.getElementById('dashboardAccountsPageStatus');
+        const dashboardPreviousPage = document.getElementById('dashboardPreviousPage');
+        const dashboardNextPage = document.getElementById('dashboardNextPage');
+        const dashboardAccountDialog = document.getElementById('dashboardAccountDialog');
+        const dashboardAccountDialogDescription = document.getElementById('dashboardAccountDialogDescription');
+        const dashboardAccountDetails = document.getElementById('dashboardAccountDetails');
+        const dashboardAccountAccesses = document.getElementById('dashboardAccountAccesses');
+        const dashboardAccountAccessesEmpty = document.getElementById('dashboardAccountAccessesEmpty');
+        const dashboardAccountDialogNotice = document.getElementById('dashboardAccountDialogNotice');
+        const dashboardDisconnectAccountButton = document.getElementById('dashboardDisconnectAccount');
+        const dashboardDeleteAccountButton = document.getElementById('dashboardDeleteAccount');
         const QUIZ_API_BASE_URL = 'https://competence-academy-quiz.onrender.com';
         let busy = false;
         let adminToken = '';
@@ -473,6 +909,18 @@
         let accountsPage = 1;
         let accountsPages = 1;
         const accountsPageSize = 50;
+        const dashboardAccountsPageSize = 10;
+        let dashboardRangeDays = 14;
+        let dashboardAccountsPage = 1;
+        let dashboardAccountsPages = 1;
+        let dashboardAccountRequestId = 0;
+        let dashboardOverviewRequestId = 0;
+        let dashboardLiveEnabled = true;
+        let dashboardRefreshFailed = false;
+        let dashboardPollingTimer = null;
+        let dashboardSummary = null;
+        let selectedDashboardAccount = null;
+        let dashboardAccountsById = new Map();
 
         function showNotice(element, message, isError) {
             element.textContent = message;
@@ -480,10 +928,121 @@
             element.hidden = false;
         }
 
+        const ADMIN_THEME_STORAGE_KEY = 'competence_academy_admin_theme';
+        const adminColorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+        let adminThemePreference = '';
+        let adminConfirmationResolver = null;
+        try {
+            const savedTheme = localStorage.getItem(ADMIN_THEME_STORAGE_KEY);
+            if (savedTheme === 'light' || savedTheme === 'dark') adminThemePreference = savedTheme;
+        } catch (error) {
+            console.error('Impossible de lire la préférence de thème enregistrée.', error);
+            adminThemeNotice.textContent = 'Le choix du thème ne peut pas être lu dans ce navigateur.';
+            adminThemeNotice.hidden = false;
+        }
+
+        function applyAdminTheme(theme) {
+            const isDark = theme === 'dark';
+            document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+            adminThemeToggleButton.setAttribute('aria-pressed', String(isDark));
+            adminThemeToggleButton.setAttribute('aria-label', isDark ? 'Activer le thème clair' : 'Activer le thème sombre');
+            adminThemeToggleButton.title = isDark ? 'Activer le thème clair' : 'Activer le thème sombre';
+            adminThemeToggleButton.querySelector('i').className = `fa-solid ${isDark ? 'fa-sun' : 'fa-moon'}`;
+        }
+
+        applyAdminTheme(adminThemePreference || (adminColorScheme.matches ? 'dark' : 'light'));
+        adminColorScheme.addEventListener('change', function(event) {
+            if (!adminThemePreference) applyAdminTheme(event.matches ? 'dark' : 'light');
+        });
+        adminThemeToggleButton.addEventListener('click', function() {
+            adminThemePreference = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            applyAdminTheme(adminThemePreference);
+            adminThemeNotice.hidden = true;
+            try {
+                localStorage.setItem(ADMIN_THEME_STORAGE_KEY, adminThemePreference);
+            } catch (error) {
+                console.error('Impossible d’enregistrer la préférence de thème.', error);
+                adminThemeNotice.textContent = 'Le thème est modifié, mais ce choix ne peut pas être mémorisé.';
+                adminThemeNotice.hidden = false;
+            }
+        });
+
+        function settleAdminConfirmation(confirmed) {
+            if (!adminConfirmationResolver) return;
+            const resolve = adminConfirmationResolver;
+            adminConfirmationResolver = null;
+            adminConfirmDialog.close();
+            resolve(confirmed);
+        }
+
+        function confirmAdminAction(options) {
+            adminConfirmTitle.textContent = options.title;
+            adminConfirmMessage.textContent = options.message;
+            adminConfirmCancelButton.textContent = options.cancelLabel || 'Annuler';
+            adminConfirmAcceptButton.textContent = options.confirmLabel || 'Confirmer';
+            adminConfirmAcceptButton.classList.toggle('danger', options.danger !== false);
+            adminConfirmAcceptButton.classList.toggle('primary', options.danger === false);
+            return new Promise(function(resolve) {
+                adminConfirmationResolver = resolve;
+                adminConfirmDialog.showModal();
+                adminConfirmCancelButton.focus();
+            });
+        }
+
+        adminConfirmCancelButton.addEventListener('click', function() {
+            settleAdminConfirmation(false);
+        });
+        adminConfirmAcceptButton.addEventListener('click', function() {
+            settleAdminConfirmation(true);
+        });
+        adminConfirmDialog.addEventListener('cancel', function(event) {
+            event.preventDefault();
+            settleAdminConfirmation(false);
+        });
+
         const adminTabs = Array.from(document.querySelectorAll('[role="tab"]'));
         const adminTabPanels = adminTabs.map(function(tab) {
             return document.getElementById(tab.getAttribute('aria-controls'));
         });
+
+        function closeAdminSidebar() {
+            if (adminDesktopQuery.matches) return;
+            const wasOpen = document.body.classList.contains('admin-sidebar-open');
+            document.body.classList.remove('admin-sidebar-open');
+            adminBackdrop.hidden = true;
+            adminSidebarToggleButton.setAttribute('aria-expanded', 'false');
+            if (wasOpen) adminSidebarToggleButton.focus();
+        }
+
+        function syncAdminSidebarViewport() {
+            if (adminDesktopQuery.matches) {
+                document.body.classList.remove('admin-sidebar-open');
+                adminBackdrop.hidden = true;
+                adminSidebarToggleButton.setAttribute('aria-expanded', String(!adminApp.classList.contains('is-collapsed')));
+                return;
+            }
+            adminApp.classList.remove('is-collapsed');
+            const isOpen = document.body.classList.contains('admin-sidebar-open');
+            adminBackdrop.hidden = !isOpen;
+            adminSidebarToggleButton.setAttribute('aria-expanded', String(isOpen));
+        }
+
+        adminSidebarToggleButton.addEventListener('click', function() {
+            if (adminDesktopQuery.matches) {
+                const isCollapsed = adminApp.classList.toggle('is-collapsed');
+                adminSidebarToggleButton.setAttribute('aria-expanded', String(!isCollapsed));
+                return;
+            }
+            const isOpen = document.body.classList.toggle('admin-sidebar-open');
+            adminBackdrop.hidden = !isOpen;
+            adminSidebarToggleButton.setAttribute('aria-expanded', String(isOpen));
+        });
+        adminBackdrop.addEventListener('click', closeAdminSidebar);
+        adminDesktopQuery.addEventListener('change', syncAdminSidebarViewport);
+        document.addEventListener('keydown', function(event) {
+            if (event.key === 'Escape') closeAdminSidebar();
+        });
+        syncAdminSidebarViewport();
 
         function activateAdminTab(selectedTab, moveFocus) {
             adminTabs.forEach(function(tab, index) {
@@ -492,17 +1051,27 @@
                 tab.tabIndex = isSelected ? 0 : -1;
                 adminTabPanels[index].hidden = !isSelected;
             });
+            const tabLabel = selectedTab.querySelector('.admin-tab-label');
+            adminPageTitle.textContent = tabLabel ? tabLabel.textContent.trim() : selectedTab.textContent.trim();
+            const isDashboardSelected = selectedTab.id === 'dashboardTab';
+            dashboardLiveToggle.hidden = !isDashboardSelected;
+            dashboardRefreshButton.hidden = !isDashboardSelected;
             if (moveFocus) selectedTab.focus();
+            if (selectedTab.id === 'dashboardTab' && adminToken) loadDashboard();
             if (selectedTab.id === 'paymentsTab') {
                 loadCoursePrices();
                 loadRegistrationPrice();
             }
             if (selectedTab.id === 'accountsTab') loadAccounts();
+            if (selectedTab.id === 'documentsTab') loadCourseDocuments();
+            if (selectedTab.id === 'homeworkTab') loadCourseAssignments();
+            syncDashboardPolling();
         }
 
         adminTabs.forEach(function(tab, index) {
             tab.addEventListener('click', function() {
                 activateAdminTab(tab, false);
+                closeAdminSidebar();
             });
             tab.addEventListener('keydown', function(event) {
                 let nextIndex = index;
@@ -601,6 +1170,7 @@
         function closeAdminSession(message) {
             window.clearInterval(otpCountdownTimer);
             adminToken = '';
+            closeAdminSidebar();
             try {
                 sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
                 sessionStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
@@ -617,12 +1187,17 @@
             adminLogoutButton.hidden = true;
             adminTabPanels.forEach(function(panel) { panel.hidden = true; });
             adminLoginPanel.hidden = false;
+            adminApp.classList.add('is-unauthenticated');
+            dashboardLiveToggle.hidden = true;
+            dashboardRefreshButton.hidden = true;
+            adminPageTitle.textContent = 'Connexion administrateur';
             adminEmailForm.hidden = false;
             adminOtpForm.hidden = true;
             adminOtpInput.value = '';
             adminOtpInput.disabled = true;
             verifyAdminOtpButton.disabled = true;
             resendAdminOtpButton.hidden = true;
+            syncDashboardPolling();
             if (message) showNotice(adminLoginNotice, message, true);
         }
 
@@ -654,6 +1229,7 @@
                 return false;
             }
             window.clearInterval(otpCountdownTimer);
+            adminApp.classList.remove('is-unauthenticated');
             adminLoginPanel.hidden = true;
             adminTabsContainer.hidden = false;
             adminLogoutButton.hidden = false;
@@ -755,11 +1331,12 @@
         async function adminRequest(path, options) {
             const token = getAdminToken();
             if (!token) throw new Error('Connectez-vous avec votre code administrateur.');
+            const isFormData = options && options.body instanceof FormData;
             const response = await fetch(API_BASE_URL + path, {
                 ...options,
                 cache: 'no-store',
                 headers: {
-                    'Content-Type': 'application/json',
+                    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
                     ...(options && options.headers),
                     Authorization: `Bearer ${token}`
                 }
@@ -775,6 +1352,874 @@
 
         function formatCoursePrice(amount) {
             return `${new Intl.NumberFormat('fr-HT').format(amount)} HTG`;
+        }
+
+        function formatAdminDate(value) {
+            const date = value ? new Date(value) : null;
+            return date && Number.isFinite(date.getTime())
+                ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+                : 'Date invalide';
+        }
+
+        function dashboardNumber(value) {
+            return value === null || value === undefined || !Number.isFinite(Number(value))
+                ? null
+                : Math.max(0, Math.floor(Number(value)));
+        }
+
+        function formatDashboardCount(value) {
+            const count = dashboardNumber(value);
+            return count === null ? '—' : new Intl.NumberFormat('fr-HT').format(count);
+        }
+
+        function formatDashboardCurrency(value) {
+            if (value === null || value === undefined || !Number.isFinite(Number(value))) return '—';
+            return `${new Intl.NumberFormat('fr-HT', { maximumFractionDigits: 0 }).format(Number(value))} HTG`;
+        }
+
+        function formatDashboardRelativeDate(value) {
+            const date = value ? new Date(value) : null;
+            if (!date || !Number.isFinite(date.getTime())) return 'Jamais enregistré';
+            const elapsedSeconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+            if (elapsedSeconds < 60) return 'À l’instant';
+            if (elapsedSeconds < 3600) return `Il y a ${Math.floor(elapsedSeconds / 60)} min`;
+            if (elapsedSeconds < 24 * 3600) return `Il y a ${Math.floor(elapsedSeconds / 3600)} h`;
+            return new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(date);
+        }
+
+        function dashboardElement(tagName, className, text) {
+            const element = document.createElement(tagName);
+            if (className) element.className = className;
+            if (text !== undefined) element.textContent = String(text);
+            return element;
+        }
+
+        function renderDashboardKpis(kpis) {
+            const items = [
+                { label: 'Comptes étudiants', value: kpis.totalAccounts, detail: `+${formatDashboardCount(kpis.newAccountsSevenDays)} cette semaine`, icon: 'fa-users' },
+                { label: 'En ligne maintenant', value: kpis.onlineAccounts, detail: 'Heartbeat reçu depuis moins de 90 s', icon: 'fa-user-check', className: 'is-online' },
+                { label: 'Hors ligne', value: kpis.offlineAccounts, detail: 'Dernière activité connue de moins de 7 jours', icon: 'fa-user-clock' },
+                { label: 'Nouveaux comptes · 30 jours', value: kpis.newAccountsThirtyDays, detail: 'Comptes créés sur la période', icon: 'fa-user-plus' },
+                { label: 'Revenus · 30 jours', value: formatDashboardCurrency(kpis.revenueThirtyDaysHTG), detail: 'Paiements confirmés en HTG', icon: 'fa-money-bill-wave', className: 'is-revenue' },
+                { label: 'Paiements en attente', value: formatDashboardCurrency(kpis.pendingPaymentsHTG), detail: `${formatDashboardCount(kpis.pendingPaymentsCount)} transaction(s)`, icon: 'fa-hourglass-half', className: 'is-warning' },
+                { label: 'Étudiants certifiés', value: kpis.certifiedStudents, detail: 'Certificats délivrés', icon: 'fa-award', className: 'is-online' },
+                { label: 'Accès aux formations', value: kpis.activeCourseAccesses, detail: 'Accès enregistrés', icon: 'fa-key' }
+            ];
+            dashboardKpis.replaceChildren();
+            items.forEach((item) => {
+                const card = dashboardElement('article', `dashboard-kpi-card ${item.className || ''}`.trim());
+                const iconBox = dashboardElement('span', 'dashboard-kpi-icon');
+                const iconElement = dashboardElement('i');
+                iconElement.className = `fa-solid ${item.icon}`;
+                iconElement.setAttribute('aria-hidden', 'true');
+                iconBox.appendChild(iconElement);
+                const content = dashboardElement('div', 'dashboard-kpi-content');
+                content.append(
+                    dashboardElement('span', 'dashboard-kpi-label', item.label),
+                    dashboardElement('strong', 'dashboard-kpi-value',
+                        typeof item.value === 'string' ? item.value : formatDashboardCount(item.value)),
+                    dashboardElement('span', 'dashboard-kpi-detail', item.detail)
+                );
+                card.append(iconBox, content);
+                dashboardKpis.appendChild(card);
+            });
+        }
+
+        function renderDashboardConnectionChart(activity, trackingStart) {
+            dashboardConnectionsChart.replaceChildren();
+            if (!Array.isArray(activity) || !activity.length) {
+                dashboardConnectionsChart.appendChild(dashboardElement('p', 'dashboard-empty', 'Aucune série de données disponible.'));
+                dashboardTrendNote.textContent = 'Données non communiquées par le serveur.';
+                return;
+            }
+
+            const svgNamespace = 'http://www.w3.org/2000/svg';
+            const svg = document.createElementNS(svgNamespace, 'svg');
+            svg.setAttribute('viewBox', '0 0 760 240');
+            svg.setAttribute('aria-hidden', 'true');
+            const width = 760;
+            const height = 240;
+            const left = 40;
+            const right = 12;
+            const top = 14;
+            const bottom = 34;
+            const plotWidth = width - left - right;
+            const plotHeight = height - top - bottom;
+            const values = activity.flatMap((item) => [
+                dashboardNumber(item.connectedStudents),
+                dashboardNumber(item.newAccounts)
+            ]).filter((value) => value !== null);
+            const maximum = Math.max(1, ...values);
+            const points = activity.map((item, index) => {
+                const x = left + plotWidth * index / Math.max(1, activity.length - 1);
+                const connected = dashboardNumber(item.connectedStudents);
+                const newAccounts = dashboardNumber(item.newAccounts);
+                return {
+                    item,
+                    x,
+                    connectedY: connected === null ? null : top + plotHeight * (1 - connected / maximum),
+                    newY: newAccounts === null ? null : top + plotHeight * (1 - newAccounts / maximum)
+                };
+            });
+            for (let tick = 0; tick <= 3; tick += 1) {
+                const y = top + plotHeight * tick / 3;
+                const line = document.createElementNS(svgNamespace, 'line');
+                line.setAttribute('x1', String(left));
+                line.setAttribute('x2', String(width - right));
+                line.setAttribute('y1', String(y));
+                line.setAttribute('y2', String(y));
+                line.setAttribute('class', 'dashboard-grid-line');
+                svg.appendChild(line);
+                const axisLabel = document.createElementNS(svgNamespace, 'text');
+                axisLabel.setAttribute('x', String(left - 8));
+                axisLabel.setAttribute('y', String(y + 3));
+                axisLabel.setAttribute('text-anchor', 'end');
+                axisLabel.textContent = String(Math.round(maximum * (1 - tick / 3)));
+                svg.appendChild(axisLabel);
+            }
+
+            const appendSeries = (key, className, color) => {
+                let segment = [];
+                const flush = () => {
+                    if (!segment.length) return;
+                    const path = document.createElementNS(svgNamespace, 'path');
+                    path.setAttribute('class', className);
+                    path.setAttribute('d', segment.map((point, index) =>
+                        `${index ? 'L' : 'M'} ${point.x.toFixed(2)} ${point.y.toFixed(2)}`).join(' '));
+                    svg.appendChild(path);
+                    segment = [];
+                };
+                points.forEach((point) => {
+                    const y = point[key];
+                    if (y === null) {
+                        flush();
+                        return;
+                    }
+                    segment.push({ x: point.x, y });
+                    const circle = document.createElementNS(svgNamespace, 'circle');
+                    circle.setAttribute('cx', String(point.x));
+                    circle.setAttribute('cy', String(y));
+                    circle.setAttribute('r', '3');
+                    circle.setAttribute('fill', color);
+                    circle.setAttribute('class', 'dashboard-point');
+                    svg.appendChild(circle);
+                });
+                flush();
+            };
+            appendSeries('connectedY', 'dashboard-line-connected', '#ff6b00');
+            appendSeries('newY', 'dashboard-line-new', 'var(--blue)');
+
+            const labelStep = Math.max(1, Math.ceil(points.length / 7));
+            points.forEach((point, index) => {
+                if (index % labelStep !== 0 && index !== points.length - 1) return;
+                const axisLabel = document.createElementNS(svgNamespace, 'text');
+                const date = new Date(`${point.item.day}T00:00:00.000Z`);
+                axisLabel.setAttribute('x', String(point.x));
+                axisLabel.setAttribute('y', String(height - 8));
+                axisLabel.setAttribute('text-anchor', 'middle');
+                axisLabel.textContent = Number.isFinite(date.getTime())
+                    ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date)
+                    : '—';
+                svg.appendChild(axisLabel);
+            });
+            dashboardConnectionsChart.appendChild(svg);
+            dashboardTrendNote.textContent = trackingStart
+                ? `Historique de présence disponible depuis le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${trackingStart}T00:00:00.000Z`))}.`
+                : 'Historique de présence non disponible avant la mise en place du suivi.';
+        }
+
+        function renderDashboardStatus(statuses) {
+            const definitions = [
+                { key: 'online', label: 'En ligne · < 90 s', color: '#16a34a' },
+                { key: 'offline', label: 'Hors ligne', color: '#64748b' },
+                { key: 'inactive', label: 'Inactifs · > 7 j', color: '#f59e0b' },
+                { key: 'never', label: 'Jamais enregistrés', color: '#94a3b8' }
+            ];
+            const counts = definitions.map((item) => dashboardNumber(statuses[item.key]));
+            const total = counts.every((count) => count !== null) ? counts.reduce((sum, count) => sum + count, 0) : null;
+            let degrees = 0;
+            if (total) {
+                dashboardStatusDonut.style.background = `conic-gradient(${definitions.map((item, index) => {
+                    const start = degrees;
+                    degrees += counts[index] / total * 360;
+                    return `${item.color} ${start.toFixed(2)}deg ${degrees.toFixed(2)}deg`;
+                }).join(', ')})`;
+            } else {
+                dashboardStatusDonut.style.background = 'var(--soft)';
+            }
+            const center = dashboardElement('span', 'dashboard-status-total');
+            center.append(
+                document.createTextNode(total === null ? '—' : formatDashboardCount(total)),
+                dashboardElement('small', '', 'comptes')
+            );
+            dashboardStatusDonut.replaceChildren(center);
+            dashboardStatusDonut.setAttribute('aria-label',
+                total === null ? 'Répartition des statuts indisponible.' : `Statuts des comptes, ${total} comptes.`);
+            dashboardStatusLegend.replaceChildren();
+            definitions.forEach((item, index) => {
+                const row = dashboardElement('li');
+                const swatch = dashboardElement('i');
+                swatch.style.backgroundColor = item.color;
+                swatch.setAttribute('aria-hidden', 'true');
+                row.append(swatch, dashboardElement('span', '', item.label),
+                    dashboardElement('strong', '', counts[index] === null ? '—' : formatDashboardCount(counts[index])));
+                dashboardStatusLegend.appendChild(row);
+            });
+        }
+
+        function renderDashboardCourses(courses) {
+            dashboardCourseList.replaceChildren();
+            if (!Array.isArray(courses) || !courses.length) {
+                dashboardCourseList.appendChild(dashboardElement('p', 'dashboard-empty', 'Aucune donnée de formation disponible.'));
+                return;
+            }
+            const values = courses.map((course) => dashboardNumber(course.students)).filter((value) => value !== null);
+            const maximum = Math.max(1, ...values);
+            courses.forEach((course) => {
+                const row = dashboardElement('div', 'dashboard-course-row');
+                const students = dashboardNumber(course.students);
+                const online = dashboardNumber(course.online);
+                row.append(
+                    dashboardElement('span', 'dashboard-course-name', course.name || 'Formation non renseignée'),
+                    dashboardElement('span', 'dashboard-course-count',
+                        `${students === null ? '—' : formatDashboardCount(students)} comptes · ${online === null ? '—' : formatDashboardCount(online)} en ligne`)
+                );
+                const track = dashboardElement('span', 'dashboard-course-track');
+                const fill = dashboardElement('span');
+                fill.style.width = students === null ? '0%' : `${Math.min(100, students / maximum * 100)}%`;
+                track.appendChild(fill);
+                row.appendChild(track);
+                dashboardCourseList.appendChild(row);
+            });
+        }
+
+        function renderDashboardRevenue(revenue) {
+            dashboardRevenueList.replaceChildren();
+            if (!Array.isArray(revenue) || !revenue.length) {
+                dashboardRevenueList.appendChild(dashboardElement('p', 'dashboard-empty', 'Aucune donnée de revenu communiquée.'));
+                return;
+            }
+            const amounts = revenue.map((item) => Number(item.amountHTG)).filter(Number.isFinite);
+            const maximum = Math.max(1, ...amounts);
+            revenue.forEach((item) => {
+                const row = dashboardElement('div', 'dashboard-revenue-row');
+                const monthDate = new Date(`${item.month}-01T00:00:00.000Z`);
+                const month = Number.isFinite(monthDate.getTime())
+                    ? new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(monthDate)
+                    : '—';
+                const amount = Number.isFinite(Number(item.amountHTG)) ? Number(item.amountHTG) : null;
+                row.appendChild(dashboardElement('span', 'dashboard-revenue-month', month));
+                const track = dashboardElement('span', 'dashboard-revenue-track');
+                const fill = dashboardElement('span');
+                fill.style.width = amount === null ? '0%' : `${Math.min(100, Math.max(0, amount) / maximum * 100)}%`;
+                track.appendChild(fill);
+                row.append(track, dashboardElement('strong', 'dashboard-revenue-value', formatDashboardCurrency(amount)));
+                dashboardRevenueList.appendChild(row);
+            });
+        }
+
+        function renderDashboardQueue(toProcess) {
+            dashboardQueueList.replaceChildren();
+            const items = [
+                ['Paiements de formation en attente', toProcess.pendingCoursePaymentsCount],
+                ['Inscriptions en attente', toProcess.pendingRegistrationsCount],
+                ['Bulletins à valider', toProcess.pendingResultsCount],
+                ['Accès à confirmer', toProcess.pendingAccessConfirmationsCount]
+            ];
+            const counts = items.map((item) => dashboardNumber(item[1]));
+            if (counts.every((count) => count === null)) {
+                dashboardQueueList.appendChild(dashboardElement('p', 'dashboard-queue-item is-empty', 'Données des files non communiquées.'));
+                return;
+            }
+            if (counts.every((count) => count === 0)) {
+                dashboardQueueList.appendChild(dashboardElement('p', 'dashboard-queue-item is-empty', 'Aucun élément en attente dans les files suivies.'));
+                return;
+            }
+            items.forEach(([label], index) => {
+                const count = counts[index];
+                if (count === 0) return;
+                const row = dashboardElement('div', 'dashboard-queue-item');
+                row.append(dashboardElement('span', '', label), dashboardElement('strong', '', count === null ? '—' : formatDashboardCount(count)));
+                dashboardQueueList.appendChild(row);
+            });
+        }
+
+        function renderDashboardActivity(events) {
+            dashboardActivityList.replaceChildren();
+            const validEvents = Array.isArray(events) ? events.filter((item) => item && item.occurredAt) : [];
+            dashboardActivityEmpty.hidden = validEvents.length > 0;
+            validEvents.forEach((event) => {
+                const row = dashboardElement('li', 'dashboard-activity-item');
+                row.dataset.eventType = String(event.type || '');
+                const dot = dashboardElement('span', 'dashboard-activity-dot');
+                dot.setAttribute('aria-hidden', 'true');
+                const content = dashboardElement('span', 'dashboard-activity-content');
+                content.append(
+                    dashboardElement('strong', '', event.type || 'Événement'),
+                    dashboardElement('span', '', `${event.userName || 'Compte étudiant'} · ${event.detail || 'Détail non communiqué'}`)
+                );
+                const time = dashboardElement('time', '', formatDashboardRelativeDate(event.occurredAt));
+                const date = new Date(event.occurredAt);
+                if (Number.isFinite(date.getTime())) time.dateTime = date.toISOString();
+                row.append(dot, content, time);
+                dashboardActivityList.appendChild(row);
+            });
+        }
+
+        function renderDashboardOverview(data) {
+            if (!data || !data.kpis || !data.accountStatuses || !Array.isArray(data.dailyActivity)
+                || !Array.isArray(data.courses) || !Array.isArray(data.revenueByMonth) || !data.toProcess) {
+                throw new Error('La réponse du tableau de bord est incomplète.');
+            }
+            renderDashboardKpis(data.kpis);
+            renderDashboardConnectionChart(data.dailyActivity, data.trackingStart);
+            renderDashboardStatus(data.accountStatuses);
+            renderDashboardCourses(data.courses);
+            renderDashboardRevenue(data.revenueByMonth);
+            renderDashboardQueue(data.toProcess);
+            renderDashboardActivity(data.recentActivity);
+            dashboardSummary = data;
+            dashboardLastUpdated.textContent = `Dernière mise à jour : ${formatAdminDate(data.generatedAt)}`;
+            dashboardRefreshFailed = false;
+            dashboardNotice.hidden = true;
+            syncDashboardLiveUi();
+        }
+
+        async function loadDashboardOverview() {
+            const requestId = ++dashboardOverviewRequestId;
+            try {
+                const query = new URLSearchParams({ range: String(dashboardRangeDays) });
+                const data = await adminRequest(`/admin/dashboard/overview?${query}`, { method: 'GET' });
+                if (requestId !== dashboardOverviewRequestId) return false;
+                renderDashboardOverview(data);
+                return true;
+            } catch (error) {
+                if (requestId !== dashboardOverviewRequestId) return false;
+                console.error('Admin dashboard overview request failed:', error);
+                dashboardRefreshFailed = true;
+                showNotice(dashboardNotice, 'Les données du tableau de bord ne sont pas disponibles. Vérifiez la connexion puis réessayez.', true);
+                dashboardLastUpdated.textContent = dashboardSummary
+                    ? `Actualisation échouée · dernière réponse : ${formatAdminDate(dashboardSummary.generatedAt)}`
+                    : 'Aucune réponse récente du serveur.';
+                syncDashboardLiveUi();
+                return false;
+            }
+        }
+
+        function syncDashboardLiveUi() {
+            const shouldLookLive = dashboardLiveEnabled && document.visibilityState === 'visible'
+                && !dashboardPanel.hidden && !dashboardRefreshFailed;
+            dashboardLiveToggle.setAttribute('aria-pressed', String(dashboardLiveEnabled));
+            dashboardLiveToggle.classList.toggle('is-connected', shouldLookLive);
+            dashboardLiveToggle.classList.toggle('is-error', dashboardRefreshFailed);
+            dashboardLiveToggle.setAttribute('aria-label', dashboardLiveEnabled
+                ? 'Mettre en pause les mises à jour en direct'
+                : 'Reprendre les mises à jour en direct');
+            dashboardLiveLabel.textContent = dashboardLiveEnabled ? 'En direct' : 'En pause';
+            dashboardOnlineBadge.hidden = !dashboardSummary;
+            if (dashboardSummary) {
+                const count = dashboardNumber(dashboardSummary.kpis.onlineAccounts);
+                dashboardOnlineBadge.textContent = count === null ? '—' : formatDashboardCount(count);
+                dashboardOnlineBadge.classList.toggle('is-paused', !shouldLookLive);
+                dashboardOnlineBadge.setAttribute('aria-label', `${dashboardOnlineBadge.textContent} étudiants en ligne`);
+                document.getElementById('dashboardTab').title = `Tableau de bord · ${dashboardOnlineBadge.textContent} en ligne`;
+            }
+        }
+
+        function syncDashboardPolling() {
+            const shouldPoll = dashboardLiveEnabled && Boolean(adminToken) && !dashboardPanel.hidden
+                && document.visibilityState === 'visible';
+            if (shouldPoll && dashboardPollingTimer === null) {
+                dashboardPollingTimer = window.setInterval(() => {
+                    loadDashboardOverview();
+                    loadDashboardAccounts({ silent: true });
+                }, 15000);
+            } else if (!shouldPoll && dashboardPollingTimer !== null) {
+                window.clearInterval(dashboardPollingTimer);
+                dashboardPollingTimer = null;
+            }
+            syncDashboardLiveUi();
+        }
+
+        async function loadDashboardAccounts(options = {}) {
+            const silent = options.silent === true;
+            if (silent && (dashboardAccountFilters.contains(document.activeElement)
+                || dashboardAccountsTable.contains(document.activeElement) || dashboardAccountDialog.open)) return;
+            const requestId = ++dashboardAccountRequestId;
+            if (!silent) {
+                dashboardAccountsEmpty.hidden = true;
+                dashboardAccountsEmpty.textContent = 'Aucun compte ne correspond à ces filtres.';
+                dashboardAccountsTable.replaceChildren();
+                dashboardAccountsCount.textContent = 'Chargement des comptes étudiants…';
+            }
+            const query = new URLSearchParams({
+                page: String(dashboardAccountsPage),
+                limit: String(dashboardAccountsPageSize),
+                search: dashboardAccountSearch.value.trim(),
+                status: dashboardAccountStatus.value,
+                courseId: dashboardAccountCourse.value
+            });
+            try {
+                const data = await adminRequest(`/admin/dashboard/accounts?${query}`, { method: 'GET' });
+                if (requestId !== dashboardAccountRequestId) return;
+                if (!Array.isArray(data.accounts)) throw new Error('La liste reçue est invalide.');
+                dashboardAccountsPages = Math.max(1, dashboardNumber(data.pages) || 1);
+                if (dashboardAccountsPage > dashboardAccountsPages) {
+                    dashboardAccountsPage = dashboardAccountsPages;
+                    return loadDashboardAccounts({ silent });
+                }
+                dashboardAccountsCount.textContent = `${formatDashboardCount(data.total)} compte(s)`;
+                dashboardAccountsPageStatus.textContent = `Page ${formatDashboardCount(data.page)} sur ${formatDashboardCount(data.pages)}`;
+                dashboardPreviousPage.disabled = data.page <= 1;
+                dashboardNextPage.disabled = data.page >= data.pages;
+                dashboardAccountsEmpty.textContent = 'Aucun compte ne correspond à ces filtres.';
+                renderDashboardAccounts(data.accounts);
+            } catch (error) {
+                if (requestId !== dashboardAccountRequestId) return;
+                console.error('Admin dashboard account list request failed:', error);
+                if (silent && dashboardAccountsTable.children.length) {
+                    dashboardAccountsCount.textContent = 'Actualisation indisponible · dernières données affichées';
+                    return;
+                }
+                dashboardAccountsCount.textContent = 'Liste indisponible';
+                dashboardAccountsPageStatus.textContent = 'Pagination indisponible';
+                dashboardPreviousPage.disabled = true;
+                dashboardNextPage.disabled = true;
+                dashboardAccountsEmpty.textContent = 'Impossible de charger la liste. Vérifiez la connexion puis réessayez.';
+                dashboardAccountsEmpty.hidden = false;
+            }
+        }
+
+        function renderDashboardAccounts(accounts) {
+            dashboardAccountsTable.replaceChildren();
+            dashboardAccountsById = new Map();
+            dashboardAccountsEmpty.hidden = accounts.length > 0;
+            accounts.forEach((account) => {
+                if (!account || !account.id) return;
+                dashboardAccountsById.set(String(account.id), account);
+                const row = document.createElement('tr');
+                const studentCell = document.createElement('td');
+                studentCell.append(
+                    dashboardElement('span', 'dashboard-account-name', account.name || 'Nom non communiqué'),
+                    dashboardElement('span', 'dashboard-account-email', account.email || 'E-mail non communiqué')
+                );
+                const courseCell = dashboardElement('td', '', account.registeredCourseName
+                    || account.accesses?.[0]?.courseName || 'Formation non renseignée');
+                const presenceCell = document.createElement('td');
+                const presence = dashboardElement('span', `dashboard-presence is-${account.presenceStatus || 'never'}`,
+                    ({ online: 'En ligne', offline: 'Hors ligne', inactive: 'Inactif > 7 j', never: 'Jamais connecté' })[account.presenceStatus] || 'Statut non communiqué');
+                presenceCell.appendChild(presence);
+                const progressCell = document.createElement('td');
+                const progress = dashboardElement('span', 'dashboard-progress');
+                const percent = dashboardNumber(account.progress?.percent);
+                const progressLabel = percent === null
+                    ? 'Non disponible'
+                    : `${formatDashboardCount(account.progress.completedLessons)} / ${formatDashboardCount(account.progress.totalLessons)} leçons · ${percent}%`;
+                progress.appendChild(dashboardElement('span', 'dashboard-progress-label', progressLabel));
+                if (percent !== null) {
+                    const track = dashboardElement('span', 'dashboard-progress-track');
+                    const fill = dashboardElement('span');
+                    fill.style.width = `${Math.min(100, percent)}%`;
+                    track.appendChild(fill);
+                    progress.appendChild(track);
+                }
+                progressCell.appendChild(progress);
+                const paymentCell = document.createElement('td');
+                const latestPayment = account.latestPayment;
+                const paymentLabel = latestPayment?.status === 'SUCCESSFUL'
+                    ? `Payé · ${formatDashboardCurrency(latestPayment.amount)}`
+                    : latestPayment?.status === 'PENDING'
+                        ? `En attente · ${formatDashboardCurrency(latestPayment.amount)}`
+                        : latestPayment?.status === 'REJECTED' || latestPayment?.status === 'CANCELLED'
+                            ? 'Refusé ou annulé'
+                            : 'Aucun paiement enregistré';
+                const paymentStatus = dashboardElement('span', `dashboard-payment-status ${latestPayment?.status === 'SUCCESSFUL' ? 'is-paid' : ''} ${latestPayment?.status === 'PENDING' ? 'is-pending' : ''}`, paymentLabel);
+                paymentCell.appendChild(paymentStatus);
+                const activityCell = document.createElement('td');
+                const activityLabel = dashboardElement('span', '', formatDashboardRelativeDate(account.lastSeen));
+                if (account.lastSeen) activityLabel.title = formatAdminDate(account.lastSeen);
+                activityCell.appendChild(activityLabel);
+                const actionCell = document.createElement('td');
+                const openButton = dashboardElement('button', 'secondary dashboard-open-account', 'Fiche');
+                openButton.type = 'button';
+                openButton.dataset.dashboardAccount = String(account.id);
+                openButton.setAttribute('aria-label', `Ouvrir la fiche de ${account.name || 'cet étudiant'}`);
+                actionCell.appendChild(openButton);
+                row.append(studentCell, courseCell, presenceCell, progressCell, paymentCell, activityCell, actionCell);
+                dashboardAccountsTable.appendChild(row);
+            });
+            if (dashboardAccountsTable.children.length === 0) dashboardAccountsEmpty.hidden = false;
+        }
+
+        async function loadDashboard() {
+            if (!adminToken) return;
+            dashboardNotice.hidden = true;
+            await Promise.all([loadDashboardOverview(), loadDashboardAccounts()]);
+            syncDashboardPolling();
+        }
+
+        function addDashboardAccountDetail(label, value) {
+            const detail = dashboardElement('div', 'dashboard-account-detail');
+            detail.append(dashboardElement('span', '', label), dashboardElement('strong', '', value));
+            dashboardAccountDetails.appendChild(detail);
+        }
+
+        function openDashboardAccountDialog(account) {
+            if (!account) return;
+            selectedDashboardAccount = account;
+            dashboardAccountDialogDescription.textContent = account.email || 'Adresse e-mail non communiquée.';
+            dashboardAccountDetails.replaceChildren();
+            addDashboardAccountDetail('Étudiant', account.name || 'Nom non communiqué');
+            addDashboardAccountDetail('Formation principale', account.registeredCourseName || 'Non renseignée');
+            addDashboardAccountDetail('Création du compte', account.createdAt ? formatAdminDate(account.createdAt) : 'Date non communiquée');
+            addDashboardAccountDetail('Présence', ({ online: 'En ligne', offline: 'Hors ligne', inactive: 'Inactif depuis plus de 7 jours', never: 'Aucune présence enregistrée' })[account.presenceStatus] || 'Statut non communiqué');
+            addDashboardAccountDetail('Dernière activité', account.lastSeen ? formatAdminDate(account.lastSeen) : 'Jamais enregistrée');
+            addDashboardAccountDetail('Progression', account.progress?.percent === null || account.progress?.percent === undefined
+                ? 'Non disponible'
+                : `${formatDashboardCount(account.progress.completedLessons)} / ${formatDashboardCount(account.progress.totalLessons)} leçons · ${dashboardNumber(account.progress.percent)}%`);
+            addDashboardAccountDetail('Paiement récent', account.latestPayment?.status === 'SUCCESSFUL'
+                ? `Payé · ${formatDashboardCurrency(account.latestPayment.amount)}`
+                : account.latestPayment?.status === 'PENDING'
+                    ? `En attente · ${formatDashboardCurrency(account.latestPayment.amount)}`
+                    : 'Aucun paiement enregistré');
+            dashboardAccountAccesses.replaceChildren();
+            const accesses = Array.isArray(account.accesses) ? account.accesses : [];
+            dashboardAccountAccessesEmpty.hidden = accesses.length > 0;
+            accesses.forEach((access) => {
+                const item = dashboardElement('li');
+                item.append(
+                    dashboardElement('strong', '', access.courseName || access.courseId || 'Formation'),
+                    dashboardElement('span', '', access.grantedAt ? `Accès accordé le ${formatAdminDate(access.grantedAt)}` : 'Date d’accès non communiquée')
+                );
+                dashboardAccountAccesses.appendChild(item);
+            });
+            dashboardAccountDialogNotice.hidden = true;
+            dashboardDisconnectAccountButton.hidden = !account.isOnline;
+            dashboardDisconnectAccountButton.disabled = !account.isOnline;
+            dashboardDeleteAccountButton.disabled = false;
+            if (!dashboardAccountDialog.open) dashboardAccountDialog.showModal();
+        }
+
+        dashboardRangeButtons.forEach((button) => {
+            button.addEventListener('click', () => {
+                dashboardRangeDays = Number(button.dataset.dashboardRange);
+                dashboardRangeButtons.forEach((rangeButton) => {
+                    rangeButton.setAttribute('aria-pressed', String(rangeButton === button));
+                });
+                loadDashboardOverview();
+            });
+        });
+        dashboardRefreshButton.addEventListener('click', loadDashboard);
+        dashboardLiveToggle.addEventListener('click', () => {
+            dashboardLiveEnabled = !dashboardLiveEnabled;
+            if (dashboardLiveEnabled) loadDashboardOverview();
+            syncDashboardPolling();
+        });
+        document.addEventListener('visibilitychange', () => {
+            syncDashboardPolling();
+            if (dashboardLiveEnabled && adminToken && !dashboardPanel.hidden
+                && document.visibilityState === 'visible') {
+                loadDashboardOverview();
+                loadDashboardAccounts({ silent: true });
+            }
+        });
+        dashboardAccountFilters.addEventListener('submit', (event) => {
+            event.preventDefault();
+            dashboardAccountsPage = 1;
+            loadDashboardAccounts();
+        });
+        dashboardPreviousPage.addEventListener('click', () => {
+            if (dashboardAccountsPage <= 1) return;
+            dashboardAccountsPage -= 1;
+            loadDashboardAccounts();
+        });
+        dashboardNextPage.addEventListener('click', () => {
+            if (dashboardAccountsPage >= dashboardAccountsPages) return;
+            dashboardAccountsPage += 1;
+            loadDashboardAccounts();
+        });
+        dashboardAccountsTable.addEventListener('click', (event) => {
+            const button = event.target.closest('[data-dashboard-account]');
+            if (!button) return;
+            openDashboardAccountDialog(dashboardAccountsById.get(button.dataset.dashboardAccount));
+        });
+        document.getElementById('dashboardAccountDialogClose').addEventListener('click', () => dashboardAccountDialog.close());
+        dashboardAccountDialog.addEventListener('click', (event) => {
+            if (event.target === dashboardAccountDialog) dashboardAccountDialog.close();
+        });
+        document.getElementById('dashboardViewAccesses').addEventListener('click', () => {
+            if (!selectedDashboardAccount) return;
+            const email = selectedDashboardAccount.email;
+            dashboardAccountDialog.close();
+            activateAdminTab(document.getElementById('accessTab'), false);
+            emailInput.value = email || '';
+            document.getElementById('lookupButton').click();
+        });
+        dashboardDisconnectAccountButton.addEventListener('click', async () => {
+            const account = selectedDashboardAccount;
+            if (!account?.id || !account.isOnline) return;
+            const confirmed = await confirmAdminAction({
+                title: 'Déconnecter cet étudiant ?',
+                message: `Fermer la session de ${account.name || account.email} ?`,
+                confirmLabel: 'Déconnecter',
+                danger: false
+            });
+            if (!confirmed) return;
+            dashboardDisconnectAccountButton.disabled = true;
+            try {
+                const data = await adminRequest(`/admin/accounts/${encodeURIComponent(account.id)}/disconnect`, { method: 'POST' });
+                dashboardAccountDialog.close();
+                await loadDashboard();
+                showNotice(dashboardNotice, data.message, false);
+            } catch (error) {
+                console.error('Admin dashboard disconnect failed:', error);
+                showNotice(dashboardAccountDialogNotice, 'Impossible de déconnecter ce compte. Réessayez.', true);
+            } finally {
+                dashboardDisconnectAccountButton.disabled = false;
+            }
+        });
+        dashboardDeleteAccountButton.addEventListener('click', async () => {
+            const account = selectedDashboardAccount;
+            if (!account?.id) return;
+            const confirmed = await confirmAdminAction({
+                title: 'Supprimer ce compte étudiant ?',
+                message: `Supprimer définitivement le compte ${account.email || account.name} ? Son profil, ses accès et sa progression seront supprimés. Les paiements et les résultats seront conservés.`,
+                confirmLabel: 'Supprimer le compte'
+            });
+            if (!confirmed) return;
+            dashboardDeleteAccountButton.disabled = true;
+            try {
+                const data = await adminRequest(`/admin/accounts/${encodeURIComponent(account.id)}`, { method: 'DELETE' });
+                dashboardAccountDialog.close();
+                await loadDashboard();
+                showNotice(dashboardNotice, data.message, false);
+            } catch (error) {
+                console.error('Admin dashboard account deletion failed:', error);
+                showNotice(dashboardAccountDialogNotice, 'Impossible de supprimer ce compte. Réessayez.', true);
+            } finally {
+                dashboardDeleteAccountButton.disabled = false;
+            }
+        });
+        document.querySelectorAll('[data-dashboard-tab]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const tab = document.getElementById(button.dataset.dashboardTab);
+                if (tab) activateAdminTab(tab, false);
+            });
+        });
+
+        function renderCourseDocuments(documents) {
+            courseDocumentsList.replaceChildren();
+            if (!documents.length) {
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Aucun document PDF n’a encore été associé.';
+                courseDocumentsList.appendChild(empty);
+                return;
+            }
+            documents.forEach(function(documentInfo) {
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const name = document.createElement('strong');
+                name.textContent = documentInfo.courseName || documentInfo.courseId;
+                const file = document.createElement('span');
+                file.textContent = documentInfo.fileName;
+                const date = document.createElement('span');
+                date.className = 'muted';
+                date.textContent = `Mis à jour le ${formatAdminDate(documentInfo.uploadedAt)}`;
+                details.append(name, file, date);
+                row.appendChild(details);
+                courseDocumentsList.appendChild(row);
+            });
+        }
+
+        async function loadCourseDocuments() {
+            courseDocumentsList.replaceChildren();
+            try {
+                const data = await adminRequest('/admin/course-documents', { method: 'GET' });
+                renderCourseDocuments(data.documents);
+            } catch (error) {
+                showNotice(courseDocumentsNotice, error.message, true);
+            }
+        }
+
+        async function uploadCourseDocument(event) {
+            event.preventDefault();
+            const file = courseDocumentFileInput.files[0];
+            if (!file) {
+                showNotice(courseDocumentsNotice, 'Sélectionnez un document PDF.', true);
+                return;
+            }
+            if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
+                showNotice(courseDocumentsNotice, 'Seuls les fichiers PDF sont autorisés.', true);
+                return;
+            }
+            if (file.size < 1 || file.size > 20 * 1024 * 1024) {
+                showNotice(courseDocumentsNotice, 'Le PDF doit peser entre 1 octet et 20 Mo.', true);
+                return;
+            }
+            const submitButton = courseDocumentForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            courseDocumentsNotice.hidden = true;
+            try {
+                const body = new FormData();
+                body.append('file', file, file.name);
+                const courseId = document.getElementById('courseDocumentCourse').value;
+                const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, {
+                    method: 'POST',
+                    body
+                });
+                showNotice(courseDocumentsNotice, data.message, false);
+                courseDocumentForm.reset();
+                await loadCourseDocuments();
+            } catch (error) {
+                showNotice(courseDocumentsNotice, error.message, true);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        function renderCourseAssignments(assignments) {
+            courseHomeworkList.replaceChildren();
+            if (!assignments.length) {
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Aucun devoir planifié pour cette formation.';
+                courseHomeworkList.appendChild(empty);
+                return;
+            }
+            assignments.forEach(function(assignment) {
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const title = document.createElement('strong');
+                title.textContent = assignment.title;
+                const course = document.createElement('span');
+                course.textContent = assignment.courseName || assignment.courseId;
+                const instructions = document.createElement('span');
+                instructions.className = 'muted';
+                instructions.textContent = assignment.instructions;
+                const deadline = document.createElement('span');
+                deadline.className = 'muted';
+                deadline.textContent = `À rendre avant le ${formatAdminDate(assignment.dueAt)}`;
+                details.append(title, course, instructions, deadline);
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'danger';
+                remove.dataset.archiveHomework = assignment.id;
+                remove.textContent = 'Retirer';
+                row.append(details, remove);
+                courseHomeworkList.appendChild(row);
+            });
+        }
+
+        async function loadCourseAssignments() {
+            courseHomeworkList.replaceChildren();
+            try {
+                const courseId = encodeURIComponent(homeworkCourseInput.value);
+                const data = await adminRequest(`/admin/course-assignments?courseId=${courseId}`, { method: 'GET' });
+                renderCourseAssignments(data.assignments);
+            } catch (error) {
+                showNotice(courseHomeworkNotice, error.message, true);
+            }
+        }
+
+        async function scheduleCourseHomework(event) {
+            event.preventDefault();
+            const localDeadline = document.getElementById('homeworkDueAt').value;
+            const dueAt = new Date(localDeadline);
+            if (!localDeadline || !Number.isFinite(dueAt.getTime()) || dueAt.getTime() <= Date.now()) {
+                showNotice(courseHomeworkNotice, 'Choisissez une date limite future.', true);
+                return;
+            }
+            const submitButton = courseHomeworkForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            courseHomeworkNotice.hidden = true;
+            try {
+                const data = await adminRequest('/admin/course-assignments', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        courseId: homeworkCourseInput.value,
+                        title: document.getElementById('homeworkTitle').value.trim(),
+                        instructions: document.getElementById('homeworkInstructions').value.trim(),
+                        dueAt: dueAt.toISOString()
+                    })
+                });
+                showNotice(courseHomeworkNotice, data.message, false);
+                document.getElementById('homeworkTitle').value = '';
+                document.getElementById('homeworkInstructions').value = '';
+                document.getElementById('homeworkDueAt').value = '';
+                await loadCourseAssignments();
+            } catch (error) {
+                showNotice(courseHomeworkNotice, error.message, true);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        async function adminDownloadFile(path, fallbackName) {
+            const token = getAdminToken();
+            const response = await fetch(API_BASE_URL + path, {
+                method: 'GET',
+                cache: 'no-store',
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                if (response.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                throw new Error(data.message || 'Impossible de télécharger le certificat.');
+            }
+            const contentDisposition = response.headers.get('Content-Disposition') || '';
+            const encodedFileName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+            const plainFileName = contentDisposition.match(/filename="?([^";]+)"?/i);
+            const fileName = encodedFileName
+                ? decodeURIComponent(encodedFileName[1])
+                : plainFileName?.[1] || fallbackName;
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = fileName;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        async function generateAndDeliverCertificate(result, button) {
+            button.disabled = true;
+            resultNotice.hidden = true;
+            let certificate;
+            let downloaded = false;
+            try {
+                const data = await adminRequest(`/admin/results/${encodeURIComponent(result.id)}/certificate`, {
+                    method: 'POST',
+                    body: JSON.stringify({})
+                });
+                certificate = data.certificate;
+                await adminDownloadFile(
+                    `/admin/certificates/${encodeURIComponent(certificate.id)}/download`,
+                    `Certificat-${certificate.certificateNumber}.pdf`
+                );
+                downloaded = true;
+                const delivery = await adminRequest(`/admin/certificates/${encodeURIComponent(certificate.id)}/send-email`, {
+                    method: 'POST',
+                    body: JSON.stringify({})
+                });
+                showNotice(resultNotice, `${data.message} ${delivery.message}`, false);
+                await loadResults();
+            } catch (error) {
+                showNotice(
+                    resultNotice,
+                    downloaded
+                        ? `Le PDF a été téléchargé, mais l’envoi par e-mail a échoué : ${error.message}`
+                        : error.message,
+                    true
+                );
+            } finally {
+                button.disabled = false;
+            }
         }
 
         function renderAccounts(accounts) {
@@ -880,14 +2325,20 @@
             const button = disconnectButton || deleteButton;
             if (!button) return;
             if (deleteButton) {
-                const confirmed = window.confirm(
-                    `Supprimer définitivement le compte ${deleteButton.dataset.accountEmail} ? ` +
-                    'Son profil, ses accès et sa progression seront supprimés. Les paiements et les résultats seront conservés. ' +
-                    'Cette adresse e-mail pourra ensuite être utilisée pour créer un nouveau compte.'
-                );
+                const confirmed = await confirmAdminAction({
+                    title: 'Supprimer ce compte ?',
+                    message: `Supprimer définitivement le compte ${deleteButton.dataset.accountEmail} ? Son profil, ses accès et sa progression seront supprimés. Les paiements et les résultats seront conservés. Cette adresse e-mail pourra ensuite être utilisée pour créer un nouveau compte.`,
+                    confirmLabel: 'Supprimer le compte'
+                });
                 if (!confirmed) return;
-            } else if (!window.confirm('Fermer la session de ce compte ? L’étudiant pourra se reconnecter immédiatement.')) {
-                return;
+            } else {
+                const confirmed = await confirmAdminAction({
+                    title: 'Déconnecter ce compte ?',
+                    message: 'Fermer la session de ce compte ? L’étudiant pourra se reconnecter immédiatement.',
+                    confirmLabel: 'Déconnecter',
+                    danger: false
+                });
+                if (!confirmed) return;
             }
 
             button.disabled = true;
@@ -1041,12 +2492,21 @@
                     const details = document.createElement('p');
                     details.className = 'muted';
                     details.textContent = result.email + ' | ' + result.telephone + ' | ' + result.statut + ' | Moyenne ' + result.moyenne + '/10';
+                    if (result.certificate) {
+                        const certificateStatus = document.createElement('p');
+                        certificateStatus.className = 'muted';
+                        certificateStatus.textContent = `Certificat délivré : ${result.certificate.certificateNumber}`;
+                        card.append(heading, details, certificateStatus);
+                    } else {
+                        card.append(heading, details);
+                    }
                     const actions = document.createElement('div');
                     actions.className = 'access-actions';
                     const edit = document.createElement('button');
                     edit.type = 'button';
                     edit.className = 'secondary';
                     edit.textContent = 'Modifier';
+                    edit.disabled = Boolean(result.certificate);
                     edit.addEventListener('click', function() {
                         resultIssued.hidden = true;
                         document.getElementById('resultId').value = result.id;
@@ -1061,12 +2521,26 @@
                         resultForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     });
                     actions.appendChild(edit);
+                    const certificateButton = document.createElement('button');
+                    certificateButton.type = 'button';
+                    certificateButton.className = 'primary';
+                    certificateButton.textContent = result.certificate ? 'Télécharger et renvoyer le certificat' : 'Générer et délivrer le certificat';
+                    certificateButton.addEventListener('click', function() {
+                        generateAndDeliverCertificate(result, certificateButton);
+                    });
+                    actions.appendChild(certificateButton);
                     const remove = document.createElement('button');
                     remove.type = 'button';
                     remove.className = 'danger';
                     remove.textContent = 'Supprimer';
+                    remove.disabled = Boolean(result.certificate);
                     remove.addEventListener('click', async function() {
-                        if (!window.confirm('Supprimer le bulletin de ' + result.nom + ' ?')) return;
+                        const confirmed = await confirmAdminAction({
+                            title: 'Supprimer le bulletin ?',
+                            message: `Supprimer le bulletin de ${result.nom} ?`,
+                            confirmLabel: 'Supprimer'
+                        });
+                        if (!confirmed) return;
                         try {
                             await adminRequest('/admin/results/' + encodeURIComponent(result.id), { method: 'DELETE' });
                             await loadResults();
@@ -1075,7 +2549,7 @@
                         }
                     });
                     actions.appendChild(remove);
-                    card.append(heading, details, actions);
+                    card.append(actions);
                     resultList.appendChild(card);
                 });
             } catch (error) {
@@ -1330,7 +2804,13 @@
         }
 
         async function deleteQuizQuestion(question) {
-            if (busy || !window.confirm(`Supprimer cette question ?\n\n${question.question}`)) return;
+            if (busy) return;
+            const confirmed = await confirmAdminAction({
+                title: 'Supprimer cette question ?',
+                message: question.question,
+                confirmLabel: 'Supprimer'
+            });
+            if (!confirmed) return;
             setBusy(true);
             quizBankNotice.hidden = true;
             try {
@@ -1440,7 +2920,13 @@
         }
 
         async function revokeAccess(courseId) {
-            if (busy || !window.confirm('Confirmez-vous la révocation de l’accès à cette formation ?')) return;
+            if (busy) return;
+            const confirmed = await confirmAdminAction({
+                title: 'Révoquer cet accès ?',
+                message: 'Confirmez-vous la révocation de l’accès à cette formation ?',
+                confirmLabel: 'Révoquer'
+            });
+            if (!confirmed) return;
             setBusy(true);
             lookupNotice.hidden = true;
             try {
@@ -1489,6 +2975,33 @@
 
         document.getElementById('lookupButton').addEventListener('click', loadStudent);
         document.getElementById('issueButton').addEventListener('click', issueCode);
+        courseDocumentForm.addEventListener('submit', uploadCourseDocument);
+        document.getElementById('refreshCourseDocuments').addEventListener('click', loadCourseDocuments);
+        courseHomeworkForm.addEventListener('submit', scheduleCourseHomework);
+        homeworkCourseInput.addEventListener('change', loadCourseAssignments);
+        document.getElementById('refreshCourseHomework').addEventListener('click', loadCourseAssignments);
+        courseHomeworkList.addEventListener('click', async function(event) {
+            const button = event.target.closest('[data-archive-homework]');
+            if (!button || button.disabled) return;
+            const confirmed = await confirmAdminAction({
+                title: 'Retirer ce devoir ?',
+                message: 'Retirer ce devoir de l’espace étudiant ?',
+                confirmLabel: 'Retirer'
+            });
+            if (!confirmed) return;
+            button.disabled = true;
+            courseHomeworkNotice.hidden = true;
+            try {
+                const data = await adminRequest(`/admin/course-assignments/${encodeURIComponent(button.dataset.archiveHomework)}`, {
+                    method: 'DELETE'
+                });
+                showNotice(courseHomeworkNotice, data.message, false);
+                await loadCourseAssignments();
+            } catch (error) {
+                showNotice(courseHomeworkNotice, error.message, true);
+                button.disabled = false;
+            }
+        });
         document.getElementById('addResultModule').addEventListener('click', function() { addResultModule(); });
         resultForm.addEventListener('submit', saveStudentResult);
         document.getElementById('refreshResults').addEventListener('click', loadResults);
