@@ -77,6 +77,7 @@ const PASSWORD_RESET_LOCKOUT_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_CODE_TTL_MS = 15 * 60 * 1000;
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const SESSION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+const STUDENT_PRESENCE_RETENTION_DAYS = 180;
 const MONGODB_URI = process.env.MONGODB_URI;
 const FRONTEND_URLS = String(process.env.FRONTEND_URLS || process.env.FRONTEND_URL || '')
     .split(',')
@@ -236,7 +237,8 @@ const sendAuthenticatedSession = async (res, user) => {
             isLoggedIn: true,
             activeSessionId: sessionId,
             activeSessionExpiresAt: new Date(Math.min(now.getTime() + SESSION_IDLE_TIMEOUT_MS, tokenExpiresAt.getTime())),
-            activeSessionTokenExpiresAt: tokenExpiresAt
+            activeSessionTokenExpiresAt: tokenExpiresAt,
+            last_seen: now
         }
     }, { new: true }).select('_id name email avatarUrl nameOnCertificate phone location registeredCourse tokenVersion');
     if (!activeUser) {
@@ -244,6 +246,11 @@ const sendAuthenticatedSession = async (res, user) => {
             success: false,
             message: ACTIVE_SESSION_CONFLICT_MESSAGE
         });
+    }
+    try {
+        await recordStudentPresence(activeUser._id, now);
+    } catch (error) {
+        console.error('Student login presence recording failed:', error);
     }
     io.in(String(activeUser._id)).disconnectSockets(true);
     const token = jwt.sign(
@@ -751,12 +758,16 @@ const userSchema = new mongoose.Schema({
     activeSessionExpiresAt: { type: Date, default: null },
     activeSessionTokenExpiresAt: { type: Date, default: null },
     isLoggedIn: { type: Boolean, default: false },
+    last_seen: { type: Date, default: null },
     nameOnCertificate: { type: String, default: '', trim: true, maxlength: 100 },
     phone: { type: String, default: '', trim: true, maxlength: 30 },
     location: { type: String, default: '', trim: true, maxlength: 100 },
     registeredCourse: { type: String, default: '', enum: ['', ...COURSE_ACCESS_CATEGORIES] },
     accessApprovedAt: { type: Date, default: null }
 }, { timestamps: true });
+coursePaymentSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
+userSchema.index({ createdAt: -1 });
+userSchema.index({ isLoggedIn: 1, last_seen: -1 });
 
 const resetCodeSchema = new mongoose.Schema({
     email: { type: String, required: true, unique: true, index: true },
@@ -771,13 +782,29 @@ const courseProgressSchema = new mongoose.Schema({
     unlockedVideoIds: { type: [String], default: [] },
     completedVideoIds: { type: [String], default: [] }
 }, { timestamps: true });
+coursePaymentSchema.index({ status: 1, paidAt: -1 });
 const courseStudyActivitySchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     dayKey: { type: String, required: true },
     watchedSeconds: { type: Number, required: true, min: 0, default: 0 },
     lastStudyAt: { type: Date, required: true }
 }, { timestamps: true });
+registrationSchema.index({ status: 1, paidAt: -1 });
+registrationSchema.index({ status: 1, currencyCode: 1, paidAt: 1 });
+registrationSchema.index({ createdAt: -1 });
+registrationSchema.index({ email: 1, updatedAt: -1 });
 courseStudyActivitySchema.index({ userId: 1, dayKey: 1 }, { unique: true });
+courseStudyActivitySchema.index({ lastStudyAt: -1 });
+const studentPresenceDaySchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    dayStart: { type: Date, required: true },
+    lastSeenAt: { type: Date, required: true },
+    expiresAt: { type: Date, required: true }
+}, { timestamps: false });
+studentPresenceDaySchema.index({ userId: 1, dayStart: 1 }, { unique: true });
+studentPresenceDaySchema.index({ dayStart: 1 });
+studentPresenceDaySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+studentPresenceDaySchema.index({ lastSeenAt: -1 });
 const videoWatchSessionSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     videoId: { type: String, required: true },
@@ -799,6 +826,7 @@ const studentAssignmentSchema = new mongoose.Schema({
     size: { type: Number, required: true, min: 1, max: 20 * 1024 * 1024 }
 }, { timestamps: true });
 studentAssignmentSchema.index({ userId: 1, courseId: 1, createdAt: -1 });
+studentAssignmentSchema.index({ createdAt: -1 });
 const courseAccessCodeSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     courseId: { type: String, required: true },
@@ -807,6 +835,7 @@ const courseAccessCodeSchema = new mongoose.Schema({
     grantedAt: { type: Date, required: true }
 }, { timestamps: true });
 courseAccessCodeSchema.index({ userId: 1, courseId: 1 }, { unique: true });
+courseAccessCodeSchema.index({ createdAt: -1 });
 const coursePriceSchema = new mongoose.Schema({
     courseId: { type: String, required: true, unique: true, enum: COURSE_ACCESS_CATEGORIES },
     amount: { type: Number, required: true, min: 1, max: 100000000 },
@@ -955,7 +984,30 @@ const studentCertificateSchema = new mongoose.Schema({
     issuedAt: { type: Date, required: true },
     emailSentAt: { type: Date, default: null }
 }, { timestamps: true });
+studentCertificateSchema.index({ issuedAt: -1 });
 const StudentCertificate = mongoose.model('StudentCertificate', studentCertificateSchema);
+const StudentPresenceDay = mongoose.model('StudentPresenceDay', studentPresenceDaySchema);
+
+async function recordStudentPresence(userId, occurredAt = new Date()) {
+    const timestamp = new Date(occurredAt);
+    const dayStart = new Date(Date.UTC(
+        timestamp.getUTCFullYear(),
+        timestamp.getUTCMonth(),
+        timestamp.getUTCDate()
+    ));
+    const expiresAt = new Date(dayStart.getTime() + STUDENT_PRESENCE_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+
+    try {
+        await StudentPresenceDay.updateOne(
+            { userId, dayStart },
+            { $set: { lastSeenAt: timestamp }, $setOnInsert: { expiresAt } },
+            { upsert: true }
+        );
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        await StudentPresenceDay.updateOne({ userId, dayStart }, { $set: { lastSeenAt: timestamp } });
+    }
+}
 
 const generateCourseAccessCode = (courseId = '') => {
     const prefix = String(courseId || 'CA').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'CA';
@@ -1771,6 +1823,612 @@ app.get('/api/admin/accounts', requireCourseAdmin, async (req, res) => {
     } catch (error) {
         console.error('Admin account list error:', error);
         return res.status(500).json({ success: false, message: 'Impossible de charger la liste des comptes.' });
+    }
+});
+
+const dashboardOnlineExpression = (prefix = '', now = new Date()) => {
+    const field = (name) => `$${prefix}${name}`;
+    const tokenExpiresAt = field('activeSessionTokenExpiresAt');
+    return {
+        $and: [
+            { $eq: [field('isLoggedIn'), true] },
+            { $gt: [field('activeSessionExpiresAt'), now] },
+            { $gt: [field('last_seen'), new Date(now.getTime() - 90 * 1000)] },
+            {
+                $or: [
+                    { $eq: [{ $ifNull: [tokenExpiresAt, null] }, null] },
+                    { $gt: [tokenExpiresAt, now] }
+                ]
+            }
+        ]
+    };
+};
+
+const dashboardPresenceStatusExpression = (now = new Date()) => {
+    const lastSeen = '$last_seen';
+    const inactiveBefore = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    return {
+        $switch: {
+            branches: [
+                { case: dashboardOnlineExpression('', now), then: 'online' },
+                { case: { $eq: [{ $ifNull: [lastSeen, null] }, null] }, then: 'never' },
+                { case: { $lt: [lastSeen, inactiveBefore] }, then: 'inactive' }
+            ],
+            default: 'offline'
+        }
+    };
+};
+
+const aggregateDashboardPayments = (model, sixMonthStart, thirtyDayStart, rangeEnd) => model.aggregate([
+    {
+        $facet: {
+            monthly: [
+                {
+                    $match: {
+                        status: 'SUCCESSFUL',
+                        currencyCode: COURSE_PAYMENT_CURRENCY,
+                        paidAt: { $gte: sixMonthStart, $lt: rangeEnd }
+                    }
+                },
+                {
+                    $group: {
+                        _id: { $dateToString: { format: '%Y-%m', date: '$paidAt', timezone: 'UTC' } },
+                        amount: { $sum: '$amount' },
+                        count: { $sum: 1 }
+                    }
+                }
+            ],
+            lastThirtyDays: [
+                {
+                    $match: {
+                        status: 'SUCCESSFUL',
+                        currencyCode: COURSE_PAYMENT_CURRENCY,
+                        paidAt: { $gte: thirtyDayStart, $lt: rangeEnd }
+                    }
+                },
+                { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }
+            ],
+            pending: [
+                { $match: { status: 'PENDING', currencyCode: COURSE_PAYMENT_CURRENCY } },
+                { $group: { _id: null, amount: { $sum: '$amount' }, count: { $sum: 1 } } }
+            ]
+        }
+    }
+]);
+
+app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) => {
+    const rangeValue = String(req.query.range || '14');
+    if (!['7', '14', '30'].includes(rangeValue)) {
+        return res.status(400).json({ success: false, message: 'La période doit être de 7, 14 ou 30 jours.' });
+    }
+
+    const now = new Date();
+    const rangeDays = Number(rangeValue);
+    const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const rangeStart = new Date(todayStart.getTime() - (rangeDays - 1) * 24 * 60 * 60 * 1000);
+    const rangeEnd = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+    const sevenDayStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const thirtyDayStart = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    const sixMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
+
+    try {
+        const [
+            userFacets,
+            accessFacets,
+            coursePaymentFacets,
+            registrationPaymentFacets,
+            resultQueue,
+            activeConfirmations,
+            certificateStudentIds,
+            presenceFacets,
+            activitySources
+        ] = await Promise.all([
+            User.aggregate([
+                { $addFields: { _dashboardOnline: dashboardOnlineExpression('', now) } },
+                {
+                    $facet: {
+                        counts: [
+                            {
+                                $group: {
+                                    _id: null,
+                                    total: { $sum: 1 },
+                                    online: { $sum: { $cond: ['$_dashboardOnline', 1, 0] } },
+                                    offline: {
+                                        $sum: {
+                                            $cond: [{
+                                                $and: [
+                                                    { $ne: [{ $ifNull: ['$last_seen', null] }, null] },
+                                                    { $gte: ['$last_seen', new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)] },
+                                                    { $not: ['$_dashboardOnline'] }
+                                                ]
+                                            }, 1, 0]
+                                        }
+                                    },
+                                    inactive: {
+                                        $sum: {
+                                            $cond: [{
+                                                $and: [
+                                                    { $ne: [{ $ifNull: ['$last_seen', null] }, null] },
+                                                    { $lt: ['$last_seen', new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)] }
+                                                ]
+                                            }, 1, 0]
+                                        }
+                                    },
+                                    never: {
+                                        $sum: {
+                                            $cond: [{ $eq: [{ $ifNull: ['$last_seen', null] }, null] }, 1, 0]
+                                        }
+                                    },
+                                    newSevenDays: {
+                                        $sum: { $cond: [{ $gte: ['$createdAt', sevenDayStart] }, 1, 0] }
+                                    },
+                                    newThirtyDays: {
+                                        $sum: { $cond: [{ $gte: ['$createdAt', thirtyDayStart] }, 1, 0] }
+                                    }
+                                }
+                            }
+                        ],
+                        newAccountsByDay: [
+                            { $match: { createdAt: { $gte: rangeStart, $lt: rangeEnd } } },
+                            {
+                                $group: {
+                                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'UTC' } },
+                                    count: { $sum: 1 }
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]),
+            CourseEnrollmentAccess.aggregate([
+                {
+                    $facet: {
+                        accessCount: [{ $count: 'count' }],
+                        byCourse: [
+                            {
+                                $lookup: {
+                                    from: User.collection.name,
+                                    localField: 'userId',
+                                    foreignField: '_id',
+                                    as: '_student'
+                                }
+                            },
+                            { $unwind: '$_student' },
+                            {
+                                $group: {
+                                    _id: '$courseId',
+                                    students: { $sum: 1 },
+                                    online: { $sum: { $cond: [dashboardOnlineExpression('_student.', now), 1, 0] } }
+                                }
+                            }
+                        ]
+                    }
+                }
+            ]),
+            aggregateDashboardPayments(CoursePayment, sixMonthStart, thirtyDayStart, now),
+            aggregateDashboardPayments(Registration, sixMonthStart, thirtyDayStart, now),
+            StudentResult.countDocuments({ active: true, validated: false }),
+            AccessConfirmation.countDocuments({ expiresAt: { $gt: now } }),
+            StudentCertificate.distinct('studentId', { studentId: { $ne: null } }),
+            StudentPresenceDay.aggregate([
+                {
+                    $facet: {
+                        byDay: [
+                            { $match: { dayStart: { $gte: rangeStart, $lt: rangeEnd } } },
+                            {
+                                $group: {
+                                    _id: { $dateToString: { format: '%Y-%m-%d', date: '$dayStart', timezone: 'UTC' } },
+                                    count: { $sum: 1 }
+                                }
+                            }
+                        ],
+                        trackingStart: [{ $group: { _id: null, firstSeen: { $min: '$dayStart' } } }]
+                    }
+                }
+            ]),
+            loadRecentAdminDashboardActivity(now)
+        ]);
+
+        const accountStats = userFacets[0]?.counts[0] || {
+            total: 0, online: 0, offline: 0, inactive: 0, never: 0, newSevenDays: 0, newThirtyDays: 0
+        };
+        const courseData = accessFacets[0] || { accessCount: [], byCourse: [] };
+        const courseStats = new Map(courseData.byCourse.map((item) => [item._id, item]));
+        const courseAccessCount = courseData.accessCount[0]?.count || 0;
+        const coursePaymentData = coursePaymentFacets[0] || {};
+        const registrationPaymentData = registrationPaymentFacets[0] || {};
+        const payment30Days = (coursePaymentData.lastThirtyDays[0]?.amount || 0)
+            + (registrationPaymentData.lastThirtyDays[0]?.amount || 0);
+        const pendingCoursePaymentsCount = coursePaymentData.pending[0]?.count || 0;
+        const pendingRegistrationsCount = registrationPaymentData.pending[0]?.count || 0;
+        const pendingPaymentsCount = pendingCoursePaymentsCount + pendingRegistrationsCount;
+        const pendingPaymentsAmount = (coursePaymentData.pending[0]?.amount || 0)
+            + (registrationPaymentData.pending[0]?.amount || 0);
+        const monthlyRevenue = new Map();
+        [...(coursePaymentData.monthly || []), ...(registrationPaymentData.monthly || [])]
+            .forEach((item) => monthlyRevenue.set(item._id, (monthlyRevenue.get(item._id) || 0) + item.amount));
+
+        const revenueByMonth = Array.from({ length: 6 }, (_, index) => {
+            const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + index, 1));
+            const monthKey = date.toISOString().slice(0, 7);
+            return { month: monthKey, amountHTG: monthlyRevenue.get(monthKey) || 0 };
+        });
+        const newAccountsByDay = new Map((userFacets[0]?.newAccountsByDay || []).map((item) => [item._id, item.count]));
+        const presenceData = presenceFacets[0] || { byDay: [], trackingStart: [] };
+        const presenceByDay = new Map(presenceData.byDay.map((item) => [item._id, item.count]));
+        const firstPresenceDay = presenceData.trackingStart[0]?.firstSeen;
+        const trackingStart = firstPresenceDay ? new Date(firstPresenceDay).toISOString().slice(0, 10) : null;
+        const dailyActivity = Array.from({ length: rangeDays }, (_, index) => {
+            const day = new Date(rangeStart.getTime() + index * 24 * 60 * 60 * 1000);
+            const dayKey = day.toISOString().slice(0, 10);
+            return {
+                day: dayKey,
+                connectedStudents: trackingStart && dayKey >= trackingStart ? (presenceByDay.get(dayKey) || 0) : null,
+                newAccounts: newAccountsByDay.get(dayKey) || 0
+            };
+        });
+        const courses = COURSE_ACCESS_CATEGORIES.map((courseId) => {
+            const course = courseStats.get(courseId);
+            return {
+                id: courseId,
+                name: COURSE_TITLES[courseId],
+                students: course?.students || 0,
+                online: course?.online || 0
+            };
+        });
+
+        return res.json({
+            success: true,
+            generatedAt: now,
+            rangeDays,
+            trackingStart,
+            kpis: {
+                totalAccounts: accountStats.total,
+                onlineAccounts: accountStats.online,
+                offlineAccounts: accountStats.offline,
+                newAccountsSevenDays: accountStats.newSevenDays,
+                newAccountsThirtyDays: accountStats.newThirtyDays,
+                revenueThirtyDaysHTG: payment30Days,
+                pendingPaymentsCount,
+                pendingPaymentsHTG: pendingPaymentsAmount,
+                certifiedStudents: certificateStudentIds.length,
+                activeCourseAccesses: courseAccessCount
+            },
+            accountStatuses: {
+                online: accountStats.online,
+                offline: accountStats.offline,
+                inactive: accountStats.inactive,
+                never: accountStats.never
+            },
+            dailyActivity,
+            courses,
+            revenueByMonth,
+            toProcess: {
+                pendingCoursePaymentsCount,
+                pendingPaymentsHTG: pendingPaymentsAmount,
+                pendingRegistrationsCount,
+                pendingResultsCount: resultQueue,
+                pendingAccessConfirmationsCount: activeConfirmations
+            },
+            recentActivity: activitySources
+        });
+    } catch (error) {
+        console.error('Admin dashboard overview error:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les données du tableau de bord.' });
+    }
+});
+
+async function loadRecentAdminDashboardActivity(now = new Date()) {
+    const recentPresenceStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const [
+        newAccounts,
+        presence,
+        coursePayments,
+        registrations,
+        accessGrants,
+        assignments,
+        certificates,
+        studyActivities
+    ] = await Promise.all([
+        User.find({}).select('name createdAt').sort({ createdAt: -1 }).limit(10).lean(),
+        StudentPresenceDay.find({ lastSeenAt: { $gte: recentPresenceStart } })
+            .select('userId lastSeenAt').sort({ lastSeenAt: -1 }).limit(10).lean(),
+        CoursePayment.find({ status: 'SUCCESSFUL', paidAt: { $ne: null } })
+            .select('userId courseId amount currencyCode paidAt').sort({ paidAt: -1 }).limit(10).lean(),
+        Registration.find({ status: 'SUCCESSFUL', paidAt: { $ne: null } })
+            .select('fullName formation amount currencyCode paidAt').sort({ paidAt: -1 }).limit(10).lean(),
+        CourseEnrollmentAccess.find({}).select('userId courseId createdAt').sort({ createdAt: -1 }).limit(10).lean(),
+        StudentAssignment.find({}).select('userId courseId createdAt').sort({ createdAt: -1 }).limit(10).lean(),
+        StudentCertificate.find({}).select('studentId formation issuedAt').sort({ issuedAt: -1 }).limit(10).lean(),
+        CourseStudyActivity.find({}).select('userId lastStudyAt').sort({ lastStudyAt: -1 }).limit(10).lean()
+    ]);
+
+    const userIds = new Set();
+    [presence, coursePayments, accessGrants, assignments, studyActivities].forEach((records) => {
+        records.forEach((record) => {
+            if (record.userId) userIds.add(String(record.userId));
+        });
+    });
+    certificates.forEach((record) => {
+        if (record.studentId) userIds.add(String(record.studentId));
+    });
+    const relatedUsers = userIds.size
+        ? await User.find({ _id: { $in: Array.from(userIds) } }).select('name').lean()
+        : [];
+    const namesById = new Map(relatedUsers.map((user) => [String(user._id), user.name]));
+    const events = [];
+    const addEvent = (id, type, userName, detail, occurredAt) => {
+        const date = occurredAt ? new Date(occurredAt) : null;
+        if (!date || !Number.isFinite(date.getTime())) return;
+        events.push({
+            id: String(id),
+            type,
+            userName: userName || 'Compte supprimé',
+            detail,
+            occurredAt: date
+        });
+    };
+
+    newAccounts.forEach((account) => addEvent(
+        `account:${account._id}`,
+        'Compte créé',
+        account.name,
+        'Création d’un compte étudiant',
+        account.createdAt
+    ));
+    presence.forEach((record) => addEvent(
+        `presence:${record._id}`,
+        'Activité de session',
+        namesById.get(String(record.userId)),
+        'Présence confirmée par le heartbeat authentifié',
+        record.lastSeenAt
+    ));
+    coursePayments.forEach((payment) => addEvent(
+        `payment:${payment._id}`,
+        'Paiement confirmé',
+        namesById.get(String(payment.userId)),
+        `${COURSE_TITLES[payment.courseId] || 'Formation'} · ${payment.amount} ${payment.currencyCode}`,
+        payment.paidAt
+    ));
+    registrations.forEach((registration) => addEvent(
+        `registration:${registration._id}`,
+        'Inscription payée',
+        registration.fullName,
+        `${registration.formation} · ${registration.amount} ${registration.currencyCode}`,
+        registration.paidAt
+    ));
+    accessGrants.forEach((access) => addEvent(
+        `access:${access._id}`,
+        'Accès accordé',
+        namesById.get(String(access.userId)),
+        COURSE_TITLES[access.courseId] || 'Formation',
+        access.createdAt
+    ));
+    assignments.forEach((assignment) => addEvent(
+        `assignment:${assignment._id}`,
+        'Devoir déposé',
+        namesById.get(String(assignment.userId)),
+        COURSE_TITLES[assignment.courseId] || 'Formation',
+        assignment.createdAt
+    ));
+    certificates.forEach((certificate) => addEvent(
+        `certificate:${certificate._id}`,
+        'Certificat délivré',
+        namesById.get(String(certificate.studentId)),
+        COURSE_TITLES[certificate.formation] || 'Formation',
+        certificate.issuedAt
+    ));
+    studyActivities.forEach((activity) => addEvent(
+        `study:${activity._id}`,
+        'Étude enregistrée',
+        namesById.get(String(activity.userId)),
+        'Temps d’étude mis à jour',
+        activity.lastStudyAt
+    ));
+    return events.sort((left, right) => right.occurredAt - left.occurredAt).slice(0, 10);
+}
+
+app.get('/api/admin/dashboard/accounts', requireCourseAdmin, async (req, res) => {
+    const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, Number.parseInt(req.query.limit, 10) || 10));
+    const search = String(req.query.search || '').trim().slice(0, 100);
+    const courseId = String(req.query.courseId || '');
+    const status = String(req.query.status || '');
+    if (courseId && !COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+    if (status && !['online', 'offline', 'inactive', 'never'].includes(status)) {
+        return res.status(400).json({ success: false, message: 'Filtre de présence invalide.' });
+    }
+
+    const now = new Date();
+    const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const courseSearchIds = search
+        ? COURSE_ACCESS_CATEGORIES.filter((id) => id.toLowerCase().includes(search.toLowerCase())
+            || COURSE_TITLES[id].toLowerCase().includes(search.toLowerCase()))
+        : [];
+    const userMatch = search && !courseSearchIds.length ? {
+        $or: [
+            { name: { $regex: escapedSearch, $options: 'i' } },
+            { email: { $regex: escapedSearch, $options: 'i' } },
+            { registeredCourse: { $regex: escapedSearch, $options: 'i' } }
+        ]
+    } : {};
+
+    try {
+        const results = await User.aggregate([
+            { $match: userMatch },
+            {
+                $lookup: {
+                    from: CourseEnrollmentAccess.collection.name,
+                    let: { accountId: '$_id' },
+                    pipeline: [
+                        { $match: { $expr: { $eq: ['$userId', '$$accountId'] } } },
+                        { $sort: { grantedAt: -1 } },
+                        { $project: { _id: 0, courseId: 1, grantedAt: 1 } }
+                    ],
+                    as: '_dashboardAccesses'
+                }
+            },
+            {
+                $lookup: {
+                    from: CourseProgress.collection.name,
+                    let: { accountId: '$_id' },
+                    pipeline: [
+                        { $match: { $expr: { $eq: ['$userId', '$$accountId'] } } },
+                        { $project: { _id: 0, unlockedVideoIds: 1, completedVideoIds: 1 } },
+                        { $limit: 1 }
+                    ],
+                    as: '_dashboardProgress'
+                }
+            },
+            {
+                $lookup: {
+                    from: CoursePayment.collection.name,
+                    let: { accountId: '$_id' },
+                    pipeline: [
+                        { $match: { $expr: { $eq: ['$userId', '$$accountId'] } } },
+                        { $sort: { updatedAt: -1, createdAt: -1 } },
+                        { $limit: 1 },
+                        { $project: { _id: 0, status: 1, amount: 1, currencyCode: 1, paidAt: 1, createdAt: 1 } }
+                    ],
+                    as: '_dashboardPayment'
+                }
+            },
+            {
+                $lookup: {
+                    from: Registration.collection.name,
+                    let: { accountEmail: '$email' },
+                    pipeline: [
+                        { $match: { $expr: { $eq: ['$email', '$$accountEmail'] } } },
+                        { $sort: { updatedAt: -1, createdAt: -1 } },
+                        { $limit: 1 },
+                        { $project: { _id: 0, status: 1, amount: 1, currencyCode: 1, paidAt: 1, createdAt: 1 } }
+                    ],
+                    as: '_dashboardRegistrationPayment'
+                }
+            },
+            {
+                $addFields: {
+                    _dashboardOnline: dashboardOnlineExpression('', now),
+                    _dashboardStatus: dashboardPresenceStatusExpression(now)
+                }
+            },
+            ...(courseId ? [{
+                $match: {
+                    $or: [
+                        { registeredCourse: courseId },
+                        { '_dashboardAccesses.courseId': courseId }
+                    ]
+                }
+            }] : []),
+            ...(status ? [{ $match: { _dashboardStatus: status } }] : []),
+            ...(search && courseSearchIds.length ? [{
+                $addFields: {
+                    _dashboardSearchCourseMatch: {
+                        $gt: [{
+                            $size: {
+                                $filter: {
+                                    input: '$_dashboardAccesses',
+                                    as: 'access',
+                                    cond: { $in: ['$$access.courseId', courseSearchIds] }
+                                }
+                            }
+                        }, 0]
+                    }
+                }
+            }] : []),
+            ...(search && courseSearchIds.length ? [{
+                $match: {
+                    $or: [
+                        { name: { $regex: escapedSearch, $options: 'i' } },
+                        { email: { $regex: escapedSearch, $options: 'i' } },
+                        { registeredCourse: { $regex: escapedSearch, $options: 'i' } },
+                        { _dashboardSearchCourseMatch: true }
+                    ]
+                }
+            }] : []),
+            { $sort: { _dashboardOnline: -1, last_seen: -1, createdAt: -1, _id: 1 } },
+            {
+                $facet: {
+                    metadata: [{ $count: 'total' }],
+                    accounts: [
+                        { $skip: (page - 1) * limit },
+                        { $limit: limit },
+                        {
+                            $project: {
+                                _id: 1,
+                                name: 1,
+                                email: 1,
+                                registeredCourse: 1,
+                                createdAt: 1,
+                                lastSeen: '$last_seen',
+                                isOnline: '$_dashboardOnline',
+                                presenceStatus: '$_dashboardStatus',
+                                accesses: '$_dashboardAccesses',
+                                progress: { $arrayElemAt: ['$_dashboardProgress', 0] },
+                                coursePayment: { $arrayElemAt: ['$_dashboardPayment', 0] },
+                                registrationPayment: { $arrayElemAt: ['$_dashboardRegistrationPayment', 0] }
+                            }
+                        }
+                    ]
+                }
+            }
+        ]);
+
+        const result = results[0] || { metadata: [], accounts: [] };
+        const total = result.metadata[0]?.total || 0;
+        const accounts = result.accounts.map((account) => {
+            const courseIdForProgress = COURSE_ACCESS_CATEGORIES.includes(account.registeredCourse)
+                ? account.registeredCourse
+                : account.accesses[0]?.courseId;
+            const completedIds = Array.isArray(account.progress?.completedVideoIds)
+                ? account.progress.completedVideoIds
+                : [];
+            const unlockedIds = Array.isArray(account.progress?.unlockedVideoIds)
+                ? account.progress.unlockedVideoIds
+                : [];
+            const courseVideoIds = new Set([
+                ...(COURSE_VIDEO_SEQUENCES[courseIdForProgress] || []),
+                ...completedIds.filter((videoId) => getCourseForVideo(videoId) === courseIdForProgress),
+                ...unlockedIds.filter((videoId) => getCourseForVideo(videoId) === courseIdForProgress)
+            ]);
+            const completedLessons = new Set(
+                completedIds.filter((videoId) => getCourseForVideo(videoId) === courseIdForProgress)
+            ).size;
+            const totalLessons = courseVideoIds.size;
+            const paymentCandidates = [account.coursePayment, account.registrationPayment]
+                .filter(Boolean)
+                .sort((left, right) => new Date(right.paidAt || right.createdAt || 0) - new Date(left.paidAt || left.createdAt || 0));
+            return {
+                id: String(account._id),
+                name: account.name,
+                email: account.email,
+                registeredCourse: account.registeredCourse,
+                registeredCourseName: COURSE_TITLES[account.registeredCourse] || '',
+                createdAt: account.createdAt,
+                lastSeen: account.lastSeen || null,
+                presenceStatus: account.presenceStatus,
+                isOnline: account.isOnline === true,
+                accesses: account.accesses.map((access) => ({
+                    courseId: access.courseId,
+                    courseName: COURSE_TITLES[access.courseId] || access.courseId,
+                    grantedAt: access.grantedAt
+                })),
+                progress: {
+                    courseId: courseIdForProgress || '',
+                    completedLessons,
+                    totalLessons,
+                    percent: totalLessons ? Math.min(100, Math.round(completedLessons / totalLessons * 100)) : null
+                },
+                latestPayment: paymentCandidates[0] || null
+            };
+        });
+        const pages = Math.max(1, Math.ceil(total / limit));
+        return res.json({ success: true, total, page, pages, limit, accounts });
+    } catch (error) {
+        console.error('Admin dashboard account list error:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les comptes étudiants.' });
     }
 });
 
@@ -4784,8 +5442,32 @@ app.get('/api/me', authenticate, async (req, res) => {
     }
 });
 
-app.post('/api/auth/heartbeat', authenticate, (req, res) => {
-    res.json({ success: true, message: 'Session active.' });
+const authenticateHeartbeat = (req, res, next) => {
+    if (!req.cookies?.ca_token && !req.get('authorization')
+        && typeof req.body?.token === 'string' && req.body.token.length <= 4096) {
+        req.headers.authorization = `Bearer ${req.body.token}`;
+    }
+    return authenticate(req, res, next);
+};
+
+app.post('/api/auth/heartbeat', express.urlencoded({ extended: false, limit: '4kb' }), authenticateHeartbeat, async (req, res) => {
+    const now = new Date();
+    try {
+        const user = await User.findOneAndUpdate({
+            _id: req.user.id,
+            tokenVersion: req.user.tokenVersion,
+            activeSessionId: req.user.sessionId,
+            activeSessionExpiresAt: { $gt: now }
+        }, {
+            $set: { last_seen: now }
+        }, { new: true }).select('_id');
+        if (!user) return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
+        await recordStudentPresence(user._id, now);
+        return res.json({ success: true, message: 'Session active.' });
+    } catch (error) {
+        console.error('Student presence heartbeat failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible d’enregistrer la présence.' });
+    }
 });
 
 app.post('/api/logout', async (req, res) => {
@@ -4804,7 +5486,8 @@ app.post('/api/logout', async (req, res) => {
                         isLoggedIn: false,
                         activeSessionId: null,
                         activeSessionExpiresAt: null,
-                        activeSessionTokenExpiresAt: null
+                        activeSessionTokenExpiresAt: null,
+                        last_seen: new Date()
                     }
                 }).select('_id');
                 if (releasedUser) io.in(String(releasedUser._id)).disconnectSockets(true);
