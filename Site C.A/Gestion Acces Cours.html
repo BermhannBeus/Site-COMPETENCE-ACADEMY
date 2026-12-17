@@ -171,7 +171,7 @@
             background: var(--academy-blue);
         }
         .sidebar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .admin-sidebar .logo { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 50%; background: #fff; }
+        .admin-sidebar .logo { flex: 0 0 44px; width: 44px; height: 44px; }
         .admin-sidebar .logo img { width: 38px; height: 38px; }
         .admin-sidebar .brand-copy { flex: 1 1 auto; }
         .admin-sidebar .brand-title { font-size: .82rem; letter-spacing: .03em; }
@@ -576,6 +576,38 @@
                 <div id="courseHomeworkNotice" class="notice" role="status" hidden></div>
                 <div id="courseHomeworkList" class="access-list" aria-live="polite"></div>
             </section>
+
+            <section class="panel" aria-labelledby="liveSessionsTitle">
+                <div class="section-heading"><i class="fa-solid fa-video" aria-hidden="true"></i><h2 id="liveSessionsTitle">Planifier les lives</h2></div>
+                <p class="muted">Les sessions sont visibles uniquement aux étudiants disposant d’un accès à au moins une formation sélectionnée.</p>
+                <form id="liveSessionForm">
+                    <div class="field-grid">
+                        <div><label for="liveSessionTitle">Titre / sujet du live</label><input id="liveSessionTitle" maxlength="120" required></div>
+                        <div><label for="liveSessionStartsAt">Date et heure (heure locale)</label><input id="liveSessionStartsAt" type="datetime-local" required></div>
+                        <div><label for="liveSessionDuration">Durée (minutes)</label><input id="liveSessionDuration" type="number" min="15" max="360" step="15" value="60" required></div>
+                        <div><label for="liveSessionUrl">Lien du live (HTTP ou HTTPS)</label><input id="liveSessionUrl" type="url" inputmode="url" maxlength="2048" placeholder="https://…" pattern="https?://.+" autocomplete="url" required></div>
+                    </div>
+                    <fieldset class="admin-live-course-select">
+                        <legend>Formations ayant accès au live</legend>
+                        <div class="admin-live-course-options">
+                            <label><input type="checkbox" name="liveCourseIds" value="bureautique"> Informatique Bureautique</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="photographie"> Photographie</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="design"> Design Graphic</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="videographie"> Vidéographie</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="montage"> Montage Vidéo</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="quickbooks"> QuickBooks</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="surveillance"> Surveillance</label>
+                        </div>
+                    </fieldset>
+                    <div class="actions">
+                        <button id="liveSessionSubmitButton" class="primary" type="submit"><i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Planifier le live</button>
+                        <button id="cancelLiveSessionEdit" class="secondary" type="button" hidden>Annuler la modification</button>
+                        <button id="refreshLiveSessions" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser les lives</button>
+                    </div>
+                </form>
+                <div id="liveSessionsNotice" class="notice" role="status" aria-live="polite" hidden></div>
+                <div id="liveSessionsList" class="access-list" aria-live="polite"></div>
+            </section>
         </div>
 
         <div id="accountsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="accountsTab" hidden>
@@ -624,6 +656,7 @@
                         </select>
                     </div>
                 </div>
+                <p class="muted">Pour délivrer un certificat, l’e-mail doit correspondre à un compte étudiant associé à un paiement confirmé pour cette formation. Le bulletin doit être validé, chaque module doit obtenir au moins 7/10 et la moyenne doit atteindre 7/10.</p>
                 <h3 style="margin-top:20px;">Notes des modules (sur 10)</h3>
                 <div id="resultModules"></div>
                 <div class="actions">
@@ -864,6 +897,16 @@
         const homeworkCourseInput = document.getElementById('homeworkCourse');
         const courseHomeworkNotice = document.getElementById('courseHomeworkNotice');
         const courseHomeworkList = document.getElementById('courseHomeworkList');
+        const liveSessionForm = document.getElementById('liveSessionForm');
+        const liveSessionTitleInput = document.getElementById('liveSessionTitle');
+        const liveSessionStartsAtInput = document.getElementById('liveSessionStartsAt');
+        const liveSessionDurationInput = document.getElementById('liveSessionDuration');
+        const liveSessionUrlInput = document.getElementById('liveSessionUrl');
+        const liveSessionCourseInputs = Array.from(liveSessionForm.querySelectorAll('[name="liveCourseIds"]'));
+        const liveSessionSubmitButton = document.getElementById('liveSessionSubmitButton');
+        const liveSessionCancelButton = document.getElementById('cancelLiveSessionEdit');
+        const liveSessionsNotice = document.getElementById('liveSessionsNotice');
+        const liveSessionsList = document.getElementById('liveSessionsList');
         const dashboardPanel = document.getElementById('dashboardPanel');
         const dashboardNotice = document.getElementById('dashboardNotice');
         const dashboardKpis = document.getElementById('dashboardKpis');
@@ -908,6 +951,8 @@
         let quizBankCount = 0;
         let accountsPage = 1;
         let accountsPages = 1;
+        let editingLiveSessionId = '';
+        let liveSessionsById = new Map();
         const accountsPageSize = 50;
         const dashboardAccountsPageSize = 10;
         let dashboardRangeDays = 14;
@@ -1064,7 +1109,10 @@
             }
             if (selectedTab.id === 'accountsTab') loadAccounts();
             if (selectedTab.id === 'documentsTab') loadCourseDocuments();
-            if (selectedTab.id === 'homeworkTab') loadCourseAssignments();
+            if (selectedTab.id === 'homeworkTab') {
+                loadCourseAssignments();
+                loadLiveSessions();
+            }
             syncDashboardPolling();
         }
 
@@ -1346,7 +1394,14 @@
                 closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
                 throw new Error(data.message || 'Session administrateur expirée ou invalide.');
             }
-            if (!response.ok || !data.success) throw new Error(data.message || 'La demande a échoué.');
+            if (!response.ok || !data.success) {
+                const requestError = new Error(
+                    `${data.message || 'La demande a échoué.'} (HTTP ${response.status})`
+                );
+                requestError.status = response.status;
+                requestError.code = data.code || '';
+                throw requestError;
+            }
             return data;
         }
 
@@ -1425,7 +1480,7 @@
             });
         }
 
-        function renderDashboardConnectionChart(activity, trackingStart) {
+        function renderDashboardConnectionChart(activity, trackingStart, trackingUnavailable = false) {
             dashboardConnectionsChart.replaceChildren();
             if (!Array.isArray(activity) || !activity.length) {
                 dashboardConnectionsChart.appendChild(dashboardElement('p', 'dashboard-empty', 'Aucune série de données disponible.'));
@@ -1523,7 +1578,9 @@
                 svg.appendChild(axisLabel);
             });
             dashboardConnectionsChart.appendChild(svg);
-            dashboardTrendNote.textContent = trackingStart
+            dashboardTrendNote.textContent = trackingUnavailable
+                ? 'Historique de présence temporairement indisponible.'
+                : trackingStart
                 ? `Historique de présence disponible depuis le ${new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${trackingStart}T00:00:00.000Z`))}.`
                 : 'Historique de présence non disponible avant la mise en place du suivi.';
         }
@@ -1599,7 +1656,11 @@
                 dashboardRevenueList.appendChild(dashboardElement('p', 'dashboard-empty', 'Aucune donnée de revenu communiquée.'));
                 return;
             }
-            const amounts = revenue.map((item) => Number(item.amountHTG)).filter(Number.isFinite);
+            const amounts = revenue
+                .map((item) => item.amountHTG === null || item.amountHTG === undefined
+                    ? null
+                    : Number(item.amountHTG))
+                .filter((amount) => amount !== null && Number.isFinite(amount));
             const maximum = Math.max(1, ...amounts);
             revenue.forEach((item) => {
                 const row = dashboardElement('div', 'dashboard-revenue-row');
@@ -1607,7 +1668,9 @@
                 const month = Number.isFinite(monthDate.getTime())
                     ? new Intl.DateTimeFormat('fr-FR', { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(monthDate)
                     : '—';
-                const amount = Number.isFinite(Number(item.amountHTG)) ? Number(item.amountHTG) : null;
+                const amount = item.amountHTG === null || item.amountHTG === undefined
+                    ? null
+                    : Number.isFinite(Number(item.amountHTG)) ? Number(item.amountHTG) : null;
                 row.appendChild(dashboardElement('span', 'dashboard-revenue-month', month));
                 const track = dashboardElement('span', 'dashboard-revenue-track');
                 const fill = dashboardElement('span');
@@ -1646,6 +1709,12 @@
 
         function renderDashboardActivity(events) {
             dashboardActivityList.replaceChildren();
+            if (events === null) {
+                dashboardActivityEmpty.textContent = 'Activité récente indisponible.';
+                dashboardActivityEmpty.hidden = false;
+                return;
+            }
+            dashboardActivityEmpty.textContent = 'Aucune activité récente.';
             const validEvents = Array.isArray(events) ? events.filter((item) => item && item.occurredAt) : [];
             dashboardActivityEmpty.hidden = validEvents.length > 0;
             validEvents.forEach((event) => {
@@ -1671,8 +1740,13 @@
                 || !Array.isArray(data.courses) || !Array.isArray(data.revenueByMonth) || !data.toProcess) {
                 throw new Error('La réponse du tableau de bord est incomplète.');
             }
+            const warnings = Array.isArray(data.warnings) ? data.warnings : [];
             renderDashboardKpis(data.kpis);
-            renderDashboardConnectionChart(data.dailyActivity, data.trackingStart);
+            renderDashboardConnectionChart(
+                data.dailyActivity,
+                data.trackingStart,
+                warnings.includes('historique de présence')
+            );
             renderDashboardStatus(data.accountStatuses);
             renderDashboardCourses(data.courses);
             renderDashboardRevenue(data.revenueByMonth);
@@ -1680,8 +1754,16 @@
             renderDashboardActivity(data.recentActivity);
             dashboardSummary = data;
             dashboardLastUpdated.textContent = `Dernière mise à jour : ${formatAdminDate(data.generatedAt)}`;
-            dashboardRefreshFailed = false;
-            dashboardNotice.hidden = true;
+            dashboardRefreshFailed = warnings.length > 0;
+            if (warnings.length) {
+                showNotice(
+                    dashboardNotice,
+                    `Certaines données sont indisponibles : ${warnings.join(', ')}.`,
+                    true
+                );
+            } else {
+                dashboardNotice.hidden = true;
+            }
             syncDashboardLiveUi();
         }
 
@@ -1697,7 +1779,7 @@
                 if (requestId !== dashboardOverviewRequestId) return false;
                 console.error('Admin dashboard overview request failed:', error);
                 dashboardRefreshFailed = true;
-                showNotice(dashboardNotice, 'Les données du tableau de bord ne sont pas disponibles. Vérifiez la connexion puis réessayez.', true);
+                showNotice(dashboardNotice, `Les données du tableau de bord ne sont pas disponibles. ${error.message}`, true);
                 dashboardLastUpdated.textContent = dashboardSummary
                     ? `Actualisation échouée · dernière réponse : ${formatAdminDate(dashboardSummary.generatedAt)}`
                     : 'Aucune réponse récente du serveur.';
@@ -1778,14 +1860,14 @@
                 if (requestId !== dashboardAccountRequestId) return;
                 console.error('Admin dashboard account list request failed:', error);
                 if (silent && dashboardAccountsTable.children.length) {
-                    dashboardAccountsCount.textContent = 'Actualisation indisponible · dernières données affichées';
+                    dashboardAccountsCount.textContent = `Actualisation indisponible · ${error.message} · dernières données affichées`;
                     return;
                 }
                 dashboardAccountsCount.textContent = 'Liste indisponible';
                 dashboardAccountsPageStatus.textContent = 'Pagination indisponible';
                 dashboardPreviousPage.disabled = true;
                 dashboardNextPage.disabled = true;
-                dashboardAccountsEmpty.textContent = 'Impossible de charger la liste. Vérifiez la connexion puis réessayez.';
+                dashboardAccountsEmpty.textContent = `Impossible de charger la liste. ${error.message}`;
                 dashboardAccountsEmpty.hidden = false;
             }
         }
@@ -2156,6 +2238,206 @@
                 showNotice(courseHomeworkNotice, error.message, true);
             } finally {
                 submitButton.disabled = false;
+            }
+        }
+
+        function parseLiveHttpUrl(value) {
+            try {
+                const rawUrl = String(value || '').trim();
+                if (!/^https?:\/\//i.test(rawUrl)) return null;
+                const url = new URL(rawUrl);
+                if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+                    return null;
+                }
+                return url;
+            } catch (error) {
+                return null;
+            }
+        }
+
+        function formatLocalDateTime(value) {
+            const date = new Date(value);
+            if (!Number.isFinite(date.getTime())) return '';
+            return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        }
+
+        function liveSessionStatusLabel(status) {
+            return ({ upcoming: 'À venir', live: 'En cours', ended: 'Terminée' })[status] || 'Statut indisponible';
+        }
+
+        function renderLiveSessions(sessions) {
+            liveSessionsList.replaceChildren();
+            liveSessionsById = new Map();
+            if (!sessions.length) {
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Aucun live planifié.';
+                liveSessionsList.appendChild(empty);
+                return;
+            }
+
+            sessions.forEach((session) => {
+                if (!session || !session.id) return;
+                liveSessionsById.set(String(session.id), session);
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                const details = document.createElement('div');
+                details.className = 'account-details admin-live-session-meta';
+                const title = document.createElement('strong');
+                title.textContent = session.title || 'Live sans titre';
+                const courses = document.createElement('span');
+                courses.textContent = Array.isArray(session.courseNames) && session.courseNames.length
+                    ? session.courseNames.join(', ')
+                    : 'Aucune formation indiquée';
+                const schedule = document.createElement('span');
+                const duration = Number.isFinite(Number(session.durationMinutes))
+                    ? ` · ${Number(session.durationMinutes)} min`
+                    : '';
+                schedule.textContent = `${formatAdminDate(session.startsAt)}${duration}`;
+                const status = document.createElement('span');
+                status.className = `admin-live-session-status${session.status === 'live' ? ' is-live' : session.status === 'ended' ? ' is-ended' : ''}`;
+                status.textContent = liveSessionStatusLabel(session.status);
+                const link = document.createElement('span');
+                link.className = 'admin-live-session-url';
+                link.textContent = session.linkAvailable && session.url
+                    ? session.url
+                    : 'Lien du live invalide ou indisponible.';
+                details.append(title, courses, schedule, status, link);
+
+                const actions = document.createElement('div');
+                actions.className = 'access-actions';
+                const edit = document.createElement('button');
+                edit.type = 'button';
+                edit.className = 'secondary';
+                edit.dataset.editLiveSession = String(session.id);
+                edit.textContent = 'Modifier';
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'danger';
+                remove.dataset.deleteLiveSession = String(session.id);
+                remove.textContent = 'Retirer';
+                actions.append(edit, remove);
+                row.append(details, actions);
+                liveSessionsList.appendChild(row);
+            });
+        }
+
+        async function loadLiveSessions() {
+            try {
+                const data = await adminRequest('/admin/live-sessions', { method: 'GET' });
+                if (!Array.isArray(data.liveSessions)) throw new Error('La liste des lives reçue est invalide.');
+                renderLiveSessions(data.liveSessions);
+            } catch (error) {
+                console.error('Admin live session list request failed:', error);
+                liveSessionsList.replaceChildren();
+                const unavailable = document.createElement('p');
+                unavailable.className = 'quiz-empty';
+                unavailable.textContent = `Impossible de charger les lives planifiés. ${error.message}`;
+                liveSessionsList.appendChild(unavailable);
+            }
+        }
+
+        function resetLiveSessionForm() {
+            editingLiveSessionId = '';
+            liveSessionForm.reset();
+            liveSessionDurationInput.value = '60';
+            liveSessionSubmitButton.innerHTML = '<i class="fa-solid fa-calendar-plus" aria-hidden="true"></i> Planifier le live';
+            liveSessionCancelButton.hidden = true;
+        }
+
+        function editLiveSession(session) {
+            editingLiveSessionId = String(session.id);
+            liveSessionTitleInput.value = session.title || '';
+            liveSessionStartsAtInput.value = formatLocalDateTime(session.startsAt);
+            liveSessionDurationInput.value = String(session.durationMinutes || 60);
+            liveSessionUrlInput.value = session.url || '';
+            liveSessionCourseInputs.forEach((input) => {
+                input.checked = Array.isArray(session.courseIds) && session.courseIds.includes(input.value);
+            });
+            liveSessionSubmitButton.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer les modifications';
+            liveSessionCancelButton.hidden = false;
+            liveSessionsNotice.hidden = true;
+            liveSessionForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            liveSessionTitleInput.focus({ preventScroll: true });
+        }
+
+        async function saveLiveSession(event) {
+            event.preventDefault();
+            const title = liveSessionTitleInput.value.trim();
+            const courseIds = liveSessionCourseInputs.filter((input) => input.checked).map((input) => input.value);
+            const localStart = liveSessionStartsAtInput.value;
+            const startsAt = new Date(localStart);
+            const durationMinutes = Number(liveSessionDurationInput.value);
+            const url = parseLiveHttpUrl(liveSessionUrlInput.value);
+            if (!title) {
+                showNotice(liveSessionsNotice, 'Saisissez le titre ou le sujet du live.', true);
+                return;
+            }
+            if (!courseIds.length) {
+                showNotice(liveSessionsNotice, 'Sélectionnez au moins une formation autorisée.', true);
+                return;
+            }
+            if (!localStart || !Number.isFinite(startsAt.getTime())
+                || (!editingLiveSessionId && startsAt.getTime() <= Date.now())) {
+                showNotice(liveSessionsNotice, 'Choisissez une date et une heure futures.', true);
+                return;
+            }
+            if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 360) {
+                showNotice(liveSessionsNotice, 'La durée doit être comprise entre 15 et 360 minutes.', true);
+                return;
+            }
+            if (!url) {
+                showNotice(liveSessionsNotice, 'Le lien doit commencer par http:// ou https:// et ne peut pas contenir d’identifiants.', true);
+                return;
+            }
+
+            liveSessionSubmitButton.disabled = true;
+            liveSessionsNotice.hidden = true;
+            try {
+                const isEditing = Boolean(editingLiveSessionId);
+                const data = await adminRequest(
+                    isEditing ? `/admin/live-sessions/${encodeURIComponent(editingLiveSessionId)}` : '/admin/live-sessions',
+                    {
+                        method: isEditing ? 'PUT' : 'POST',
+                        body: JSON.stringify({
+                            title,
+                            courseIds,
+                            startsAt: startsAt.toISOString(),
+                            durationMinutes,
+                            url: url.href
+                        })
+                    }
+                );
+                showNotice(liveSessionsNotice, data.message, false);
+                resetLiveSessionForm();
+                await loadLiveSessions();
+            } catch (error) {
+                showNotice(liveSessionsNotice, error.message, true);
+            } finally {
+                liveSessionSubmitButton.disabled = false;
+            }
+        }
+
+        async function removeLiveSession(button) {
+            const confirmed = await confirmAdminAction({
+                title: 'Retirer ce live ?',
+                message: 'Cette session ne sera plus visible ni accessible aux étudiants.',
+                confirmLabel: 'Retirer'
+            });
+            if (!confirmed) return;
+            button.disabled = true;
+            liveSessionsNotice.hidden = true;
+            try {
+                const data = await adminRequest(
+                    `/admin/live-sessions/${encodeURIComponent(button.dataset.deleteLiveSession)}`,
+                    { method: 'DELETE' }
+                );
+                if (editingLiveSessionId === button.dataset.deleteLiveSession) resetLiveSessionForm();
+                showNotice(liveSessionsNotice, data.message, false);
+                await loadLiveSessions();
+            } catch (error) {
+                showNotice(liveSessionsNotice, error.message, true);
+                button.disabled = false;
             }
         }
 
@@ -2980,6 +3262,19 @@
         courseHomeworkForm.addEventListener('submit', scheduleCourseHomework);
         homeworkCourseInput.addEventListener('change', loadCourseAssignments);
         document.getElementById('refreshCourseHomework').addEventListener('click', loadCourseAssignments);
+        liveSessionForm.addEventListener('submit', saveLiveSession);
+        document.getElementById('refreshLiveSessions').addEventListener('click', loadLiveSessions);
+        liveSessionCancelButton.addEventListener('click', resetLiveSessionForm);
+        liveSessionsList.addEventListener('click', async function(event) {
+            const editButton = event.target.closest('[data-edit-live-session]');
+            if (editButton) {
+                const session = liveSessionsById.get(editButton.dataset.editLiveSession);
+                if (session) editLiveSession(session);
+                return;
+            }
+            const deleteButton = event.target.closest('[data-delete-live-session]');
+            if (deleteButton && !deleteButton.disabled) await removeLiveSession(deleteButton);
+        });
         courseHomeworkList.addEventListener('click', async function(event) {
             const button = event.target.closest('[data-archive-homework]');
             if (!button || button.disabled) return;
