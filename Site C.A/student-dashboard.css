@@ -721,6 +721,7 @@ body.sd-open .sd-drawer {
 .sd-live-card {
     display: flex;
     min-width: 0;
+    flex-wrap: wrap;
     align-items: center;
     gap: 10px;
     margin-top: 10px;
@@ -765,11 +766,33 @@ body.sd-open .sd-drawer {
     margin: 2px 0 0;
     color: var(--sd-muted);
     font-size: 10px;
+    overflow-wrap: anywhere;
+}
+
+.sd-live-copy .sd-live-subject {
+    color: var(--sd-text);
+    font-size: 11px;
+    font-weight: 800;
 }
 
 .sd-chip.sd-live-badge {
     color: var(--sd-green);
     background: rgba(15, 122, 79, .12);
+}
+
+.sd-chip.sd-live-badge.is-upcoming {
+    color: #1d4ed8;
+    background: rgba(37, 99, 235, .12);
+}
+
+.sd-chip.sd-live-badge.is-unavailable {
+    color: var(--sd-muted);
+    background: var(--sd-soft);
+}
+
+.sd-drawer[data-theme="dark"] .sd-chip.sd-live-badge.is-upcoming {
+    color: #bfdbfe;
+    background: rgba(37, 99, 235, .2);
 }
 
 .sd-button.sd-live-button {
