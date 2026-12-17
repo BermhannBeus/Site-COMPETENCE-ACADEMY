@@ -21,7 +21,8 @@
         ['homework', 'task', 'Devoirs'],
         ['documents', 'file', 'Documents'],
         ['quizzes', 'quiz', 'Quiz'],
-        ['certificates', 'certificate', 'Certificats']
+        ['certificates', 'certificate', 'Critères'],
+        ['diplomas', 'certificate', 'Diplômes']
     ];
     const allowedExtensions = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.zip', '.jpg', '.jpeg', '.png', '.mp4']);
     const maxFileSize = 20 * 1024 * 1024;
@@ -236,15 +237,12 @@
         const authorized = courseAccessIds();
         const statuses = new Map((Array.isArray(dashboard?.certificateProgress) ? dashboard.certificateProgress : [])
             .map((item) => [item.courseId, item]));
-        const certificates = new Map((Array.isArray(dashboard?.certificates) ? dashboard.certificates : [])
-            .map((certificate) => [certificate.courseId, certificate]));
         const accessibleCourses = courses.filter((course) => authorized.has(course.id));
         if (!accessibleCourses.length) {
             return '<p class="sd-empty">Les critères de certification apparaîtront ici pour les formations accessibles.</p>';
         }
         return accessibleCourses.map((course) => {
             const state = statuses.get(course.id);
-            const certificate = certificates.get(course.id);
             const requirementLabels = [
                 ['paymentConfirmed', 'Paiement confirmé'],
                 ['resultValidated', 'Bulletin validé'],
@@ -254,23 +252,40 @@
             const requirements = requirementLabels.map(([key, label]) =>
                 `<li class="${state?.requirements?.[key] ? 'is-complete' : ''}">${icon(state?.requirements?.[key] ? 'check' : 'lock')}${label}</li>`
             ).join('');
-            const issued = state?.certificate || certificate;
-            const date = issued?.issuedAt && Number.isFinite(new Date(issued.issuedAt).getTime())
-                ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(issued.issuedAt))
-                : '';
             return `<article class="sd-card sd-certificate-card">
                 <div class="sd-card-row">
                     <span class="sd-card-icon">${icon('certificate')}</span>
                     <div class="sd-card-copy">
                         <h3>${escapeHtml(course.name)}</h3>
-                        <p>${issued ? `Certificat délivré${date ? ` le ${escapeHtml(date)}` : ''}` : `${progress}% des critères de délivrance sont remplis`}</p>
+                        <p>${progress}% des critères de délivrance sont remplis</p>
                     </div>
-                    ${issued && certificate?.id ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>` : ''}
                 </div>
                 <div class="sd-progress" role="progressbar" aria-label="Critères du certificat pour ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
                     <span style="width:${progress}%"></span>
                 </div>
                 <ul class="sd-certificate-requirements">${requirements}</ul>
+            </article>`;
+        }).join('');
+    }
+
+    function renderDiplomas() {
+        const certificates = Array.isArray(dashboard?.certificates) ? dashboard.certificates : [];
+        if (!certificates.length) {
+            return '<p class="sd-empty">Aucun diplôme n’a encore été délivré à votre compte.</p>';
+        }
+        const courseNames = new Map(courses.map((course) => [course.id, course.name]));
+        return certificates.map((certificate) => {
+            const date = certificate.issuedAt && Number.isFinite(new Date(certificate.issuedAt).getTime())
+                ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(certificate.issuedAt))
+                : '';
+            return `<article class="sd-card sd-card-row sd-diploma-card">
+                <span class="sd-card-icon">${icon('certificate')}</span>
+                <div class="sd-card-copy">
+                    <h3>${escapeHtml(courseNames.get(certificate.courseId) || 'Diplôme')}</h3>
+                    <p>${date ? `Délivré le ${escapeHtml(date)}` : 'Diplôme délivré'}</p>
+                    <p>Numéro : ${escapeHtml(certificate.certificateNumber || '—')}</p>
+                </div>
+                ${certificate.id ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>` : ''}
             </article>`;
         }).join('');
     }
@@ -526,7 +541,8 @@
             homework: renderHomework,
             documents: renderDocuments,
             quizzes: renderQuizzes,
-            certificates: renderCertificates
+            certificates: renderCertificates,
+            diplomas: renderDiplomas
         };
         panel.innerHTML = views[activeTab]();
     }
