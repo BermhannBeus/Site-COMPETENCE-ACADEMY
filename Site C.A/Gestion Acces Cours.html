@@ -1456,7 +1456,7 @@
                 { label: 'Hors ligne', value: kpis.offlineAccounts, detail: 'Dernière activité connue de moins de 7 jours', icon: 'fa-user-clock' },
                 { label: 'Nouveaux comptes · 30 jours', value: kpis.newAccountsThirtyDays, detail: 'Comptes créés sur la période', icon: 'fa-user-plus' },
                 { label: 'Revenus · 30 jours', value: formatDashboardCurrency(kpis.revenueThirtyDaysHTG), detail: 'Paiements confirmés en HTG', icon: 'fa-money-bill-wave', className: 'is-revenue' },
-                { label: 'Paiements en attente', value: formatDashboardCurrency(kpis.pendingPaymentsHTG), detail: `${formatDashboardCount(kpis.pendingPaymentsCount)} transaction(s)`, icon: 'fa-hourglass-half', className: 'is-warning' },
+                { label: 'Paiements en attente', value: formatDashboardCurrency(kpis.pendingPaymentsHTG), detail: `${formatDashboardCount(kpis.pendingPaymentsCount)} transaction(s) · dernière mise à jour < 7 j`, icon: 'fa-hourglass-half', className: 'is-warning' },
                 { label: 'Étudiants certifiés', value: kpis.certifiedStudents, detail: 'Certificats délivrés', icon: 'fa-award', className: 'is-online' },
                 { label: 'Accès aux formations', value: kpis.activeCourseAccesses, detail: 'Accès enregistrés', icon: 'fa-key' }
             ];
