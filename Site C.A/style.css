@@ -7950,3 +7950,103 @@ html:not([data-theme="dark"]) body > section.why-choose-us {
   background: #f8f9fa !important;
   background-image: none !important;
 }
+
+html:not([data-theme="dark"]) body > section.why-choose-us {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+  background-color: #eaf7ff !important;
+  background-image: none !important;
+}
+
+html:not([data-theme="dark"]) {
+  --section-bg-a: #f8f9fa;
+  --section-bg-b: #edf4fb;
+}
+
+html:not([data-theme="dark"]) body > section.about-academy,
+html:not([data-theme="dark"]) body > section.vision-section,
+html:not([data-theme="dark"]) body > section.courses-section,
+html:not([data-theme="dark"]) body > section.services-section,
+html:not([data-theme="dark"]) body > section.why-choose-us,
+html:not([data-theme="dark"]) body > section.founders-section,
+html:not([data-theme="dark"]) body > section.Contact-section,
+html:not([data-theme="dark"]) body > section.faq-section {
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  padding-block: clamp(48px, 6vw, 80px) !important;
+  border-top: 0 !important;
+  border-bottom: 0 !important;
+  background-image: none !important;
+}
+
+html:not([data-theme="dark"]) body > section.about-academy,
+html:not([data-theme="dark"]) body > section.courses-section,
+html:not([data-theme="dark"]) body > section.why-choose-us,
+html:not([data-theme="dark"]) body > section.Contact-section {
+  background-color: var(--section-bg-a) !important;
+}
+
+html:not([data-theme="dark"]) body > section.vision-section,
+html:not([data-theme="dark"]) body > section.services-section,
+html:not([data-theme="dark"]) body > section.founders-section,
+html:not([data-theme="dark"]) body > section.faq-section {
+  background-color: var(--section-bg-b) !important;
+}
+
+html:not([data-theme="dark"]) body > section.about-academy {
+  padding-right: max(16px, calc((100% - 1180px) / 2)) !important;
+  padding-left: max(16px, calc((100% - 1180px) / 2)) !important;
+}
+
+html:not([data-theme="dark"]) body > section.about-academy#a-propos {
+  width: 100% !important;
+  max-width: none !important;
+  margin-inline: 0 !important;
+  background: var(--section-bg-a) !important;
+}
+
+html:not([data-theme="dark"]) body > section > .container,
+html:not([data-theme="dark"]) body > section > .courses-header,
+html:not([data-theme="dark"]) body > section > .cards,
+html:not([data-theme="dark"]) body > section > .services-grid,
+html:not([data-theme="dark"]) body > section > .section-title-container,
+html:not([data-theme="dark"]) body > section > .advantages-grid,
+html:not([data-theme="dark"]) body > section > .founders-header,
+html:not([data-theme="dark"]) body > section > .founders-container,
+html:not([data-theme="dark"]) body > section > .contact-header,
+html:not([data-theme="dark"]) body > section > .Contact-container,
+html:not([data-theme="dark"]) body > section > .faq-container,
+html:not([data-theme="dark"]) body > section > .stats-section {
+  background-color: transparent !important;
+  background-image: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+html:not([data-theme="dark"]) body > section .card,
+html:not([data-theme="dark"]) body > section .service-card,
+html:not([data-theme="dark"]) body > section .advantage-card,
+html:not([data-theme="dark"]) body > section .founder-card,
+html:not([data-theme="dark"]) body > section .contact-info-box,
+html:not([data-theme="dark"]) body > section .contact-form-box,
+html:not([data-theme="dark"]) body > section .faq-item,
+html:not([data-theme="dark"]) body > section .faq-answer,
+html:not([data-theme="dark"]) body > section .vision-commitments li {
+  background-color: #ffffff !important;
+  background-image: none !important;
+  border-color: rgba(0, 6, 65, 0.08) !important;
+  box-shadow: 0 8px 24px rgba(0, 6, 65, 0.06) !important;
+}
+
+html:not([data-theme="dark"]) body > section.faq-section > .faq-container,
+html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
+  border-color: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+}
