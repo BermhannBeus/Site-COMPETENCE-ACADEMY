@@ -929,6 +929,98 @@ const courseAssignmentSchema = new mongoose.Schema({
 }, { timestamps: true });
 courseAssignmentSchema.index({ courseId: 1, active: 1, dueAt: 1 });
 const CourseAssignment = mongoose.model('CourseAssignment', courseAssignmentSchema);
+const liveSessionSchema = new mongoose.Schema({
+    title: { type: String, required: true, trim: true, maxlength: 120 },
+    courseIds: {
+        type: [{ type: String, enum: COURSE_ACCESS_CATEGORIES }],
+        required: true,
+        validate: {
+            validator: (courseIds) => Array.isArray(courseIds) && courseIds.length > 0,
+            message: 'Sélectionnez au moins une formation.'
+        }
+    },
+    startsAt: { type: Date, required: true, index: true },
+    durationMinutes: { type: Number, required: true, min: 15, max: 360 },
+    endsAt: { type: Date, required: true, index: true },
+    url: { type: String, required: true, trim: true, maxlength: 2048 },
+    active: { type: Boolean, default: true, index: true },
+    createdBy: { type: String, required: true, trim: true, maxlength: 150 }
+}, { timestamps: true });
+liveSessionSchema.index({ active: 1, startsAt: 1, endsAt: 1 });
+const LiveSession = mongoose.model('LiveSession', liveSessionSchema);
+const normalizeLiveSessionUrl = (value) => {
+    const rawUrl = String(value || '').trim();
+    if (!/^https?:\/\//i.test(rawUrl) || rawUrl.length > 2048) return null;
+    try {
+        const url = new URL(rawUrl);
+        if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+            return null;
+        }
+        return url.href;
+    } catch (error) {
+        return null;
+    }
+};
+const validateLiveSessionInput = (body, now = new Date(), allowPastStart = false) => {
+    const title = String(body?.title || '').trim();
+    const submittedCourseIds = Array.isArray(body?.courseIds)
+        ? body.courseIds.map((courseId) => String(courseId))
+        : [];
+    const courseIds = [...new Set(submittedCourseIds)];
+    const startsAt = typeof body?.startsAt === 'string' ? new Date(body.startsAt) : null;
+    const durationMinutes = Number(body?.durationMinutes);
+    const url = normalizeLiveSessionUrl(body?.url);
+    const errors = [];
+    if (!title || title.length > 120) errors.push('Le titre est obligatoire (120 caractères maximum).');
+    if (!courseIds.length || submittedCourseIds.some((courseId) => !COURSE_ACCESS_CATEGORIES.includes(courseId))) {
+        errors.push('Sélectionnez au moins une formation valide.');
+    }
+    if (!startsAt || !Number.isFinite(startsAt.getTime())
+        || (!allowPastStart && startsAt.getTime() <= now.getTime())) {
+        errors.push(allowPastStart
+            ? 'La date et l’heure du live sont invalides.'
+            : 'Choisissez une date et une heure futures.');
+    }
+    if (!Number.isInteger(durationMinutes) || durationMinutes < 15 || durationMinutes > 360) {
+        errors.push('La durée doit être comprise entre 15 et 360 minutes.');
+    }
+    if (!url) errors.push('Le lien doit être une URL complète commençant par http:// ou https://, sans identifiant intégré.');
+    return {
+        errors,
+        session: {
+            title,
+            courseIds,
+            startsAt,
+            durationMinutes,
+            endsAt: startsAt && Number.isFinite(startsAt.getTime())
+                ? new Date(startsAt.getTime() + durationMinutes * 60 * 1000)
+                : null,
+            url
+        }
+    };
+};
+const getLiveSessionStatus = (session, now = new Date()) => {
+    if (new Date(session.startsAt) > now) return 'upcoming';
+    return new Date(session.endsAt) > now ? 'live' : 'ended';
+};
+const serializeLiveSession = (session, now = new Date(), allowedCourseIds = null) => {
+    const courseIds = allowedCourseIds
+        ? session.courseIds.filter((courseId) => allowedCourseIds.has(courseId))
+        : session.courseIds;
+    const url = normalizeLiveSessionUrl(session.url);
+    return {
+        id: String(session._id),
+        title: session.title,
+        courseIds,
+        courseNames: courseIds.map((courseId) => COURSE_TITLES[courseId]),
+        startsAt: session.startsAt,
+        durationMinutes: session.durationMinutes,
+        endsAt: session.endsAt,
+        status: getLiveSessionStatus(session, now),
+        url,
+        linkAvailable: Boolean(url)
+    };
+};
 const courseDocumentSchema = new mongoose.Schema({
     courseId: { type: String, required: true, unique: true, enum: COURSE_ACCESS_CATEGORIES },
     fileName: { type: String, required: true, trim: true, maxlength: 120 },
@@ -1912,17 +2004,18 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
     const sixMonthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5, 1));
 
     try {
-        const [
-            userFacets,
-            accessFacets,
-            coursePaymentFacets,
-            registrationPaymentFacets,
-            resultQueue,
-            activeConfirmations,
-            certificateStudentIds,
-            presenceFacets,
-            activitySources
-        ] = await Promise.all([
+        const dashboardSourceLabels = [
+            'comptes étudiants',
+            'accès aux formations',
+            'paiements de formation',
+            'paiements d’inscription',
+            'bulletins en attente',
+            'confirmations d’accès',
+            'certificats',
+            'historique de présence',
+            'activité récente'
+        ];
+        const dashboardSources = await Promise.allSettled([
             User.aggregate([
                 { $addFields: { _dashboardOnline: dashboardOnlineExpression('', now) } },
                 {
@@ -2029,21 +2122,60 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
             loadRecentAdminDashboardActivity(now)
         ]);
 
-        const accountStats = userFacets[0]?.counts[0] || {
-            total: 0, online: 0, offline: 0, inactive: 0, never: 0, newSevenDays: 0, newThirtyDays: 0
-        };
+        const dashboardSourceAvailable = dashboardSources.map((source) => source.status === 'fulfilled');
+        dashboardSources.forEach((source, index) => {
+            if (source.status === 'rejected') {
+                console.error(`Admin dashboard source failed (${dashboardSourceLabels[index]}):`, source.reason);
+            }
+        });
+        const dashboardSourceValue = (index, fallback) => dashboardSourceAvailable[index]
+            ? dashboardSources[index].value
+            : fallback;
+        const userFacets = dashboardSourceValue(0, [{
+            counts: [{
+                total: null, online: null, offline: null, inactive: null, never: null,
+                newSevenDays: null, newThirtyDays: null
+            }],
+            newAccountsByDay: []
+        }]);
+        const accessFacets = dashboardSourceValue(1, [{ accessCount: [{ count: null }], byCourse: [] }]);
+        const coursePaymentFacets = dashboardSourceValue(2, [{ monthly: [], lastThirtyDays: [], pending: [] }]);
+        const registrationPaymentFacets = dashboardSourceValue(3, [{ monthly: [], lastThirtyDays: [], pending: [] }]);
+        const resultQueue = dashboardSourceValue(4, null);
+        const activeConfirmations = dashboardSourceValue(5, null);
+        const certificateStudentIds = dashboardSourceValue(6, null);
+        const presenceFacets = dashboardSourceValue(7, [{ byDay: [], trackingStart: [] }]);
+        const activitySources = dashboardSourceValue(8, null);
+        const accountStats = dashboardSourceAvailable[0]
+            ? userFacets[0]?.counts[0] || {
+                total: 0, online: 0, offline: 0, inactive: 0, never: 0, newSevenDays: 0, newThirtyDays: 0
+            }
+            : userFacets[0].counts[0];
         const courseData = accessFacets[0] || { accessCount: [], byCourse: [] };
         const courseStats = new Map(courseData.byCourse.map((item) => [item._id, item]));
-        const courseAccessCount = courseData.accessCount[0]?.count || 0;
+        const courseAccessCount = dashboardSourceAvailable[1]
+            ? courseData.accessCount[0]?.count || 0
+            : null;
         const coursePaymentData = coursePaymentFacets[0] || {};
         const registrationPaymentData = registrationPaymentFacets[0] || {};
-        const payment30Days = (coursePaymentData.lastThirtyDays[0]?.amount || 0)
-            + (registrationPaymentData.lastThirtyDays[0]?.amount || 0);
-        const pendingCoursePaymentsCount = coursePaymentData.pending[0]?.count || 0;
-        const pendingRegistrationsCount = registrationPaymentData.pending[0]?.count || 0;
-        const pendingPaymentsCount = pendingCoursePaymentsCount + pendingRegistrationsCount;
-        const pendingPaymentsAmount = (coursePaymentData.pending[0]?.amount || 0)
-            + (registrationPaymentData.pending[0]?.amount || 0);
+        const paymentsAvailable = dashboardSourceAvailable[2] && dashboardSourceAvailable[3];
+        const payment30Days = paymentsAvailable
+            ? (coursePaymentData.lastThirtyDays[0]?.amount || 0)
+                + (registrationPaymentData.lastThirtyDays[0]?.amount || 0)
+            : null;
+        const pendingCoursePaymentsCount = dashboardSourceAvailable[2]
+            ? coursePaymentData.pending[0]?.count || 0
+            : null;
+        const pendingRegistrationsCount = dashboardSourceAvailable[3]
+            ? registrationPaymentData.pending[0]?.count || 0
+            : null;
+        const pendingPaymentsCount = paymentsAvailable
+            ? pendingCoursePaymentsCount + pendingRegistrationsCount
+            : null;
+        const pendingPaymentsAmount = paymentsAvailable
+            ? (coursePaymentData.pending[0]?.amount || 0)
+                + (registrationPaymentData.pending[0]?.amount || 0)
+            : null;
         const monthlyRevenue = new Map();
         [...(coursePaymentData.monthly || []), ...(registrationPaymentData.monthly || [])]
             .forEach((item) => monthlyRevenue.set(item._id, (monthlyRevenue.get(item._id) || 0) + item.amount));
@@ -2051,7 +2183,7 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
         const revenueByMonth = Array.from({ length: 6 }, (_, index) => {
             const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 5 + index, 1));
             const monthKey = date.toISOString().slice(0, 7);
-            return { month: monthKey, amountHTG: monthlyRevenue.get(monthKey) || 0 };
+            return { month: monthKey, amountHTG: paymentsAvailable ? monthlyRevenue.get(monthKey) || 0 : null };
         });
         const newAccountsByDay = new Map((userFacets[0]?.newAccountsByDay || []).map((item) => [item._id, item.count]));
         const presenceData = presenceFacets[0] || { byDay: [], trackingStart: [] };
@@ -2064,7 +2196,7 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
             return {
                 day: dayKey,
                 connectedStudents: trackingStart && dayKey >= trackingStart ? (presenceByDay.get(dayKey) || 0) : null,
-                newAccounts: newAccountsByDay.get(dayKey) || 0
+                newAccounts: dashboardSourceAvailable[0] ? newAccountsByDay.get(dayKey) || 0 : null
             };
         });
         const courses = COURSE_ACCESS_CATEGORIES.map((courseId) => {
@@ -2072,8 +2204,8 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
             return {
                 id: courseId,
                 name: COURSE_TITLES[courseId],
-                students: course?.students || 0,
-                online: course?.online || 0
+                students: dashboardSourceAvailable[1] ? course?.students || 0 : null,
+                online: dashboardSourceAvailable[1] ? course?.online || 0 : null
             };
         });
 
@@ -2091,7 +2223,7 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
                 revenueThirtyDaysHTG: payment30Days,
                 pendingPaymentsCount,
                 pendingPaymentsHTG: pendingPaymentsAmount,
-                certifiedStudents: certificateStudentIds.length,
+                certifiedStudents: certificateStudentIds?.length ?? null,
                 activeCourseAccesses: courseAccessCount
             },
             accountStatuses: {
@@ -2107,14 +2239,21 @@ app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) =>
                 pendingCoursePaymentsCount,
                 pendingPaymentsHTG: pendingPaymentsAmount,
                 pendingRegistrationsCount,
-                pendingResultsCount: resultQueue,
-                pendingAccessConfirmationsCount: activeConfirmations
+                pendingResultsCount: dashboardSourceAvailable[4] ? resultQueue : null,
+                pendingAccessConfirmationsCount: dashboardSourceAvailable[5] ? activeConfirmations : null
             },
-            recentActivity: activitySources
+            recentActivity: activitySources,
+            warnings: dashboardSources
+                .map((source, index) => source.status === 'rejected' ? dashboardSourceLabels[index] : null)
+                .filter(Boolean)
         });
     } catch (error) {
         console.error('Admin dashboard overview error:', error);
-        return res.status(500).json({ success: false, message: 'Impossible de charger les données du tableau de bord.' });
+        return res.status(500).json({
+            success: false,
+            code: 'ADMIN_DASHBOARD_OVERVIEW_FAILED',
+            message: 'Impossible de préparer la réponse du tableau de bord.'
+        });
     }
 });
 
@@ -2428,7 +2567,11 @@ app.get('/api/admin/dashboard/accounts', requireCourseAdmin, async (req, res) =>
         return res.json({ success: true, total, page, pages, limit, accounts });
     } catch (error) {
         console.error('Admin dashboard account list error:', error);
-        return res.status(500).json({ success: false, message: 'Impossible de charger les comptes étudiants.' });
+        return res.status(500).json({
+            success: false,
+            code: 'ADMIN_DASHBOARD_ACCOUNTS_FAILED',
+            message: 'Impossible de charger la liste des comptes étudiants.'
+        });
     }
 });
 
@@ -2798,17 +2941,37 @@ app.post('/api/admin/results/:id/certificate', requireCourseAdmin, async (req, r
             if (average < 7 || !result.modules.length || result.modules.some((module) => module.score < 7)) {
                 return res.status(409).json({ success: false, message: 'Le certificat exige une moyenne d’au moins 7/10 et la validation de chaque module.' });
             }
-            const student = await User.findOne({ email: sanitizeEmail(result.email) }).select('_id').lean();
-            if (!student) {
-                return res.status(409).json({ success: false, message: 'Aucun compte étudiant associé à ce bulletin ne permet de vérifier le paiement.' });
+            const resultEmail = sanitizeEmail(result.email);
+            const studentMatches = await User.find({ email: resultEmail })
+                .collation({ locale: 'en', strength: 2 })
+                .select('_id')
+                .limit(2)
+                .lean();
+            if (!studentMatches.length) {
+                return res.status(409).json({
+                    success: false,
+                    code: 'CERTIFICATE_STUDENT_ACCOUNT_NOT_FOUND',
+                    message: `Aucun compte étudiant ne correspond à l’e-mail ${resultEmail}. Utilisez l’e-mail du compte étudiant pour vérifier le paiement avant de délivrer le certificat.`
+                });
+            }
+            if (studentMatches.length > 1) {
+                return res.status(409).json({
+                    success: false,
+                    code: 'CERTIFICATE_STUDENT_ACCOUNT_AMBIGUOUS',
+                    message: 'Plusieurs comptes correspondent à cet e-mail sans tenir compte des majuscules. Corrigez les comptes en doublon avant de délivrer le certificat.'
+                });
             }
             const successfulPayment = await CoursePayment.exists({
-                userId: student._id,
+                userId: studentMatches[0]._id,
                 courseId: result.formation,
                 status: 'SUCCESSFUL'
             });
             if (!successfulPayment) {
-                return res.status(409).json({ success: false, message: 'Aucun paiement confirmé n’a été trouvé pour cette formation.' });
+                return res.status(409).json({
+                    success: false,
+                    code: 'CERTIFICATE_COURSE_PAYMENT_NOT_CONFIRMED',
+                    message: `Aucun paiement confirmé n’a été trouvé pour la formation « ${COURSE_TITLES[result.formation]} » du compte ${resultEmail}. Vérifiez la formation et le statut du paiement.`
+                });
             }
             try {
                 certificate = await StudentCertificate.create({
@@ -4243,6 +4406,53 @@ app.get('/api/course-access/status', authenticate, async (req, res) => {
     }
 });
 
+app.get('/api/student/live-sessions/next', authenticate, async (req, res) => {
+    try {
+        const accesses = await CourseEnrollmentAccess.find({ userId: req.user.id })
+            .select('courseId')
+            .lean();
+        const allowedCourseIds = new Set(
+            accesses.map((access) => access.courseId)
+                .filter((courseId) => COURSE_ACCESS_CATEGORIES.includes(courseId))
+        );
+        if (!allowedCourseIds.size) {
+            res.set('Cache-Control', 'private, no-store');
+            return res.json({ success: true, liveSession: null });
+        }
+
+        const now = new Date();
+        const courseFilter = {
+            active: true,
+            courseIds: { $in: Array.from(allowedCourseIds) }
+        };
+        const [currentSessions, upcomingSessions] = await Promise.all([
+            LiveSession.find({
+                ...courseFilter,
+                startsAt: { $lte: now },
+                endsAt: { $gt: now }
+            }).sort({ startsAt: -1, _id: 1 }).limit(1).lean(),
+            LiveSession.find({
+                ...courseFilter,
+                startsAt: { $gt: now }
+            }).sort({ startsAt: 1, _id: 1 }).limit(1).lean()
+        ]);
+        const currentSession = currentSessions[0] || null;
+        const nextSession = upcomingSessions[0] || null;
+        const session = currentSession || nextSession;
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({
+            success: true,
+            liveSession: session ? serializeLiveSession(session, now, allowedCourseIds) : null
+        });
+    } catch (error) {
+        console.error('Get next authorized student live session failed:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Impossible de charger la prochaine session en direct.'
+        });
+    }
+});
+
 app.get('/api/student/dashboard', authenticate, async (req, res) => {
     try {
         const [user, accesses, progress, assignments, homeworkTasks, documents, certificates, results, successfulPayments, studyActivities] = await Promise.all([
@@ -4798,6 +5008,83 @@ app.delete('/api/admin/course-assignments/:id', requireCourseAdmin, async (req, 
     } catch (error) {
         console.error('Admin course assignment archive failed:', error);
         return res.status(500).json({ success: false, message: 'Impossible de retirer le devoir.' });
+    }
+});
+
+app.get('/api/admin/live-sessions', requireCourseAdmin, async (req, res) => {
+    try {
+        const sessions = await LiveSession.find({ active: true })
+            .sort({ startsAt: 1, createdAt: 1 })
+            .lean();
+        const now = new Date();
+        return res.json({
+            success: true,
+            liveSessions: sessions.map((session) => serializeLiveSession(session, now))
+        });
+    } catch (error) {
+        console.error('Admin live session list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les lives planifiés.' });
+    }
+});
+
+app.post('/api/admin/live-sessions', requireCourseAdmin, async (req, res) => {
+    const { errors, session } = validateLiveSessionInput(req.body);
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(' ') });
+    try {
+        const liveSession = await LiveSession.create({
+            ...session,
+            createdBy: req.admin.email
+        });
+        return res.status(201).json({
+            success: true,
+            message: 'La session en direct a été planifiée.',
+            liveSession: serializeLiveSession(liveSession)
+        });
+    } catch (error) {
+        console.error('Admin live session create failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de planifier cette session en direct.' });
+    }
+});
+
+app.put('/api/admin/live-sessions/:id', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de live invalide.' });
+    }
+    const { errors, session } = validateLiveSessionInput(req.body, new Date(), true);
+    if (errors.length) return res.status(400).json({ success: false, message: errors.join(' ') });
+    try {
+        const liveSession = await LiveSession.findOneAndUpdate(
+            { _id: req.params.id, active: true },
+            { $set: session },
+            { new: true, runValidators: true }
+        ).lean();
+        if (!liveSession) return res.status(404).json({ success: false, message: 'Live planifié introuvable.' });
+        return res.json({
+            success: true,
+            message: 'La session en direct a été modifiée.',
+            liveSession: serializeLiveSession(liveSession)
+        });
+    } catch (error) {
+        console.error('Admin live session update failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de modifier cette session en direct.' });
+    }
+});
+
+app.delete('/api/admin/live-sessions/:id', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de live invalide.' });
+    }
+    try {
+        const liveSession = await LiveSession.findOneAndUpdate(
+            { _id: req.params.id, active: true },
+            { $set: { active: false } },
+            { new: true }
+        );
+        if (!liveSession) return res.status(404).json({ success: false, message: 'Live planifié introuvable.' });
+        return res.json({ success: true, message: 'Le live a été retiré de la programmation étudiante.' });
+    } catch (error) {
+        console.error('Admin live session delete failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de retirer ce live planifié.' });
     }
 });
 
