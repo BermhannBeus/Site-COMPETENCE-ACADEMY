@@ -7940,3 +7940,13 @@ html:not([data-theme="dark"]) body > section.about-academy#a-propos {
     width: min(620px, calc(100% - 32px)) !important;
   }
 }
+
+html:not([data-theme="dark"]) body > section.about-academy#a-propos {
+  background: #f2f2f2 linear-gradient(#f2f2f2, #f2f2f2) center / 100vw 100% no-repeat !important;
+}
+
+html:not([data-theme="dark"]) body > section.courses-section,
+html:not([data-theme="dark"]) body > section.why-choose-us {
+  background: #f8f9fa !important;
+  background-image: none !important;
+}
