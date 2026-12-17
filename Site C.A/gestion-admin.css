@@ -735,3 +735,62 @@ button { cursor: pointer; }
     .dashboard-activity-item time { grid-column: 2; }
     .dashboard-account-details { grid-template-columns: minmax(0, 1fr); }
 }
+
+.admin-main .admin-live-course-select {
+    min-width: 0;
+    margin: 14px 0 0;
+    padding: 12px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+}
+
+.admin-main .admin-live-course-select legend {
+    padding: 0 5px;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.admin-main .admin-live-course-options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 12px;
+}
+
+.admin-main .admin-live-course-options label {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.admin-main .admin-live-course-options input[type="checkbox"] {
+    margin: 0;
+}
+
+.admin-main .admin-live-session-meta {
+    display: grid;
+    gap: 4px;
+    color: var(--mute);
+    font-size: 12px;
+}
+
+.admin-main .admin-live-session-url {
+    overflow-wrap: anywhere;
+}
+
+.admin-main .admin-live-session-status {
+    width: fit-content;
+    color: var(--blue);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.admin-main .admin-live-session-status.is-live { color: var(--ok); }
+.admin-main .admin-live-session-status.is-ended { color: var(--mute); }
+
+@media (max-width: 620px) {
+    .admin-main .admin-live-course-options { grid-template-columns: minmax(0, 1fr); }
+}
