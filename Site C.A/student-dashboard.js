@@ -48,6 +48,9 @@
     let dashboard = null;
     let quizDashboard = null;
     let quizDashboardUnavailable = false;
+    let upcomingLiveSession = null;
+    let liveSessionLoadState = 'idle';
+    let liveSessionRequestId = 0;
     let previousFocus = null;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -59,6 +62,20 @@
     }[character]));
 
     const icon = (name) => `<svg class="sd-icon" aria-hidden="true"><use href="#sd-i-${name}"></use></svg>`;
+
+    function parseLiveHttpUrl(value) {
+        try {
+            const rawUrl = String(value || '').trim();
+            if (!/^https?:\/\//i.test(rawUrl)) return null;
+            const url = new URL(rawUrl);
+            if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+                return null;
+            }
+            return url;
+        } catch (error) {
+            return null;
+        }
+    }
 
     function authHeaders() {
         const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
@@ -329,11 +346,49 @@
     }
 
     function renderLiveCard() {
+        let subject = 'Aucune session planifiée pour vos formations accessibles.';
+        let details = '';
+        let badge = 'Aucune session';
+        let badgeClass = 'is-unavailable';
+        let joinButton = `<button class="sd-button sd-live-button" type="button" disabled>${icon('play')}Rejoindre</button>`;
+
+        if (liveSessionLoadState === 'loading' || liveSessionLoadState === 'idle') {
+            subject = 'Recherche d’une session en direct…';
+            badge = 'Chargement';
+        } else if (liveSessionLoadState === 'error') {
+            subject = 'Les sessions en direct ne peuvent pas être chargées pour le moment.';
+        } else if (upcomingLiveSession) {
+            const sessionUrl = upcomingLiveSession.linkAvailable
+                ? parseLiveHttpUrl(upcomingLiveSession.url)
+                : null;
+            const statusLabel = upcomingLiveSession.status === 'live' ? 'En cours' : 'À venir';
+            const courseNames = Array.isArray(upcomingLiveSession.courseNames)
+                ? upcomingLiveSession.courseNames.filter((name) => typeof name === 'string')
+                : [];
+            const scheduledAt = new Date(upcomingLiveSession.startsAt);
+            const scheduleText = Number.isFinite(scheduledAt.getTime())
+                ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(scheduledAt)
+                : 'Horaire à confirmer';
+            subject = upcomingLiveSession.title || 'Session en direct';
+            details = `${courseNames.length ? `${courseNames.join(', ')} · ` : ''}${scheduleText} · ${statusLabel}`;
+            badge = statusLabel;
+            badgeClass = upcomingLiveSession.status === 'live' ? 'is-live' : 'is-upcoming';
+            if (sessionUrl) {
+                joinButton = `<button class="sd-button sd-live-button" type="button" data-sd-join-live="${escapeHtml(upcomingLiveSession.id)}">${icon('play')}Rejoindre</button>`;
+            } else {
+                details += ' · Lien du live non valide ou indisponible.';
+            }
+        }
+
         return `<article class="sd-live-card">
             <div class="sd-live-date"><strong>•</strong><span>DIRECT</span></div>
-            <div class="sd-live-copy"><h3>Prochaine session en direct</h3><p>Horaire communiqué prochainement</p></div>
-            <span class="sd-chip sd-live-badge">Bientôt en direct</span>
-            <button class="sd-button sd-live-button" type="button" disabled>${icon('play')}Rejoindre</button>
+            <div class="sd-live-copy">
+                <h3>Prochaine session en direct</h3>
+                <p class="sd-live-subject">${escapeHtml(subject)}</p>
+                ${details ? `<p>${escapeHtml(details)}</p>` : ''}
+            </div>
+            <span class="sd-chip sd-live-badge ${badgeClass}">${escapeHtml(badge)}</span>
+            ${joinButton}
         </article>`;
     }
 
@@ -504,8 +559,28 @@
         if (dashboard) render();
     }
 
+    async function loadUpcomingLiveSession() {
+        const requestId = ++liveSessionRequestId;
+        liveSessionLoadState = 'loading';
+        try {
+            const data = await apiRequest('/student/live-sessions/next');
+            if (requestId !== liveSessionRequestId) return;
+            upcomingLiveSession = data.liveSession || null;
+            liveSessionLoadState = 'ready';
+        } catch (error) {
+            console.error('Student live session request failed:', error);
+            if (requestId !== liveSessionRequestId) return;
+            upcomingLiveSession = null;
+            liveSessionLoadState = 'error';
+        }
+        if (dashboard) render();
+    }
+
     async function loadDashboard() {
         setStatus('Chargement de votre espace…');
+        liveSessionRequestId += 1;
+        upcomingLiveSession = null;
+        liveSessionLoadState = 'loading';
         try {
             dashboard = await apiRequest('/student/dashboard');
             const serverName = dashboard.student?.name;
@@ -518,6 +593,7 @@
                 : Array.from(displayName)[0].toLocaleUpperCase();
             render();
             setStatus('');
+            loadUpcomingLiveSession();
             loadQuizDashboard();
         } catch (error) {
             dashboard = null;
@@ -666,6 +742,20 @@
         setStatus('');
     });
     panel.addEventListener('click', async (event) => {
+        const liveButton = event.target.closest('[data-sd-join-live]');
+        if (liveButton) {
+            const session = upcomingLiveSession;
+            const liveUrl = session && String(session.id) === liveButton.dataset.sdJoinLive
+                ? parseLiveHttpUrl(session.url)
+                : null;
+            if (!liveUrl) {
+                setStatus('Le lien de cette session en direct n’est pas valide ou disponible.', true);
+                return;
+            }
+            window.open(liveUrl.href, '_blank', 'noopener,noreferrer');
+            setStatus('');
+            return;
+        }
         const tabSwitch = event.target.closest('[data-sd-tab-switch]');
         if (tabSwitch) {
             activeTab = tabSwitch.dataset.sdTabSwitch;
