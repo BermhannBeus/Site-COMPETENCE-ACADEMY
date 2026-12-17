@@ -1,17 +1,20 @@
 (() => {
     'use strict';
 
-    const apiBase = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    const apiBase = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
-        : 'https://site-competence-academy-backend.onrender.com/api';
+        : 'https://site-competence-academy-backend.onrender.com/api');
+    const quizApiBase = window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:5100'
+        : 'https://competence-academy-quiz.onrender.com');
     const courses = [
-        { id: 'bureautique', name: 'Informatique Bureautique', videoIds: ['bureautique-word'], quiz: 'informatique', doc: 'Guide Word.pdf' },
-        { id: 'photographie', name: 'Photographie', videoIds: ['photographie-manuel'], quiz: 'photographie', doc: 'Triangle_Exposition.pdf' },
-        { id: 'design', name: 'Design Graphic', videoIds: ['design-logo'], quiz: 'infographie', doc: 'Guide_Vecteurs.pdf' },
-        { id: 'videographie', name: 'Vidéographie', videoIds: ['videographie-cadrage'], quiz: 'videographie', doc: 'Mouvements_Camera.pdf' },
-        { id: 'montage', name: 'Montage Vidéo', videoIds: ['montage-rythmique'], quiz: 'montage', doc: 'Raccourcis_Premiere.pdf' },
-        { id: 'quickbooks', name: 'QuickBooks', videoIds: ['quickbooks-introduction'], quiz: 'quickbooks', doc: 'Guide QuickBooks.pdf' },
-        { id: 'surveillance', name: 'Caméra de surveillance', videoIds: ['surveillance-installation'], quiz: 'surveillance', doc: 'Guide_Camera.pdf' }
+        { id: 'bureautique', name: 'Informatique Bureautique', description: 'Introduction à Microsoft Word Professionnel', videoIds: ['bureautique-word'], quiz: 'informatique' },
+        { id: 'photographie', name: 'Photographie', description: 'Exposition, lumière et composition', videoIds: ['photographie-manuel'], quiz: 'photographie' },
+        { id: 'design', name: 'Design Graphic', description: 'Identité visuelle et logos', videoIds: ['design-logo'], quiz: 'infographie' },
+        { id: 'videographie', name: 'Vidéographie', description: 'Tournage, cadrage et son', videoIds: ['videographie-cadrage'], quiz: 'videographie' },
+        { id: 'montage', name: 'Montage Vidéo', description: 'Du rush au film final', videoIds: ['montage-rythmique'], quiz: 'montage' },
+        { id: 'quickbooks', name: 'QuickBooks', description: 'Comptabilité pratique de A à Z', videoIds: ['quickbooks-introduction'], quiz: 'quickbooks' },
+        { id: 'surveillance', name: 'Surveillance', description: 'Installation et configuration de caméras', videoIds: ['surveillance-installation'], quiz: 'surveillance' }
     ];
     const tabs = [
         ['courses', 'book', 'Mes cours'],
@@ -43,6 +46,8 @@
     const avatar = document.getElementById('sdAvatar');
     let activeTab = 'courses';
     let dashboard = null;
+    let quizDashboard = null;
+    let quizDashboardUnavailable = false;
     let previousFocus = null;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
@@ -70,7 +75,7 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || data.success === false) {
-            const error = new Error(data.message || `Le serveur a répondu avec l’erreur HTTP ${response.status}.`);
+            const error = new Error(data.message || '');
             error.status = response.status;
             throw error;
         }
@@ -84,7 +89,7 @@
         });
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
-            const error = new Error(data.message || `Le téléchargement a échoué (HTTP ${response.status}).`);
+            const error = new Error(data.message || '');
             error.status = response.status;
             throw error;
         }
@@ -92,11 +97,16 @@
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = fileName;
+        const contentDisposition = response.headers.get('Content-Disposition') || '';
+        const encodedFileName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+        const plainFileName = contentDisposition.match(/filename="?([^";]+)"?/i);
+        link.download = encodedFileName
+            ? decodeURIComponent(encodedFileName[1])
+            : plainFileName?.[1] || fileName;
         document.body.appendChild(link);
         link.click();
         link.remove();
-        URL.revokeObjectURL(url);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     function setStatus(message, isError = false) {
@@ -104,14 +114,24 @@
         status.classList.toggle('sd-error', isError);
     }
 
-    function userFacingError(error) {
+    function userFacingError(error, notFoundMessage = 'Ce contenu n’est pas disponible pour le moment.') {
         if (error?.status === 401) {
             return 'Connectez-vous à votre compte pour accéder à votre espace étudiant.';
         }
-        if (!Number.isInteger(error?.status)) {
+        if (error?.status === 404) {
+            return notFoundMessage;
+        }
+        if (error?.status === 413) {
+            return 'Le fichier dépasse la limite autorisée de 20 Mo.';
+        }
+        if (error?.status >= 500 || !Number.isInteger(error?.status)) {
             return 'Connexion momentanément indisponible. Réessayez.';
         }
-        return error.message || 'Une erreur est survenue. Réessayez.';
+        const message = String(error.message || '');
+        if (!message || /failed to fetch|https?:\/\/|http\s*\d{3}|stack|trace|route|endpoint|mongodb|render/i.test(message)) {
+            return 'Une erreur est survenue. Vérifiez les informations et réessayez.';
+        }
+        return message;
     }
 
     function courseAccessIds() {
@@ -119,15 +139,30 @@
     }
 
     function percentFor(course) {
+        const serverProgress = (dashboard?.courseProgress || []).find((item) => item.courseId === course.id);
+        if (Number.isFinite(serverProgress?.percent)) return serverProgress.percent;
         const completed = new Set(dashboard?.progress?.completedVideoIds || []);
         return Math.round(course.videoIds.filter((videoId) => completed.has(videoId)).length / course.videoIds.length * 100);
+    }
+
+    function videoIdsFor(course) {
+        const serverProgress = (dashboard?.courseProgress || []).find((item) => item.courseId === course.id);
+        return Array.isArray(serverProgress?.videoIds) && serverProgress.videoIds.length
+            ? serverProgress.videoIds
+            : course.videoIds;
     }
 
     function formatDeadline(value) {
         const date = value ? new Date(value) : null;
         return date && Number.isFinite(date.getTime())
-            ? date.toLocaleDateString('fr-FR')
+            ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'full', timeStyle: 'short' }).format(date)
             : 'non communiquée';
+    }
+
+    function formatFileSize(value) {
+        if (!Number.isFinite(value) || value < 0) return '';
+        if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} Ko`;
+        return `${(value / (1024 * 1024)).toFixed(1)} Mo`;
     }
 
     function resumeCourse() {
@@ -135,17 +170,16 @@
         const unlocked = new Set(dashboard?.progress?.unlockedVideoIds || []);
         const completed = new Set(dashboard?.progress?.completedVideoIds || []);
         return courses.find((course) => authorized.has(course.id)
-            && course.videoIds.some((videoId) => unlocked.has(videoId) && !completed.has(videoId)))
+            && videoIdsFor(course).some((videoId) => unlocked.has(videoId) && !completed.has(videoId)))
             || courses.find((course) => authorized.has(course.id)
-                && course.videoIds.some((videoId) => completed.has(videoId)))
-            || courses.find((course) => authorized.has(course.id))
+                && videoIdsFor(course).some((videoId) => completed.has(videoId)))
             || null;
     }
 
     function renderResume() {
         const course = dashboard && resumeCourse();
         const progress = course ? percentFor(course) : 0;
-        resumeTitle.textContent = course ? course.name : 'Aucune formation accessible';
+        resumeTitle.textContent = course ? course.description : 'Aucune formation accessible';
         resumePercent.textContent = `${progress}%`;
         resumeProgress.setAttribute('aria-valuenow', String(progress));
         resumeProgress.style.setProperty('--sd-progress', `${progress}%`);
@@ -163,75 +197,144 @@
         metricStreak.textContent = Number.isInteger(metrics.studyStreakDays) && metrics.studyStreakDays >= 0
             ? `${metrics.studyStreakDays} ${metrics.studyStreakDays === 1 ? 'jour' : 'jours'}`
             : '—';
-        metricAverage.textContent = Number.isFinite(metrics.average) && metrics.average >= 0 && metrics.average <= 100
-            ? `${metrics.average} %`
+        const average = Number.isFinite(quizDashboard?.metrics?.average)
+            ? quizDashboard.metrics.average
+            : metrics.average;
+        metricAverage.textContent = Number.isFinite(average) && average >= 0 && average <= 100
+            ? `${average} %`
             : '—';
     }
 
     function renderTabs() {
-        tabsElement.innerHTML = tabs.map(([key, symbol, label]) =>
-            `<button class="sd-tab" type="button" role="tab" aria-selected="${key === activeTab}" data-sd-tab="${key}">${icon(symbol)}${label}</button>`
-        ).join('');
+        const pendingHomework = Array.isArray(dashboard?.homeworkTasks) ? dashboard.homeworkTasks.length : 0;
+        tabsElement.innerHTML = tabs.map(([key, symbol, label]) => {
+            const badge = key === 'homework' && pendingHomework
+                ? `<span class="sd-tab-badge" aria-label="${pendingHomework} devoirs">${pendingHomework}</span>`
+                : '';
+            return `<button class="sd-tab" type="button" role="tab" aria-selected="${key === activeTab}" data-sd-tab="${key}">${icon(symbol)}<span>${label}</span>${badge}</button>`;
+        }).join('');
     }
 
     function renderCertificates() {
         const authorized = courseAccessIds();
+        const statuses = new Map((Array.isArray(dashboard?.certificateProgress) ? dashboard.certificateProgress : [])
+            .map((item) => [item.courseId, item]));
+        const certificates = new Map((Array.isArray(dashboard?.certificates) ? dashboard.certificates : [])
+            .map((certificate) => [certificate.courseId, certificate]));
         const accessibleCourses = courses.filter((course) => authorized.has(course.id));
         if (!accessibleCourses.length) {
-            return '<p class="sd-empty">Aucune progression de formation n’est associée à votre compte.</p>';
+            return '<p class="sd-empty">Les critères de certification apparaîtront ici pour les formations accessibles.</p>';
         }
-        return `<p class="sd-credential">Progression confirmée par le serveur. La délivrance d’un certificat officiel n’est pas gérée par cet espace.</p>`
-            + accessibleCourses.map((course) => {
-                const progress = percentFor(course);
-                return `<article class="sd-card">
-                    <div class="sd-card-row">
-                        <span class="sd-card-icon">${icon('certificate')}</span>
-                        <div class="sd-card-copy">
-                            <h3>${escapeHtml(course.name)}</h3>
-                            <p>${progress === 100 ? 'Toutes les leçons suivies sont marquées terminées.' : `${progress}% des leçons suivies marquées terminées.`}</p>
-                        </div>
-                        <span class="sd-chip ${progress === 100 ? 'sd-active' : ''}">${progress === 100 ? 'Leçons terminées' : 'En cours'}</span>
+        return accessibleCourses.map((course) => {
+            const state = statuses.get(course.id);
+            const certificate = certificates.get(course.id);
+            const requirementLabels = [
+                ['paymentConfirmed', 'Paiement confirmé'],
+                ['resultValidated', 'Bulletin validé'],
+                ['modulesPassed', 'Notes de 7/10 ou plus']
+            ];
+            const progress = Number.isFinite(state?.progress) ? state.progress : 0;
+            const requirements = requirementLabels.map(([key, label]) =>
+                `<li class="${state?.requirements?.[key] ? 'is-complete' : ''}">${icon(state?.requirements?.[key] ? 'check' : 'lock')}${label}</li>`
+            ).join('');
+            const issued = state?.certificate || certificate;
+            const date = issued?.issuedAt && Number.isFinite(new Date(issued.issuedAt).getTime())
+                ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(issued.issuedAt))
+                : '';
+            return `<article class="sd-card sd-certificate-card">
+                <div class="sd-card-row">
+                    <span class="sd-card-icon">${icon('certificate')}</span>
+                    <div class="sd-card-copy">
+                        <h3>${escapeHtml(course.name)}</h3>
+                        <p>${issued ? `Certificat délivré${date ? ` le ${escapeHtml(date)}` : ''}` : `${progress}% des critères de délivrance sont remplis`}</p>
                     </div>
-                    <div class="sd-progress" role="progressbar" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
-                        <span style="width:${progress}%"></span>
-                    </div>
-                    <p class="sd-certificate-note">Cette progression n’équivaut pas à une validation de certificat.</p>
-                </article>`;
-            }).join('');
+                    ${issued && certificate?.id ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>` : ''}
+                </div>
+                <div class="sd-progress" role="progressbar" aria-label="Critères du certificat pour ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
+                    <span style="width:${progress}%"></span>
+                </div>
+                <ul class="sd-certificate-requirements">${requirements}</ul>
+            </article>`;
+        }).join('');
     }
 
     function renderCourses() {
         const authorized = courseAccessIds();
-        return courses.map((course) => {
-            const hasAccess = authorized.has(course.id);
-            const progress = percentFor(course);
-            const unlockedVideos = new Set(dashboard?.progress?.unlockedVideoIds || []);
-            const hasUnlockedLesson = course.videoIds.some((videoId) => unlockedVideos.has(videoId));
-            const unlockForm = hasAccess && !hasUnlockedLesson
-                ? `<form class="sd-unlock-form" data-sd-unlock="${course.id}">
-                    <input type="password" name="accessCode" maxlength="128" autocomplete="off" placeholder="Code d’accès" aria-label="Code d’accès pour ${escapeHtml(course.name)}" required>
-                    <button class="sd-button" type="submit">${icon('lock')}Vérifier</button>
-                </form>`
-                : '';
-            const continueButton = hasAccess && hasUnlockedLesson
-                ? `<button class="sd-button sd-secondary" type="button" data-sd-continue="${course.id}">${icon('play')}Continuer</button>`
-                : '';
-            return `<article class="sd-card">
+        const unlockedVideos = new Set(dashboard?.progress?.unlockedVideoIds || []);
+        const completedVideos = new Set(dashboard?.progress?.completedVideoIds || []);
+        const courseProgress = new Map((Array.isArray(dashboard?.courseProgress) ? dashboard.courseProgress : [])
+            .map((item) => [item.courseId, item]));
+        const accessibleCourses = courses.filter((course) => authorized.has(course.id));
+        const lockedCourses = courses.filter((course) => !authorized.has(course.id));
+        const coursesToUnlock = accessibleCourses.filter((course) =>
+            !videoIdsFor(course).some((videoId) => unlockedVideos.has(videoId))
+        );
+        const accessForm = coursesToUnlock.length ? `<form class="sd-unlock-card" data-sd-unlock>
+            <div class="sd-card-copy">
+                <h3>Débloquer une nouvelle formation</h3>
+                <p>Saisissez le code d’accès reçu après votre inscription.</p>
+            </div>
+            <label class="sd-visually-hidden" for="sdCourseToUnlock">Formation à débloquer</label>
+            <select id="sdCourseToUnlock" name="courseId" required>
+                <option value="">Choisir une formation</option>
+                ${coursesToUnlock.map((course) => `<option value="${escapeHtml(course.id)}">${escapeHtml(course.name)}</option>`).join('')}
+            </select>
+            <div class="sd-unlock-controls">
+                <input type="password" name="accessCode" maxlength="128" autocomplete="off" placeholder="Code d’accès" aria-label="Code d’accès" required>
+                <button class="sd-button" type="submit">${icon('lock')}Débloquer</button>
+            </div>
+        </form>` : '';
+        const activeCards = accessibleCourses.map((course) => {
+            const courseVideoIds = videoIdsFor(course);
+            const hasUnlockedLesson = courseVideoIds.some((videoId) => unlockedVideos.has(videoId));
+            const progress = courseProgress.get(course.id)?.percent ?? percentFor(course);
+            const completedCount = courseProgress.get(course.id)?.completedLessons
+                ?? courseVideoIds.filter((videoId) => completedVideos.has(videoId)).length;
+            const lessonCount = courseProgress.get(course.id)?.lessonCount || course.videoIds.length;
+            const quiz = (quizDashboard?.quizzes || []).find((item) => item.courseId === course.id);
+            const quizAction = quiz?.canStart
+                ? `<a class="sd-button sd-secondary" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('quiz')}Quiz</a>`
+                : `<span class="sd-chip">${icon('lock')}${quizDashboardUnavailable ? 'Quiz indisponible' : quiz?.authorized === false ? 'Quiz bloqué' : quiz?.available === false ? 'Bientôt' : 'Vérification…'}</span>`;
+            return `<article class="sd-card sd-course-card">
                 <div class="sd-card-row">
                     <span class="sd-card-icon">${icon('book')}</span>
                     <div class="sd-card-copy">
                         <h3>${escapeHtml(course.name)}</h3>
-                        <p>${hasAccess ? 'Accès confirmé par le serveur' : 'Aucun accès actif pour ce compte'}</p>
+                        <p>${escapeHtml(course.description)} · ${completedCount}/${lessonCount} leçon${lessonCount === 1 ? '' : 's'} terminée${lessonCount === 1 ? '' : 's'}</p>
                     </div>
-                    <span class="sd-chip ${hasAccess ? 'sd-active' : ''}">${hasAccess ? 'Actif' : 'Verrouillé'}</span>
+                    <span class="sd-chip sd-active">${hasUnlockedLesson ? 'En cours' : 'Accès actif'}</span>
                 </div>
-                <div class="sd-progress" role="progressbar" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
+                <div class="sd-progress" role="progressbar" aria-label="Progression de ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
                     <span style="width:${progress}%"></span>
                 </div>
-                <p class="sd-card-copy">${progress}% de progression enregistrée par le serveur</p>
-                ${unlockForm}${continueButton}
+                <div class="sd-actions">
+                    ${hasUnlockedLesson ? `<button class="sd-button" type="button" data-sd-continue="${escapeHtml(course.id)}">${icon('play')}Continuer</button>` : '<span class="sd-chip">Code à vérifier</span>'}
+                    <button class="sd-button sd-secondary" type="button" data-sd-tab-switch="documents">${icon('file')}Documents</button>
+                    <button class="sd-button sd-secondary" type="button" data-sd-tab-switch="homework">${icon('task')}Devoir</button>
+                    ${quizAction}
+                </div>
             </article>`;
         }).join('');
+        const lockedCards = lockedCourses.map((course) => `<article class="sd-card sd-course-locked">
+            <div class="sd-card-row">
+                <span class="sd-card-icon">${icon('book')}</span>
+                <div class="sd-card-copy"><h3>${escapeHtml(course.name)}</h3><p>${escapeHtml(course.description)}</p></div>
+                <span class="sd-chip">${icon('lock')}Premium</span>
+            </div>
+        </article>`).join('');
+        return `${accessForm}
+            ${activeCards ? `<h3 class="sd-section-title">Mes formations</h3>${activeCards}` : '<p class="sd-empty">Aucune formation n’est encore accessible à votre compte.</p>'}
+            ${lockedCards ? `<h3 class="sd-section-title">Autres formations disponibles</h3>${lockedCards}` : ''}
+            ${renderLiveCard()}`;
+    }
+
+    function renderLiveCard() {
+        return `<article class="sd-live-card">
+            <div class="sd-live-date"><strong>•</strong><span>DIRECT</span></div>
+            <div class="sd-live-copy"><h3>Prochaine session en direct</h3><p>Horaire communiqué prochainement</p></div>
+            <span class="sd-chip sd-live-badge">Bientôt en direct</span>
+            <button class="sd-button sd-live-button" type="button" disabled>${icon('play')}Rejoindre</button>
+        </article>`;
     }
 
     function renderHomework() {
@@ -240,60 +343,119 @@
         if (!accessibleCourses.length) {
             return '<p class="sd-empty">Aucune formation accessible n’est associée à votre compte.</p>';
         }
+        const tasks = Array.isArray(dashboard.homeworkTasks) ? dashboard.homeworkTasks : [];
+        const submittedTaskIds = new Set((dashboard.assignments || []).map((assignment) => assignment.taskId).filter(Boolean));
+        const taskCards = tasks.map((task) => {
+            const course = courses.find((item) => item.id === task.courseId);
+            if (!course || !authorized.has(course.id)) return '';
+            const submitted = submittedTaskIds.has(task.id);
+            return `<article class="sd-card sd-homework-card">
+                <div class="sd-card-row">
+                    <span class="sd-card-icon">${icon('task')}</span>
+                    <div class="sd-card-copy">
+                        <h3>${escapeHtml(task.title)}</h3>
+                        <p>${escapeHtml(course.name)} · À rendre avant le ${escapeHtml(formatDeadline(task.dueAt))}</p>
+                        <p>${escapeHtml(task.instructions || '')}</p>
+                    </div>
+                    <span class="sd-chip ${submitted ? 'sd-active' : 'sd-due-badge'}">${submitted ? 'Remis' : 'À rendre'}</span>
+                </div>
+                ${renderAssignmentForm(course, task)}
+            </article>`;
+        }).join('');
         const assignmentItems = (dashboard.assignments || []).map((assignment) =>
             `<article class="sd-card sd-card-row">
                 <span class="sd-card-icon">${icon('file')}</span>
                 <div class="sd-card-copy">
                     <h3>${escapeHtml(assignment.fileName)}</h3>
-                    <p>${escapeHtml(courses.find((course) => course.id === assignment.courseId)?.name || assignment.courseId)} · Déposé le ${escapeHtml(new Date(assignment.createdAt).toLocaleDateString('fr-FR'))}</p>
-                    <p class="sd-deadline">Date limite : ${escapeHtml(formatDeadline(assignment.dueAt || dashboard.deadlines?.[assignment.courseId]))}</p>
+                    <p>${escapeHtml(assignment.taskTitle || courses.find((course) => course.id === assignment.courseId)?.name || assignment.courseId)} · Déposé le ${escapeHtml(formatDeadline(assignment.createdAt))}</p>
+                    <p class="sd-deadline">Échéance : ${escapeHtml(formatDeadline(assignment.dueAt))}</p>
                 </div>
                 <button class="sd-button sd-secondary" type="button" data-sd-assignment="${escapeHtml(assignment.id)}" data-sd-filename="${escapeHtml(assignment.fileName)}">${icon('download')}Télécharger</button>
             </article>`
         ).join('');
-        const forms = accessibleCourses.map((course) =>
-            `<form class="sd-card" data-sd-upload="${course.id}">
-                <div class="sd-card-row">
-                    <span class="sd-card-icon">${icon('task')}</span>
-                    <div class="sd-card-copy">
-                        <h3>${escapeHtml(course.name)}</h3>
-                        <p>Date limite : ${escapeHtml(formatDeadline(dashboard.deadlines?.[course.id]))}</p>
-                        <p>PDF, Word, Excel, ZIP, image ou MP4 · 20 Mo maximum</p>
-                    </div>
-                </div>
+        const coursesWithoutTasks = accessibleCourses
+            .filter((course) => !tasks.some((task) => task.courseId === course.id))
+            .map((course) => `<article class="sd-card sd-homework-card">
+                <div class="sd-card-row"><span class="sd-card-icon">${icon('task')}</span><div class="sd-card-copy"><h3>${escapeHtml(course.name)}</h3><p>Aucun devoir planifié pour le moment.</p></div></div>
+                ${renderAssignmentForm(course)}
+            </article>`).join('');
+        const emptyTasks = !tasks.length ? '<p class="sd-empty">Aucun devoir planifié pour le moment.</p>' : '';
+        return `${emptyTasks}${taskCards}${coursesWithoutTasks}${assignmentItems}${renderLiveCard()}`;
+    }
+
+    function renderAssignmentForm(course, task = null) {
+        return `<form class="sd-assignment-form" data-sd-upload="${escapeHtml(course.id)}" ${task ? `data-sd-task-id="${escapeHtml(task.id)}"` : ''}>
+            <label class="sd-file-drop">
+                ${icon('upload')}
+                <span class="sd-file-name">Déposer ou choisir un fichier</span>
                 <input class="sd-file-input" type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.mp4" required>
-                <div class="sd-actions"><button class="sd-button" type="submit">${icon('upload')}Envoyer le devoir</button></div>
-            </form>`
-        ).join('');
-        return `${assignmentItems}${forms}`;
+            </label>
+            <div class="sd-assignment-footer">
+                <span>PDF, Word, Excel, ZIP, image ou MP4 · 20 Mo maximum</span>
+                <button class="sd-button" type="submit">${icon('upload')}Envoyer</button>
+            </div>
+        </form>`;
     }
 
     function renderDocuments() {
         const authorized = courseAccessIds();
-        const accessibleCourses = courses.filter((course) => authorized.has(course.id));
-        if (!accessibleCourses.length) {
-            return '<p class="sd-empty">Aucun document : votre compte n’a pas d’accès actif aux formations.</p>';
-        }
-        return accessibleCourses.map((course) =>
-            `<article class="sd-card sd-card-row">
+        const documents = new Map((Array.isArray(dashboard.documents) ? dashboard.documents : [])
+            .map((document) => [document.courseId, document]));
+        return courses.map((course) => {
+            const document = documents.get(course.id);
+            const canDownload = authorized.has(course.id) && document?.available;
+            const status = !authorized.has(course.id)
+                ? `<span class="sd-chip">${icon('lock')}Bloqué</span>`
+                : canDownload
+                    ? `<button class="sd-button sd-secondary" type="button" data-sd-document="${escapeHtml(course.id)}">${icon('download')}Télécharger</button>`
+                    : '<span class="sd-chip">Indisponible</span>';
+            const size = document?.size ? ` · ${escapeHtml(formatFileSize(document.size))}` : '';
+            return `<article class="sd-card sd-card-row sd-document-card">
                 <span class="sd-card-icon">${icon('file')}</span>
-                <div class="sd-card-copy"><h3>${escapeHtml(course.doc)}</h3><p>${escapeHtml(course.name)} · accès vérifié au téléchargement</p></div>
-                <button class="sd-button sd-secondary" type="button" data-sd-document="${course.id}">${icon('download')}Télécharger</button>
-            </article>`
-        ).join('');
+                <div class="sd-card-copy">
+                    <h3>${escapeHtml(document?.fileName || `Document ${course.name}`)}</h3>
+                    <p>${escapeHtml(course.name)}${document?.available ? ` · PDF${size}` : ''}</p>
+                </div>
+                ${status}
+            </article>`;
+        }).join('');
     }
 
     function renderQuizzes() {
-        const authorized = courseAccessIds();
-        return courses.map((course) =>
-            `<article class="sd-card sd-card-row">
+        const quizStates = new Map((Array.isArray(quizDashboard?.quizzes) ? quizDashboard.quizzes : [])
+            .map((quiz) => [quiz.courseId, quiz]));
+        return courses.map((course) => {
+            const quiz = quizStates.get(course.id);
+            const allowed = Boolean(quiz?.authorized && quiz?.canStart);
+            let state;
+            let action;
+            if (quizDashboardUnavailable) {
+                state = 'État du quiz momentanément indisponible.';
+                action = '<span class="sd-chip">Indisponible</span>';
+            } else if (quiz?.result) {
+                state = `${quiz.result.passed ? 'Terminé · réussi' : 'Terminé · à améliorer'} · ${quiz.result.score}/${quiz.result.total} (${quiz.result.percentage} %)`;
+                action = allowed
+                    ? `<a class="sd-button" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('play')}Repasser le quiz</a>`
+                    : `<span class="sd-chip">${icon('lock')}Bloqué</span>`;
+            } else if (quiz?.authorized && quiz.available) {
+                state = 'À passer';
+                action = `<a class="sd-button" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('play')}Passer le quiz</a>`;
+            } else if (quiz?.authorized) {
+                state = 'Quiz bientôt disponible';
+                action = '<span class="sd-chip">En préparation</span>';
+            } else if (quizDashboard) {
+                state = 'Formation verrouillée';
+                action = `<span class="sd-chip">${icon('lock')}Bloqué</span>`;
+            } else {
+                state = 'Vérification de l’accès…';
+                action = '<span class="sd-chip">Vérification…</span>';
+            }
+            return `<article class="sd-card sd-card-row sd-quiz-card">
                 <span class="sd-card-icon">${icon('quiz')}</span>
-                <div class="sd-card-copy"><h3>Quiz · ${escapeHtml(course.name)}</h3><p>${authorized.has(course.id) ? 'Formation vérifiée par le serveur' : 'Accès requis'}</p></div>
-                ${authorized.has(course.id)
-                    ? `<a class="sd-button" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('play')}Commencer</a>`
-                    : `<span class="sd-chip">${icon('lock')}Bloqué</span>`}
-            </article>`
-        ).join('');
+                <div class="sd-card-copy"><h3>Quiz ${escapeHtml(course.name)}</h3><p>${escapeHtml(state)}</p></div>
+                ${action}
+            </article>`;
+        }).join('');
     }
 
     function render() {
@@ -314,6 +476,34 @@
         panel.innerHTML = views[activeTab]();
     }
 
+    async function loadQuizDashboard() {
+        const tokenHeaders = authHeaders();
+        if (!tokenHeaders.Authorization) {
+            quizDashboard = null;
+            quizDashboardUnavailable = true;
+            if (dashboard) render();
+            return;
+        }
+        try {
+            const response = await fetch(`${quizApiBase}/api/quiz/dashboard`, {
+                credentials: 'include',
+                headers: { Accept: 'application/json', ...tokenHeaders }
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.success || !Array.isArray(data.quizzes)) {
+                const error = new Error(data.message || '');
+                error.status = response.status;
+                throw error;
+            }
+            quizDashboard = data;
+            quizDashboardUnavailable = false;
+        } catch (error) {
+            quizDashboard = null;
+            quizDashboardUnavailable = true;
+        }
+        if (dashboard) render();
+    }
+
     async function loadDashboard() {
         setStatus('Chargement de votre espace…');
         try {
@@ -328,12 +518,15 @@
                 : Array.from(displayName)[0].toLocaleUpperCase();
             render();
             setStatus('');
+            loadQuizDashboard();
         } catch (error) {
             dashboard = null;
+            title.textContent = 'Compte étudiant';
+            avatar.textContent = 'É';
+            quizDashboard = null;
+            quizDashboardUnavailable = true;
             render();
-            const message = error?.status === 401
-                ? 'Connectez-vous à votre compte pour accéder à votre espace étudiant.'
-                : 'Connexion momentanément indisponible. Réessayez.';
+            const message = userFacingError(error);
             const emptyMessage = panel.querySelector('.sd-empty');
             if (emptyMessage) emptyMessage.textContent = message;
             setStatus('');
@@ -349,6 +542,10 @@
         loadDashboard();
     }
 
+    window.addEventListener('focus', () => {
+        if (document.body.classList.contains('sd-open')) loadDashboard();
+    });
+
     function closeDrawer() {
         document.body.classList.remove('sd-open');
         drawer.setAttribute('aria-hidden', 'true');
@@ -359,7 +556,7 @@
     function setTheme(theme) {
         const normalizedTheme = theme === 'dark' ? 'dark' : 'light';
         document.body.dataset.courseTheme = normalizedTheme;
-        drawer.dataset.theme = theme;
+        drawer.dataset.theme = normalizedTheme;
         const isDark = normalizedTheme === 'dark';
         themeButton.innerHTML = icon(isDark ? 'sun' : 'moon');
         themeButton.setAttribute('aria-label', isDark ? 'Activer le mode clair' : 'Activer le mode sombre');
@@ -377,7 +574,8 @@
     }
 
     async function submitUnlock(form) {
-        const course = courses.find((item) => item.id === form.dataset.sdUnlock);
+        const courseId = form.querySelector('select[name="courseId"]')?.value || form.dataset.sdUnlock;
+        const course = courses.find((item) => item.id === courseId);
         if (!course) return;
         setBusy(form, true);
         setStatus('Vérification du code auprès du serveur…');
@@ -417,6 +615,8 @@
         }
         const body = new FormData();
         body.append('courseId', form.dataset.sdUpload);
+        const taskId = form.dataset.sdTaskId;
+        if (taskId) body.append('taskId', taskId);
         body.append('file', file, file.name);
         setBusy(form, true);
         setStatus('Envoi du devoir au serveur…');
@@ -466,6 +666,14 @@
         setStatus('');
     });
     panel.addEventListener('click', async (event) => {
+        const tabSwitch = event.target.closest('[data-sd-tab-switch]');
+        if (tabSwitch) {
+            activeTab = tabSwitch.dataset.sdTabSwitch;
+            render();
+            setStatus('');
+            tabsElement.querySelector(`[data-sd-tab="${activeTab}"]`)?.focus();
+            return;
+        }
         const continueButton = event.target.closest('[data-sd-continue]');
         if (continueButton) {
             const course = courses.find((item) => item.id === continueButton.dataset.sdContinue);
@@ -484,10 +692,11 @@
             documentButton.disabled = true;
             setStatus('Téléchargement du document…');
             try {
-                await downloadFile(`/student/documents/${encodeURIComponent(course.id)}`, course.doc);
+                const documentInfo = (dashboard?.documents || []).find((item) => item.courseId === course.id);
+                await downloadFile(`/student/documents/${encodeURIComponent(course.id)}`, documentInfo?.fileName || `Document-${course.id}.pdf`);
                 setStatus('');
             } catch (error) {
-                setStatus(userFacingError(error), true);
+                setStatus(userFacingError(error, 'Ce document n’est pas disponible pour le moment.'), true);
             } finally {
                 documentButton.disabled = false;
             }
@@ -504,6 +713,22 @@
             } finally {
                 assignmentButton.disabled = false;
             }
+            return;
+        }
+        const certificateButton = event.target.closest('[data-sd-certificate]');
+        if (certificateButton) {
+            certificateButton.disabled = true;
+            try {
+                await downloadFile(
+                    `/student/certificates/${encodeURIComponent(certificateButton.dataset.sdCertificate)}/download`,
+                    'certificat.pdf'
+                );
+                setStatus('');
+            } catch (error) {
+                setStatus(userFacingError(error), true);
+            } finally {
+                certificateButton.disabled = false;
+            }
         }
     });
     panel.addEventListener('change', (event) => {
@@ -514,6 +739,8 @@
             input.value = '';
             setStatus(validationError, true);
         } else {
+            const fileName = input.closest('.sd-file-drop')?.querySelector('.sd-file-name');
+            if (fileName) fileName.textContent = input.files[0].name;
             setStatus('');
         }
     });
@@ -532,7 +759,7 @@
             return;
         }
         if (event.key === 'Tab') {
-            const focusable = Array.from(drawer.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled)'))
+            const focusable = Array.from(drawer.querySelectorAll('button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled)'))
                 .filter((element) => element.offsetParent !== null);
             if (!focusable.length) return;
             const first = focusable[0];
