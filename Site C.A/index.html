@@ -1,25 +1,30 @@
 <!DOCTYPE html>
 <html lang="fr">
+
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <title>COMPETENCE ACADEMY</title>
-  <meta name="description" content="Competence Academy propose des formations professionnelles pratiques en informatique, graphisme, photographie, vidéographie et réseaux à Arcahaie, Haïti.">
-  <meta name="keywords" content="Competence Academy, formation professionnelle Haïti, cours informatique Arcahaie, photographie, vidéographie, graphisme, réseaux informatiques">
-  <meta name="author" content="Competence Academy">
-  <meta name="robots" content="index, follow">
-  <link rel="canonical" href="https://competenceacademy.netlify.app/">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Competence Academy">
-  <meta property="og:title" content="Competence Academy | Formation professionnelle en Haïti">
-  <meta property="og:description" content="Développez des compétences professionnelles pratiques avec Competence Academy à Arcahaie, Haïti.">
-  <meta property="og:url" content="https://competenceacademy.netlify.app/">
-  <meta property="og:image" content="https://competenceacademy.netlify.app/Logo.png">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Competence Academy | Formation professionnelle en Haïti">
-  <meta name="twitter:description" content="Formations professionnelles pratiques en informatique, création et métiers techniques.">
-  <meta name="twitter:image" content="https://competenceacademy.netlify.app/Logo.png">
-  <script type="application/ld+json">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>COMPETENCE ACADEMY</title>
+    <meta name="description"
+        content="Competence Academy propose des formations professionnelles pratiques en informatique, graphisme, photographie, vidéographie et réseaux à Arcahaie, Haïti.">
+    <meta name="keywords"
+        content="Competence Academy, formation professionnelle Haïti, cours informatique Arcahaie, photographie, vidéographie, graphisme, réseaux informatiques">
+    <meta name="author" content="Competence Academy">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://competenceacademy.netlify.app/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Competence Academy">
+    <meta property="og:title" content="Competence Academy | Formation professionnelle en Haïti">
+    <meta property="og:description"
+        content="Développez des compétences professionnelles pratiques avec Competence Academy à Arcahaie, Haïti.">
+    <meta property="og:url" content="https://competenceacademy.netlify.app/">
+    <meta property="og:image" content="https://competenceacademy.netlify.app/Logo.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Competence Academy | Formation professionnelle en Haïti">
+    <meta name="twitter:description"
+        content="Formations professionnelles pratiques en informatique, création et métiers techniques.">
+    <meta name="twitter:image" content="https://competenceacademy.netlify.app/Logo.png">
+    <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
@@ -41,758 +46,822 @@
     ]
   }
   </script>
-  <link rel="stylesheet" href="style.css?v=20261215-about-background">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=20261218-splash-reference">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-<link rel="manifest" href="manifest.json">
-<link rel="icon" type="image/png" sizes="any" href="Logo.png">
-<link rel="apple-touch-icon" href="Logo.png">
-<meta name="theme-color" content="#0056b3">
-<script>
-  try {
-    const savedHomeTheme = localStorage.getItem('ca-home-theme');
-    document.documentElement.dataset.theme = savedHomeTheme === 'dark' ? 'dark' : 'light';
-  } catch (error) {
-    document.documentElement.dataset.theme = 'light';
-    console.warn('Impossible de restaurer le thème enregistré.', error);
-  }
-</script>
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-        .then(registration => {
-          let refreshing = false;
-
-          registration.addEventListener('updatefound', () => {
-            const newWorker = registration.installing;
-            if (!newWorker) return;
-
-            newWorker.addEventListener('statechange', () => {
-              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                newWorker.postMessage({ type: 'SKIP_WAITING' });
-              }
-            });
-          });
-
-          navigator.serviceWorker.addEventListener('controllerchange', () => {
-            if (refreshing) return;
-            refreshing = true;
-            window.location.reload();
-          });
-
-          const isInstalledPwa = window.matchMedia('(display-mode: standalone)').matches
-            || window.navigator.standalone === true;
-          const updateCheckInterval = isInstalledPwa ? 1000 : 60 * 1000;
-          let updateCheckRunning = false;
-          const checkForUpdate = async () => {
-            if (updateCheckRunning || document.visibilityState === 'hidden') return;
-            updateCheckRunning = true;
-            try {
-              await registration.update();
-            } catch (error) {
-              console.error('Échec de la vérification de mise à jour :', error);
-            } finally {
-              updateCheckRunning = false;
-            }
-          };
-          checkForUpdate();
-          setInterval(checkForUpdate, updateCheckInterval);
-          setupPushNotifications(registration);
-        })
-        .catch(err => console.error('Échec de l’enregistrement du Service Worker :', err));
-    });
-  }
-</script>
-
-<script>
-  const PUSH_API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-    ? 'http://localhost:5000/api'
-    : 'https://site-competence-academy-backend.onrender.com/api';
-
-  async function setupPushNotifications(registration) {
-    if (!('PushManager' in window) || !('Notification' in window)) return;
-    if (Notification.permission === 'denied') return;
-    const notificationPromptKey = 'competence_academy_notification_prompt_seen';
-    if (Notification.permission === 'granted') {
-      localStorage.setItem(notificationPromptKey, '1');
-      return;
-    }
-    if (localStorage.getItem(notificationPromptKey) === '1') return;
-
-    const button = document.createElement('button');
-    button.id = 'enable-notifications-button';
-    button.type = 'button';
-    localStorage.setItem(notificationPromptKey, '1');
-    button.innerHTML = '<i class="fa-regular fa-bell" aria-hidden="true"></i><span>Activer les notifications</span>';
-    button.addEventListener('click', async () => {
-      button.disabled = true;
-      try {
-        const permission = await Notification.requestPermission();
-        if (permission !== 'granted') {
-          button.remove();
-          return;
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" sizes="any" href="Logo.png">
+    <link rel="apple-touch-icon" href="Logo.png">
+    <meta name="theme-color" content="#0056b3">
+    <script>
+        try {
+            const savedHomeTheme = localStorage.getItem('ca-home-theme');
+            document.documentElement.dataset.theme = savedHomeTheme === 'dark' ? 'dark' : 'light';
+        } catch (error) {
+            document.documentElement.dataset.theme = 'light';
+            console.warn('Impossible de restaurer le thème enregistré.', error);
         }
+    </script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+                    .then(registration => {
+                        let refreshing = false;
 
-        const keyResponse = await fetch(`${PUSH_API_URL}/push/public-key`);
-        if (!keyResponse.ok) throw new Error('Clé de notification indisponible');
-        const { publicKey } = await keyResponse.json();
-        const subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey)
-        });
+                        registration.addEventListener('updatefound', () => {
+                            const newWorker = registration.installing;
+                            if (!newWorker) return;
 
-        const response = await fetch(`${PUSH_API_URL}/push/subscribe`, {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ subscription })
-        });
-        if (!response.ok) throw new Error('Abonnement refusé');
-        button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Notifications activées</span>';
-        setTimeout(() => button.remove(), 2500);
-      } catch (error) {
-        console.error('Erreur notifications:', error);
-        button.disabled = false;
-        button.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Réessayer les notifications</span>';
-      }
-    });
-    document.body.appendChild(button);
-  }
+                            newWorker.addEventListener('statechange', () => {
+                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                                    newWorker.postMessage({ type: 'SKIP_WAITING' });
+                                }
+                            });
+                        });
 
-  function urlBase64ToUint8Array(value) {
-    const padding = '='.repeat((4 - value.length % 4) % 4);
-    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const rawData = window.atob(base64);
-    return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
-  }
+                        navigator.serviceWorker.addEventListener('controllerchange', () => {
+                            if (refreshing) return;
+                            refreshing = true;
+                            window.location.reload();
+                        });
 
-  let deferredInstallPrompt;
+                        const isInstalledPwa = window.matchMedia('(display-mode: standalone)').matches
+                            || window.navigator.standalone === true;
+                        const updateCheckInterval = isInstalledPwa ? 1000 : 60 * 1000;
+                        let updateCheckRunning = false;
+                        const checkForUpdate = async () => {
+                            if (updateCheckRunning || document.visibilityState === 'hidden') return;
+                            updateCheckRunning = true;
+                            try {
+                                await registration.update();
+                            } catch (error) {
+                                console.error('Échec de la vérification de mise à jour :', error);
+                            } finally {
+                                updateCheckRunning = false;
+                            }
+                        };
+                        checkForUpdate();
+                        setInterval(checkForUpdate, updateCheckInterval);
+                        setupPushNotifications(registration);
+                    })
+                    .catch(err => console.error('Échec de l’enregistrement du Service Worker :', err));
+            });
+        }
+    </script>
 
-  window.addEventListener('beforeinstallprompt', event => {
-    const installPromptKey = 'competence_academy_install_prompt_seen';
-    if (localStorage.getItem(installPromptKey) === '1') return;
-    event.preventDefault();
-    localStorage.setItem(installPromptKey, '1');
-    deferredInstallPrompt = event;
+    <script>
+        const PUSH_API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000/api'
+            : 'https://site-competence-academy-backend.onrender.com/api';
 
-    const installButton = document.createElement('button');
-    installButton.id = 'install-app-button';
-    installButton.type = 'button';
-    installButton.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i><span>Installer l’application</span>';
-    installButton.addEventListener('click', async () => {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      installButton.remove();
-    });
-    document.body.appendChild(installButton);
-  });
+        async function setupPushNotifications(registration) {
+            if (!('PushManager' in window) || !('Notification' in window)) return;
+            if (Notification.permission === 'denied') return;
+            const notificationPromptKey = 'competence_academy_notification_prompt_seen';
+            if (Notification.permission === 'granted') {
+                localStorage.setItem(notificationPromptKey, '1');
+                return;
+            }
+            if (localStorage.getItem(notificationPromptKey) === '1') return;
 
-  window.addEventListener('appinstalled', () => {
-    const installButton = document.getElementById('install-app-button');
-    if (installButton) installButton.remove();
-  });
-</script>
+            const button = document.createElement('button');
+            button.id = 'enable-notifications-button';
+            button.type = 'button';
+            localStorage.setItem(notificationPromptKey, '1');
+            button.innerHTML = '<i class="fa-regular fa-bell" aria-hidden="true"></i><span>Activer les notifications</span>';
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    const permission = await Notification.requestPermission();
+                    if (permission !== 'granted') {
+                        button.remove();
+                        return;
+                    }
 
+                    const keyResponse = await fetch(`${PUSH_API_URL}/push/public-key`);
+                    if (!keyResponse.ok) throw new Error('Clé de notification indisponible');
+                    const { publicKey } = await keyResponse.json();
+                    const subscription = await registration.pushManager.subscribe({
+                        userVisibleOnly: true,
+                        applicationServerKey: urlBase64ToUint8Array(publicKey)
+                    });
 
-<!-- Ekran Chajman / Splash Screen Style Samsung Good Lock -->
-<div id="splash-screen" class="goodlock-splash">
-    <div class="splash-content">
-        <div class="splash-card">
-            <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
-        </div>
-        <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
-        <div class="splash-loader-bar">
-            <div class="splash-loader-progress"></div>
-        </div>
-    </div>
-</div>
-
-<script>
-   window.addEventListener('load', function() {
-    const splash = document.getElementById('splash-screen');
-    setTimeout(() => {
-        splash.classList.add('hide');
-    }, 1200);
-});
-</script>
-
-
-
-  
-  <script>
-  function ouvrirPDF(file){
-    window.open(file, "_blank");
-  }
-
-  function applyHomeTheme(theme, persist) {
-    const nextTheme = theme === "dark" ? "dark" : "light";
-    document.documentElement.dataset.theme = nextTheme;
-    const toggle = document.getElementById("theme-toggle");
-    const icon = toggle && toggle.querySelector("i");
-    const label = nextTheme === "dark" ? "Passer au mode clair" : "Passer au mode sombre";
-
-    if (toggle) {
-      toggle.setAttribute("aria-label", label);
-      toggle.setAttribute("aria-pressed", String(nextTheme === "dark"));
-      toggle.title = label;
-    }
-    if (icon) {
-      icon.classList.toggle("fa-sun", nextTheme === "dark");
-      icon.classList.toggle("fa-moon", nextTheme !== "dark");
-    }
-
-    if (persist) {
-      try {
-        localStorage.setItem("ca-home-theme", nextTheme);
-      } catch (error) {
-        console.warn("Impossible d’enregistrer le thème choisi.", error);
-      }
-    }
-  }
-
-  function toggleHomeTheme() {
-    applyHomeTheme(document.documentElement.dataset.theme !== "dark" ? "dark" : "light", true);
-  }
-
-  function setMenuOpen(isOpen) {
-    const navLinks = document.getElementById("nav-links");
-    const menuButton = document.getElementById("menu-btn");
-    if (!navLinks || !menuButton) return;
-
-    navLinks.classList.toggle("active", isOpen);
-    menuButton.setAttribute("aria-expanded", String(isOpen));
-    menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
-    menuButton.innerHTML = isOpen
-      ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
-      : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
-  }
-
-  function toggleMenu() {
-    const navLinks = document.getElementById("nav-links");
-    setMenuOpen(!navLinks?.classList.contains("active"));
-  }
-
-  document.addEventListener("DOMContentLoaded", function() {
-    applyHomeTheme(document.documentElement.dataset.theme, false);
-    const themeToggle = document.getElementById("theme-toggle");
-    if (themeToggle) themeToggle.addEventListener("click", toggleHomeTheme);
-    const menuButton = document.getElementById("menu-btn");
-    const navLinks = document.getElementById("nav-links");
-    if (menuButton) menuButton.addEventListener("click", toggleMenu);
-    if (navLinks) {
-      navLinks.addEventListener("click", (event) => {
-        if (event.target.closest("a")) setMenuOpen(false);
-      });
-    }
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") setMenuOpen(false);
-    });
-  });
-
-  async function envoyerFormulaire(event) {
-    event.preventDefault();
-    const form = document.getElementById('contact-form');
-    const submitButton = form.querySelector('.submit-btn');
-    const successMsg = document.getElementById('form-success-msg');
-    const apiUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? 'http://localhost:5000/api/contact'
-      : 'https://site-competence-academy-backend.onrender.com/api/contact';
-
-    submitButton.disabled = true;
-    submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
-    successMsg.className = 'success-message';
-    successMsg.style.display = 'none';
-
-    try {
-      const response = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: document.getElementById('form-name').value,
-          email: document.getElementById('form-email').value,
-          message: document.getElementById('form-message').value
-        })
-      });
-      if (!response.ok) {
-        throw new Error(`Le serveur n’a pas pu envoyer votre message (HTTP ${response.status}).`);
-      }
-      if (!response.headers.get('content-type')?.includes('application/json')) {
-        throw new Error('Le serveur a renvoyé une réponse invalide. Veuillez réessayer plus tard.');
-      }
-      const result = await response.json();
-      if (result.success !== true) throw new Error(result.message || 'Échec de l’envoi.');
-      successMsg.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${result.message}`;
-      successMsg.style.display = 'flex';
-      form.reset();
-    } catch (error) {
-      successMsg.className = 'success-message error-message';
-      successMsg.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${error.message}`;
-      successMsg.style.display = 'flex';
-    } finally {
-      submitButton.disabled = false;
-      submitButton.innerHTML = 'Envoyer le message <i class="fa-solid fa-paper-plane"></i>';
-    }
-}
-
-// Tann paj la fin chaje nèt anvan li kouri
-document.addEventListener("DOMContentLoaded", function () {
-    
-    // Seleksyone tout bouton kesyon yo
-    const questions = document.querySelectorAll(".faq-question");
-
-    questions.forEach(question => {
-        question.addEventListener("click", function () {
-            // Jwenn bwat paran an (faq-item)
-            const item = this.parentElement;
-
-            // SIW VLE LOUVRI YON SÈL KESYON ALAFWA (Akòdeyon nòmal):
-            // Retire klas 'active' sou lòt b bwat yo epi kache repons yo
-            document.querySelectorAll(".faq-item").forEach(otherItem => {
-                if (otherItem !== item) {
-                    otherItem.classList.remove("active");
-                    const otherAnswer = otherItem.querySelector(".faq-answer");
-                    if (otherAnswer) otherAnswer.style.display = "none";
+                    const response = await fetch(`${PUSH_API_URL}/push/subscribe`, {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ subscription })
+                    });
+                    if (!response.ok) throw new Error('Abonnement refusé');
+                    button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Notifications activées</span>';
+                    setTimeout(() => button.remove(), 2500);
+                } catch (error) {
+                    console.error('Erreur notifications:', error);
+                    button.disabled = false;
+                    button.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Réessayer les notifications</span>';
                 }
             });
+            document.body.appendChild(button);
+        }
 
-            // Active oubyen désactive bwat kote moun nan klike la a
-            item.classList.toggle("active");
-            
-            // Jwenn repons ki anndan bwat sa a parèy la
-            const answer = item.querySelector(".faq-answer");
+        function urlBase64ToUint8Array(value) {
+            const padding = '='.repeat((4 - value.length % 4) % 4);
+            const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+            const rawData = window.atob(base64);
+            return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
+        }
 
-            if (item.classList.contains("active")) {
-                answer.style.display = "block"; // Montre repons lan
-            } else {
-                answer.style.display = "none";  // Kache repons lan
-            }
+        let deferredInstallPrompt;
+
+        window.addEventListener('beforeinstallprompt', event => {
+            const installPromptKey = 'competence_academy_install_prompt_seen';
+            if (localStorage.getItem(installPromptKey) === '1') return;
+            event.preventDefault();
+            localStorage.setItem(installPromptKey, '1');
+            deferredInstallPrompt = event;
+
+            const installButton = document.createElement('button');
+            installButton.id = 'install-app-button';
+            installButton.type = 'button';
+            installButton.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i><span>Installer l’application</span>';
+            installButton.addEventListener('click', async () => {
+                if (!deferredInstallPrompt) return;
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice;
+                deferredInstallPrompt = null;
+                installButton.remove();
+            });
+            document.body.appendChild(installButton);
         });
-    });
-    
-});
 
-document.addEventListener("DOMContentLoaded", () => {
-    const statsSection = document.querySelector('.stats-section');
-    const counters = document.querySelectorAll('.stat-number');
+        window.addEventListener('appinstalled', () => {
+            const installButton = document.getElementById('install-app-button');
+            if (installButton) installButton.remove();
+        });
+    </script>
 
-    // Fonksyon k ap fè chif yo konte a
-    const startCounting = (counter) => {
-        const target = +counter.getAttribute('data-target');
-        let count = 0;
-        const duration = 1500; // Tan animasyon an ap dire (1.5 segond)
-        const startTime = performance.now();
 
-        const updateCount = (currentTime) => {
-            const elapsedTime = currentTime - startTime;
-            const progress = Math.min(elapsedTime / duration, 1); // fòse l bloke nan 1 max
+    <!-- Ekran Chajman / Splash Screen Style Samsung Good Lock -->
+    <div id="splash-screen" class="goodlock-splash">
+        <div class="splash-content">
+            <div class="splash-card">
+                <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
+            </div>
+            <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
+            <div class="splash-loader-bar">
+                <div class="splash-loader-progress"></div>
+            </div>
+        </div>
+    </div>
 
-            // Efè akselerasyon dous (Ease-Out)
-            const easeOutProgress = 1 - Math.pow(1 - progress, 3);
-            
-            count = easeOutProgress * target;
-            counter.innerText = Math.ceil(count) + "+";
+    <script>
+        window.addEventListener('load', function () {
+            const splash = document.getElementById('splash-screen');
+            setTimeout(() => {
+                splash.classList.add('hide');
+            }, 1200);
+        });
+    </script>
 
-            if (progress < 1) {
-                requestAnimationFrame(updateCount);
-            } else {
-                counter.innerText = target + "+"; // Garanti chif final la egzak
+
+
+
+    <script>
+        function applyHomeTheme(theme, persist) {
+            const nextTheme = theme === "dark" ? "dark" : "light";
+            document.documentElement.dataset.theme = nextTheme;
+            const toggle = document.getElementById("theme-toggle");
+            const icon = toggle && toggle.querySelector("i");
+            const label = nextTheme === "dark" ? "Passer au mode clair" : "Passer au mode sombre";
+
+            if (toggle) {
+                toggle.setAttribute("aria-label", label);
+                toggle.setAttribute("aria-pressed", String(nextTheme === "dark"));
+                toggle.title = label;
             }
-        };
+            if (icon) {
+                icon.classList.toggle("fa-sun", nextTheme === "dark");
+                icon.classList.toggle("fa-moon", nextTheme !== "dark");
+            }
 
-        requestAnimationFrame(updateCount);
-    };
+            if (persist) {
+                try {
+                    localStorage.setItem("ca-home-theme", nextTheme);
+                } catch (error) {
+                    console.warn("Impossible d’enregistrer le thème choisi.", error);
+                }
+            }
+        }
 
-    // Obsèvatè k ap siveye lè moun nan rive sou seksyon an (pa klike oswa pa skwòl)
-    const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => {
-            // Depi moun nan rive sou seksyon an
-            if (entry.isIntersecting) {
-                counters.forEach(counter => {
-                    counter.innerText = "0+"; // Reset chif la nan zewo anvan l kòmanse
-                    startCounting(counter);   // Deklanche kontè a
+        function toggleHomeTheme() {
+            applyHomeTheme(document.documentElement.dataset.theme !== "dark" ? "dark" : "light", true);
+        }
+
+        function setMenuOpen(isOpen) {
+            const navLinks = document.getElementById("nav-links");
+            const menuButton = document.getElementById("menu-btn");
+            if (!navLinks || !menuButton) return;
+
+            navLinks.classList.toggle("active", isOpen);
+            menuButton.setAttribute("aria-expanded", String(isOpen));
+            menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+            menuButton.innerHTML = isOpen
+                ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
+                : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        }
+
+        function toggleMenu() {
+            const navLinks = document.getElementById("nav-links");
+            setMenuOpen(!navLinks?.classList.contains("active"));
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            applyHomeTheme(document.documentElement.dataset.theme, false);
+            const themeToggle = document.getElementById("theme-toggle");
+            if (themeToggle) themeToggle.addEventListener("click", toggleHomeTheme);
+            const menuButton = document.getElementById("menu-btn");
+            const navLinks = document.getElementById("nav-links");
+            if (menuButton) menuButton.addEventListener("click", toggleMenu);
+            if (navLinks) {
+                navLinks.addEventListener("click", (event) => {
+                    if (event.target.closest("a")) setMenuOpen(false);
                 });
             }
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") setMenuOpen(false);
+            });
         });
-    }, {
-        threshold: 0.2 // Deklanche depi 20% nan bann nan vizib sou ekran an
-    });
 
-    // Lanse obsèvatè a sou gwo seksyon statistik la
-    if (statsSection) {
-        observer.observe(statsSection);
-    }
-});
+        async function envoyerFormulaire(event) {
+            event.preventDefault();
+            const form = document.getElementById('contact-form');
+            const submitButton = form.querySelector('.submit-btn');
+            const successMsg = document.getElementById('form-success-msg');
+            const apiUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+                ? 'http://localhost:5000/api/contact'
+                : 'https://site-competence-academy-backend.onrender.com/api/contact';
 
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
+            successMsg.className = 'success-message';
+            successMsg.style.display = 'none';
 
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: document.getElementById('form-name').value,
+                        email: document.getElementById('form-email').value,
+                        message: document.getElementById('form-message').value
+                    })
+                });
+                if (!response.ok) {
+                    throw new Error(`Le serveur n’a pas pu envoyer votre message (HTTP ${response.status}).`);
+                }
+                if (!response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Le serveur a renvoyé une réponse invalide. Veuillez réessayer plus tard.');
+                }
+                const result = await response.json();
+                if (result.success !== true) throw new Error(result.message || 'Échec de l’envoi.');
+                successMsg.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${result.message}`;
+                successMsg.style.display = 'flex';
+                form.reset();
+            } catch (error) {
+                successMsg.className = 'success-message error-message';
+                successMsg.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${error.message}`;
+                successMsg.style.display = 'flex';
+            } finally {
+                submitButton.disabled = false;
+                submitButton.innerHTML = 'Envoyer le message <i class="fa-solid fa-paper-plane"></i>';
+            }
+        }
 
+        // Tann paj la fin chaje nèt anvan li kouri
+        document.addEventListener("DOMContentLoaded", function () {
 
+            // Seleksyone tout bouton kesyon yo
+            const questions = document.querySelectorAll(".faq-question");
 
+            questions.forEach(question => {
+                question.addEventListener("click", function () {
+                    // Jwenn bwat paran an (faq-item)
+                    const item = this.parentElement;
 
+                    // SIW VLE LOUVRI YON SÈL KESYON ALAFWA (Akòdeyon nòmal):
+                    // Retire klas 'active' sou lòt b bwat yo epi kache repons yo
+                    document.querySelectorAll(".faq-item").forEach(otherItem => {
+                        if (otherItem !== item) {
+                            otherItem.classList.remove("active");
+                            const otherAnswer = otherItem.querySelector(".faq-answer");
+                            if (otherAnswer) otherAnswer.style.display = "none";
+                        }
+                    });
 
-document.addEventListener("DOMContentLoaded", () => {
-    const slides = document.querySelectorAll('.hero-slider .slide');
-    const progressLine = document.getElementById('progressLine');
-    let currentSlideIndex = 0;
-    const slideInterval = 6000; // 6 segond pou chak foto
+                    // Active oubyen désactive bwat kote moun nan klike la a
+                    item.classList.toggle("active");
 
-    if (slides.length === 0) return;
+                    // Jwenn repons ki anndan bwat sa a parèy la
+                    const answer = item.querySelector(".faq-answer");
 
-    // Fonksyon pou reset epi anime ti liy lan
-    const resetProgressBar = () => {
-        progressLine.style.transition = 'none';
-        progressLine.style.width = '0%';
-        
-        // Fòse navigatè a rekonèt reset la
-        void progressLine.offsetWidth; 
-        
-        // Lanse animasyon liy lan pou 6 segond lan
-        progressLine.style.transition = `width ${slideInterval}ms linear`;
-        progressLine.style.width = '100%';
-    };
+                    if (item.classList.contains("active")) {
+                        answer.style.display = "block"; // Montre repons lan
+                    } else {
+                        answer.style.display = "none";  // Kache repons lan
+                    }
+                });
+            });
 
-    const nextSlide = () => {
-        // 1. Bay ansyen foto a klas 'prev' pou l fè efè disparèt la
-        const previousSlide = slides[currentSlideIndex];
-        previousSlide.classList.remove('active');
-        previousSlide.classList.add('prev');
+        });
 
-        // Netwaye ansyen klas prev yo sou lòt foto yo
-        slides.forEach((slide, index) => {
-            if (index !== currentSlideIndex) {
-                slide.classList.remove('prev');
+        document.addEventListener("DOMContentLoaded", () => {
+            const statsSection = document.querySelector('.stats-section');
+            const counters = document.querySelectorAll('.stat-number');
+
+            // Fonksyon k ap fè chif yo konte a
+            const startCounting = (counter) => {
+                const target = +counter.getAttribute('data-target');
+                let count = 0;
+                const duration = 1500; // Tan animasyon an ap dire (1.5 segond)
+                const startTime = performance.now();
+
+                const updateCount = (currentTime) => {
+                    const elapsedTime = currentTime - startTime;
+                    const progress = Math.min(elapsedTime / duration, 1); // fòse l bloke nan 1 max
+
+                    // Efè akselerasyon dous (Ease-Out)
+                    const easeOutProgress = 1 - Math.pow(1 - progress, 3);
+
+                    count = easeOutProgress * target;
+                    counter.innerText = Math.ceil(count) + "+";
+
+                    if (progress < 1) {
+                        requestAnimationFrame(updateCount);
+                    } else {
+                        counter.innerText = target + "+"; // Garanti chif final la egzak
+                    }
+                };
+
+                requestAnimationFrame(updateCount);
+            };
+
+            // Obsèvatè k ap siveye lè moun nan rive sou seksyon an (pa klike oswa pa skwòl)
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    // Depi moun nan rive sou seksyon an
+                    if (entry.isIntersecting) {
+                        counters.forEach(counter => {
+                            counter.innerText = "0+"; // Reset chif la nan zewo anvan l kòmanse
+                            startCounting(counter);   // Deklanche kontè a
+                        });
+                    }
+                });
+            }, {
+                threshold: 0.2 // Deklanche depi 20% nan bann nan vizib sou ekran an
+            });
+
+            // Lanse obsèvatè a sou gwo seksyon statistik la
+            if (statsSection) {
+                observer.observe(statsSection);
             }
         });
 
-        // 2. Pase nan pwochen foto a
-        currentSlideIndex = (currentSlideIndex + 1) % slides.length;
-        
-        // 3. Aktive nouvo foto a
-        slides[currentSlideIndex].classList.add('active');
-        
-        // 4. Rekòmanse kontè liy lan
-        resetProgressBar();
-    };
-
-    // Lanse premye chajman liy lan
-    resetProgressBar();
-
-    // Lanse bouk otomatik la
-    setInterval(nextSlide, slideInterval);
-});
 
 
 
 
 
-    
-  </script>
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const slides = document.querySelectorAll('.hero-slider .slide');
+            const progressLine = document.getElementById('progressLine');
+            let currentSlideIndex = 0;
+            const slideInterval = 6000; // 6 segond pou chak foto
+
+            if (slides.length === 0) return;
+
+            // Fonksyon pou reset epi anime ti liy lan
+            const resetProgressBar = () => {
+                progressLine.style.transition = 'none';
+                progressLine.style.width = '0%';
+
+                // Fòse navigatè a rekonèt reset la
+                void progressLine.offsetWidth;
+
+                // Lanse animasyon liy lan pou 6 segond lan
+                progressLine.style.transition = `width ${slideInterval}ms linear`;
+                progressLine.style.width = '100%';
+            };
+
+            const nextSlide = () => {
+                // 1. Bay ansyen foto a klas 'prev' pou l fè efè disparèt la
+                const previousSlide = slides[currentSlideIndex];
+                previousSlide.classList.remove('active');
+                previousSlide.classList.add('prev');
+
+                // Netwaye ansyen klas prev yo sou lòt foto yo
+                slides.forEach((slide, index) => {
+                    if (index !== currentSlideIndex) {
+                        slide.classList.remove('prev');
+                    }
+                });
+
+                // 2. Pase nan pwochen foto a
+                currentSlideIndex = (currentSlideIndex + 1) % slides.length;
+
+                // 3. Aktive nouvo foto a
+                slides[currentSlideIndex].classList.add('active');
+
+                // 4. Rekòmanse kontè liy lan
+                resetProgressBar();
+            };
+
+            // Lanse premye chajman liy lan
+            resetProgressBar();
+
+            // Lanse bouk otomatik la
+            setInterval(nextSlide, slideInterval);
+        });
+
+
+
+
+
+
+    </script>
 </head>
 
 <body>
 
-<nav class="navbar" aria-label="Navigation du site">
-  <div class="logo">
-    <img src="Logo.png" alt="Logo Competence Academy">
-  </div>
+    <nav class="navbar" aria-label="Navigation du site">
+        <div class="logo">
+            <img src="Logo.png" alt="Logo Competence Academy">
+        </div>
 
-  <ul class="nav-links" id="nav-links" tabindex="0" aria-label="Navigation principale">
-    <li><a href="#accueil" aria-label="Accueil"><i class="fa-solid fa-house" aria-hidden="true"></i><span>Accueil</span></a></li>
-    <li><a href="#formations" aria-label="Nos cours"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>Nos cours</span></a></li>
-    <li><a href="Cours en Ligne.html" aria-label="Cours en ligne"><i class="fa-solid fa-laptop" aria-hidden="true"></i><span>Cours en ligne</span></a></li>
-    <li><a href="inscription.html" aria-label="Inscription"><i class="fa-solid fa-user-pen" aria-hidden="true"></i><span>Inscription</span></a></li>
-    <li><a href="#Contact" aria-label="Contact"><i class="fa-solid fa-envelope" aria-hidden="true"></i><span>Contact</span></a></li>
-  </ul>
+        <ul class="nav-links" id="nav-links" tabindex="0" aria-label="Navigation principale">
+            <li><a href="#accueil" aria-label="Accueil"><i class="fa-solid fa-house"
+                        aria-hidden="true"></i><span>Accueil</span></a></li>
+            <li><a href="#formations" aria-label="Nos cours"><i class="fa-solid fa-book-open"
+                        aria-hidden="true"></i><span>Nos cours</span></a></li>
+            <li><a href="Cours en Ligne.html" aria-label="Cours en ligne"><i class="fa-solid fa-laptop"
+                        aria-hidden="true"></i><span>Cours en ligne</span></a></li>
+            <li><a href="inscription.html" aria-label="Inscription"><i class="fa-solid fa-user-pen"
+                        aria-hidden="true"></i><span>Inscription</span></a></li>
+            <li><a href="#Contact" aria-label="Contact"><i class="fa-solid fa-envelope"
+                        aria-hidden="true"></i><span>Contact</span></a></li>
+        </ul>
 
-  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Passer au mode sombre" aria-pressed="false" title="Passer au mode sombre">
-    <i class="fa-solid fa-moon" aria-hidden="true"></i>
-  </button>
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Passer au mode sombre"
+            aria-pressed="false" title="Passer au mode sombre">
+            <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        </button>
 
-  <button class="menu-icon" id="menu-btn" type="button" aria-label="Ouvrir le menu" aria-controls="nav-links" aria-expanded="false">
-    <i class="fa-solid fa-bars" aria-hidden="true"></i>
-  </button>
-</nav>
+        <button class="menu-icon" id="menu-btn" type="button" aria-label="Ouvrir le menu" aria-controls="nav-links"
+            aria-expanded="false">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+        </button>
+    </nav>
 
 
-<header class="hero-section" id="accueil">
-    <div class="hero-slider" id="heroSlider">
-        
-        <div class="slide active">
-            <img src="Slider/IMG_5856.jpg" alt="Étudiants de Competence Academy en formation" class="slide-img slide-featured-img">
-            <div class="slide-info">
-                <h2>Formations Pratiques & Professionnelles</h2>
-                <div class="slide-tagline">Apprendre • Pratiquer • Réussir</div>
-                <p>Développez des compétences réelles pour propulser votre avenir.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+    <header class="hero-section" id="accueil">
+        <div class="hero-slider" id="heroSlider">
+
+            <div class="slide active">
+                <img src="Slider/IMG_5856.jpg" alt="Étudiants de Competence Academy en formation"
+                    class="slide-img slide-featured-img">
+                <div class="slide-info">
+                    <h2>Formations Pratiques & Professionnelles</h2>
+                    <div class="slide-tagline">Apprendre • Pratiquer • Réussir</div>
+                    <p>Développez des compétences réelles pour propulser votre avenir.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img src="Slider/IMG_9828.jpg" alt="Étudiants en apprentissage des outils informatiques"
+                    class="slide-img">
+                <div class="slide-info">
+                    <h2>Informatique Bureautique</h2>
+                    <div class="slide-tagline">Maîtriser • Organiser • Progresser</div>
+                    <p>Maîtrisez Word, Excel, PowerPoint et les outils numériques essentiels.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img src="Slider/IMG_9827.jpg" alt="Formation pratique en photographie professionnelle"
+                    class="slide-img">
+                <div class="slide-info">
+                    <h2>Photographie Professionnelle</h2>
+                    <div class="slide-tagline">Observer • Créer • Capturer</div>
+                    <p>Capturez chaque instant avec technique et créativité.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img src="Slider/IMG_9729.jpg" alt="Équipe en tournage vidéo et création de contenu" class="slide-img">
+                <div class="slide-info">
+                    <h2>Vidéographie & Montage Vidéo</h2>
+                    <div class="slide-tagline">Filmer • Raconter • Inspirer</div>
+                    <p>Créez des contenus captivants pour le monde moderne.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="slide">
+                <img src="Slider/IMG_9824.jpg" alt="Création graphique réalisée en formation d'infographie"
+                    class="slide-img">
+                <div class="slide-info">
+                    <h2>Infographie Créative</h2>
+                    <div class="slide-tagline">Imaginer • Concevoir • Innover</div>
+                    <p>Créez des graphismes percutants et engageants pour votre communication.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img src="Slider/IMG_9784.jpg" alt="Communauté des étudiants de Competence Academy" class="slide-img">
+                <div class="slide-info">
+                    <h2>Rejoignez la Famille COMPETENCE ACADEMY</h2>
+                    <div class="slide-tagline">Se former • Grandir • S'épanouir</div>
+                    <p>Inscrivez-vous dès aujourd'hui et développez votre potentiel.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+
+
+        </div>
+
+        <div class="progress-bar-container">
+            <div class="progress-line" id="progressLine"></div>
+        </div>
+        <div class="video-overlay"></div>
+    </header>
+
+    <section class="about-academy" id="a-propos">
+        <div class="about-academy-visual">
+            <img src="Slider/IMG_9721.jpg"
+                alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy">
+            <div class="about-academy-features" aria-label="Nos engagements">
+                <div>
+                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                    <span>Enseignement<br>de qualité</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+                    <span>Recherche et<br>innovation</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                    <span>Épanouissement<br>de l'étudiant</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-handshake-angle" aria-hidden="true"></i>
+                    <span>Engagement<br>social</span>
                 </div>
             </div>
         </div>
+        <div class="about-academy-content">
+            <p class="about-academy-kicker">À propos de l'académie</p>
+            <h2>Une formation pratique pour <span>construire l'avenir</span></h2>
+            <p>Competence Academy accompagne les étudiants, professionnels et entrepreneurs dans le développement de
+                compétences techniques solides, utiles et immédiatement applicables.</p>
+            <p>À travers un encadrement exigeant, des équipements modernes et des projets concrets, nous préparons
+                chaque apprenant à réussir dans un monde professionnel en constante évolution.</p>
+            <a class="about-academy-link" href="En savoir plus sur l'entreprise.html">Lire plus <span
+                    aria-hidden="true">→</span></a>
+        </div>
+    </section>
 
-        <div class="slide">
-            <img src="Slider/IMG_9828.jpg" alt="Étudiants en apprentissage des outils informatiques" class="slide-img">
-            <div class="slide-info">
-                <h2>Informatique Bureautique</h2>
-                <div class="slide-tagline">Maîtriser • Organiser • Progresser</div>
-                <p>Maîtrisez Word, Excel, PowerPoint et les outils numériques essentiels.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+    <section class="vision-section" id="notre-vision">
+        <h2 class="section-title">Révéler le potentiel par le numérique</h2>
+        <p class="section-intro">Notre vision est de rendre les compétences technologiques et créatives accessibles,
+            concrètes et utiles au développement professionnel en Haïti.</p>
+
+        <h3 class="vision-commitments-title">Nos engagements clés</h3>
+        <ul class="vision-commitments">
+            <li><i class="fa-solid fa-laptop-code" aria-hidden="true"></i><span><strong>Apprendre par la
+                        pratique</strong><span>Des exercices et projets concrets pour transformer chaque notion en
+                        savoir-faire.</span></span></li>
+            <li><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span><strong>Suivre les évolutions du
+                        secteur</strong><span>Des parcours ancrés dans les outils et méthodes utilisés
+                        aujourd'hui.</span></span></li>
+            <li><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Ouvrir des
+                        opportunités</strong><span>Un accompagnement qui aide chacun à progresser et à construire son
+                        avenir professionnel.</span></span></li>
+        </ul>
+        <p class="vision-call-to-action">Une pédagogie tournée vers l'autonomie, la confiance et l'insertion
+            professionnelle.</p>
+    </section>
+
+    <!-- Section Cours -->
+    <section class="courses-section" id="formations">
+
+        <div class="courses-header">
+            <h2 class="section-title">Nos Cours</h2>
+            <p class="section-intro">Découvrez nos programmes de formation technique et professionnelle conçus pour
+                propulser vos compétences vers un niveau supérieur. Chaque parcours comprend un apprentissage pratique,
+                un encadrement personnalisé et la délivrance d'un certificat officiel.</p>
+        </div>
+
+        <div class="cards">
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-computer"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Informatique</h3>
+                    <p>Maîtrisez les outils numériques et les fondamentaux de l’informatique.</p>
+                </div>
+                <button type="button" data-course-syllabus="bureautique"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-pen-nib"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Infographie</h3>
+                    <p>Concevez des visuels professionnels et développez votre créativité graphique.</p>
+                </div>
+                <button type="button" data-course-syllabus="design"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Photographie</h3>
+                    <p>Maîtrisez la lumière, le cadrage et la composition d’images de qualité.</p>
+                </div>
+                <button type="button" data-course-syllabus="photographie"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Vidéographie</h3>
+                    <p>Réalisez des vidéos soignées grâce aux techniques essentielles de tournage.</p>
+                </div>
+                <button type="button" data-course-syllabus="videographie"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-film"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Montage Vidéo</h3>
+                    <p>Assemblez vos séquences et donnez du rythme à vos projets vidéo.</p>
+                </div>
+                <button type="button" data-course-syllabus="montage"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-calculator"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>QuickBooks</h3>
+                    <p>Organisez les opérations comptables et le suivi financier avec QuickBooks.</p>
+                </div>
+                <button type="button" data-course-syllabus="quickbooks"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Caméra de surveillance</h3>
+                    <p>Installez et configurez les éléments d’un système de vidéosurveillance.</p>
+                </div>
+                <button type="button" data-course-syllabus="surveillance"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-network-wired"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Réseaux</h3>
+                    <p>Apprenez à installer, configurer et maintenir des réseaux informatiques.</p>
+                </div>
+                <button type="button" data-course-syllabus="reseaux"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Dépannage d'ordinateur</h3>
+                    <p>Diagnostiquez les pannes courantes et maîtrisez les réparations de base.</p>
+                </div>
+                <button type="button" data-course-syllabus="depannage-ordinateur"><span class="syllabus-button-label">Voir le syllabus</span> <span
+                        aria-hidden="true">→</span></button>
+            </article>
+        </div>
+
+        <div class="stats-section">
+            <div class="stats-banner">
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="2">0+</h3>
+                    <p class="stat-text">Ans d'expérience</p>
+                </div>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="100">0+</h3>
+                    <p class="stat-text">Étudiants formés</p>
+                </div>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="9">0+</h3>
+                    <p class="stat-text">Filières disponibles</p>
                 </div>
             </div>
         </div>
+    </section>
 
-         <div class="slide">
-            <img src="Slider/IMG_9827.jpg" alt="Formation pratique en photographie professionnelle" class="slide-img">
-            <div class="slide-info">
-                <h2>Photographie Professionnelle</h2>
-                <div class="slide-tagline">Observer • Créer • Capturer</div>
-                <p>Capturez chaque instant avec technique et créativité.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
-                </div>
-            </div>
-        </div>
+    <section class="services-section">
 
-         <div class="slide">
-            <img src="Slider/IMG_9729.jpg" alt="Équipe en tournage vidéo et création de contenu" class="slide-img">
-            <div class="slide-info">
-                <h2>Vidéographie & Montage Vidéo</h2>
-                <div class="slide-tagline">Filmer • Raconter • Inspirer</div>
-                <p>Créez des contenus captivants pour le monde moderne.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
-                </div>
-            </div>
-        </div>
-
-
-         <div class="slide">
-            <img src="Slider/IMG_9824.jpg" alt="Création graphique réalisée en formation d'infographie" class="slide-img">
-            <div class="slide-info">
-                <h2>Infographie Créative</h2>
-                <div class="slide-tagline">Imaginer • Concevoir • Innover</div>
-                <p>Créez des graphismes percutants et engageants pour votre communication.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
-                </div>
-            </div>
-        </div>
-
-         <div class="slide">
-            <img src="Slider/IMG_9784.jpg" alt="Communauté des étudiants de Competence Academy" class="slide-img">
-            <div class="slide-info">
-                <h2>Rejoignez la Famille COMPETENCE ACADEMY</h2>
-                <div class="slide-tagline">Se former • Grandir • S'épanouir</div>
-                <p>Inscrivez-vous dès aujourd'hui et développez votre potentiel.</p>
-                <div class="hero-actions">
-                    <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i> S'INSCRIRE</a>
-                    <a href="Cours en Ligne.html" class="btn-decouvrir btn-decouvrir-secondary"><i class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
-                </div>
-            </div>
-        </div>
-
-
-
-    </div>
-
-    <div class="progress-bar-container">
-        <div class="progress-line" id="progressLine"></div>
-    </div>
-    <div class="video-overlay"></div>
-</header>
-
-<section class="about-academy" id="a-propos">
-    <div class="about-academy-visual">
-        <img src="Slider/IMG_9721.jpg" alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy">
-        <div class="about-academy-features" aria-label="Nos engagements">
-            <div>
-                <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
-                <span>Enseignement<br>de qualité</span>
-            </div>
-            <div>
-                <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
-                <span>Recherche et<br>innovation</span>
-            </div>
-            <div>
-                <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
-                <span>Épanouissement<br>de l'étudiant</span>
-            </div>
-            <div>
-                <i class="fa-solid fa-handshake-angle" aria-hidden="true"></i>
-                <span>Engagement<br>social</span>
-            </div>
-        </div>
-    </div>
-    <div class="about-academy-content">
-        <p class="about-academy-kicker">À propos de l'académie</p>
-        <h2>Une formation pratique pour <span>construire l'avenir</span></h2>
-        <p>Competence Academy accompagne les étudiants, professionnels et entrepreneurs dans le développement de compétences techniques solides, utiles et immédiatement applicables.</p>
-        <p>À travers un encadrement exigeant, des équipements modernes et des projets concrets, nous préparons chaque apprenant à réussir dans un monde professionnel en constante évolution.</p>
-        <a class="about-academy-link" href="En savoir plus sur l'entreprise.html">Lire plus <span aria-hidden="true">→</span></a>
-    </div>
-</section>
-
-<section class="vision-section" id="notre-vision">
-    <h2 class="section-title">Révéler le potentiel par le numérique</h2>
-    <p class="section-intro">Notre vision est de rendre les compétences technologiques et créatives accessibles, concrètes et utiles au développement professionnel en Haïti.</p>
-
-    <h3 class="vision-commitments-title">Nos engagements clés</h3>
-    <ul class="vision-commitments">
-        <li><i class="fa-solid fa-laptop-code" aria-hidden="true"></i><span><strong>Apprendre par la pratique</strong><span>Des exercices et projets concrets pour transformer chaque notion en savoir-faire.</span></span></li>
-        <li><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span><strong>Suivre les évolutions du secteur</strong><span>Des parcours ancrés dans les outils et méthodes utilisés aujourd'hui.</span></span></li>
-        <li><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Ouvrir des opportunités</strong><span>Un accompagnement qui aide chacun à progresser et à construire son avenir professionnel.</span></span></li>
-    </ul>
-    <p class="vision-call-to-action">Une pédagogie tournée vers l'autonomie, la confiance et l'insertion professionnelle.</p>
-</section>
-
-  <!-- Section Cours -->
-<section class="courses-section" id="formations">
-    
-    <div class="courses-header">
-        <h2 class="section-title">Nos Cours</h2>
-        <p class="section-intro">Découvrez nos programmes de formation technique et professionnelle conçus pour propulser vos compétences vers un niveau supérieur. Chaque parcours comprend un apprentissage pratique, un encadrement personnalisé et la délivrance d'un certificat officiel.</p>
-    </div>
-
-    <div class="cards">
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-computer"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>Informatique</h3>
-                <p>Maîtrisez les outils numériques et les fondamentaux de l’informatique.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus informatique.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-pen-nib"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>Infographie</h3>
-                <p>Concevez des visuels professionnels et développez votre créativité graphique.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus INFOGRAPHIE.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>Photographie</h3>
-                <p>Maîtrisez la lumière, le cadrage et la composition d’images de qualité.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus photographie.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
-            </div>
-            <div class="course-card-content">
+        <h2 id="services" class="section-title" style="scroll-margin-top: 120px;">NOS SERVICES</h2>
+        <div class="services-grid">
+            <article class="service-card">
+                <i class="fa-solid fa-fingerprint service-icon" aria-hidden="true"></i>
+                <h3>Branding</h3>
+                <p>Identité visuelle complète pour construire une marque cohérente et mémorable.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-pen-nib service-icon" aria-hidden="true"></i>
+                <h3>Graphisme</h3>
+                <p>Création de visuels pour les réseaux sociaux, affiches et supports de communication.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-video service-icon" aria-hidden="true"></i>
                 <h3>Vidéographie</h3>
-                <p>Réalisez des vidéos soignées grâce aux techniques essentielles de tournage.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus Videographie.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-film"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>Montage Vidéo</h3>
-                <p>Assemblez vos séquences et donnez du rythme à vos projets vidéo.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus Montage Video.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-calculator"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>QuickBooks</h3>
-                <p>Organisez les opérations comptables et le suivi financier avec QuickBooks.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus QuickBooks.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-
-        <article class="card course-card">
-            <div class="course-card-heading">
-                <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
-            </div>
-            <div class="course-card-content">
-                <h3>Caméra de surveillance</h3>
-                <p>Installez et configurez les éléments d’un système de vidéosurveillance.</p>
-            </div>
-            <button type="button" onclick="ouvrirPDF('Syllabus Camera de surveillance.pdf')">Voir le syllabus <span aria-hidden="true">→</span></button>
-        </article>
-    </div>
-
-    <div class="stats-section">
-        <div class="stats-banner">
-            <div class="stat-item">
-                <h3 class="stat-number" data-target="2">0+</h3>
-                <p class="stat-text">Ans d'expérience</p>
-            </div>
-            <div class="stat-item">
-                <h3 class="stat-number" data-target="100">0+</h3>
-                <p class="stat-text">Étudiants formés</p>
-            </div>
-            <div class="stat-item">
-                <h3 class="stat-number" data-target="7">0+</h3>
-                <p class="stat-text">Filières disponibles</p>
-            </div>
+                <p>Captation et montage vidéo pour donner vie à vos idées et à vos projets.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-camera service-icon" aria-hidden="true"></i>
+                <h3>Photographie</h3>
+                <p>Photographie événementielle, portraits et reportages réalisés avec soin.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-network-wired service-icon" aria-hidden="true"></i>
+                <h3>Réseaux informatiques</h3>
+                <p>Câblage, configuration et maintenance de vos infrastructures réseau.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-headset service-icon" aria-hidden="true"></i>
+                <h3>Assistance</h3>
+                <p>Dépannage informatique et support technique adaptés à vos besoins.</p>
+            </article>
         </div>
-    </div>
-</section>
-
-<section class="services-section">
-
-<h2 id="services" class="section-title" style="scroll-margin-top: 120px;">NOS SERVICES</h2>
-  <div class="services-grid">
-    <article class="service-card">
-      <i class="fa-solid fa-fingerprint service-icon" aria-hidden="true"></i>
-      <h3>Branding</h3>
-      <p>Identité visuelle complète pour construire une marque cohérente et mémorable.</p>
-    </article>
-    <article class="service-card">
-      <i class="fa-solid fa-pen-nib service-icon" aria-hidden="true"></i>
-      <h3>Graphisme</h3>
-      <p>Création de visuels pour les réseaux sociaux, affiches et supports de communication.</p>
-    </article>
-    <article class="service-card">
-      <i class="fa-solid fa-video service-icon" aria-hidden="true"></i>
-      <h3>Vidéographie</h3>
-      <p>Captation et montage vidéo pour donner vie à vos idées et à vos projets.</p>
-    </article>
-    <article class="service-card">
-      <i class="fa-solid fa-camera service-icon" aria-hidden="true"></i>
-      <h3>Photographie</h3>
-      <p>Photographie événementielle, portraits et reportages réalisés avec soin.</p>
-    </article>
-    <article class="service-card">
-      <i class="fa-solid fa-network-wired service-icon" aria-hidden="true"></i>
-      <h3>Réseaux informatiques</h3>
-      <p>Câblage, configuration et maintenance de vos infrastructures réseau.</p>
-    </article>
-    <article class="service-card">
-      <i class="fa-solid fa-headset service-icon" aria-hidden="true"></i>
-      <h3>Assistance</h3>
-      <p>Dépannage informatique et support technique adaptés à vos besoins.</p>
-    </article>
-  </div>
-</section>
+    </section>
 
 
 
@@ -800,344 +869,482 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
-<!-- ==========================================================================
+    <!-- ==========================================================================
      SECTION : POURQUOI NOUS CHOISIR ?
      ========================================================================== -->
-<section class="why-choose-us" id="why-choose-us">
-    <div class="section-title-container">
-        <h2 class="section-title">Pourquoi Choisir Competence Academy ?</h2>
-        <p class="section-intro">Découvrez les avantages exclusifs qui font de notre académie le meilleur choix pour votre avenir professionnel.</p>
-    </div>
-
-    <div class="advantages-grid">
-        <!-- Avantage 1 -->
-        <div class="advantage-card">
-            <div class="advantage-icon-wrapper">
-                <i class="fa-solid fa-laptop"></i>
-            </div>
-            <h3>Apprentissage 100% Pratique</h3>
-            <p>Pas de théorie inutile. Nos cours sont basés sur des projets réels, des simulations de serveurs et des ateliers techniques pour vous préparer directement au marché du travail.</p>
-            <span class="advantage-badge"><i class="fa-solid fa-star"></i> Excellence</span>
+    <section class="why-choose-us" id="why-choose-us">
+        <div class="section-title-container">
+            <h2 class="section-title">Pourquoi Choisir Competence Academy ?</h2>
+            <p class="section-intro">Découvrez les avantages exclusifs qui font de notre académie le meilleur choix pour
+                votre avenir professionnel.</p>
         </div>
 
-        <!-- Avantage 2 -->
-        <div class="advantage-card">
-            <div class="advantage-icon-wrapper">
-                <i class="fa-solid fa-certificate"></i>
-            </div>
-            <h3>Certifications Reconnues</h3>
-            <p>Validez vos compétences technologiques. À la fin de chaque formation, vous recevez un certificat officiel qui booste instantanément la valeur de votre CV auprès des recruteurs.</p>
-            <span class="advantage-badge"><i class="fa-solid fa-star"></i> Professionnel</span>
-        </div>
-
-        <!-- Avantage 3 -->
-        <div class="advantage-card">
-            <div class="advantage-icon-wrapper">
-                <i class="fa-solid fa-user-shield"></i>
-            </div>
-            <h3>Accès À Vie & Support</h3>
-            <p>Progressez à votre rythme. Une fois inscrit, vous bénéficiez d'un accès illimité aux contenus de cours en ligne et d'un encadrement personnalisé par nos experts techniques.</p>
-            <span class="advantage-badge"><i class="fa-solid fa-star"></i> Garantie</span>
-        </div>
-    </div>
-</section>
-
-
-
-
-<section class="founders-section" id="founders">
-    <div class="founders-header">
-        <h2 class="section-title">Nos Fondateurs</h2>
-        <p class="section-intro">L'équipe visionnaire derrière COMPETENCE ACADEMY</p>
-    </div>
-
-    <div class="founders-container">
-        
-        <div class="founder-card">
-            <div class="founder-img-wrapper">
-                <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis">
-                <span class="badge-star"><i class="fa-solid fa-star" aria-hidden="true"></i> CEO</span>
-            </div>
-            <div class="founder-info">
-                <h3>WERDY WENDESKY LOUIS</h3>
-                <p class="founder-description">
-                    Spécialiste en informatique de gestion et infrastructures.
-                    Il est expert dans la conception de bases de données sécurisées, 
-                    l'administration système et la gestion du réseautage pour garantir une connectivité stable et performante.
-                </p>
-            </div>
-        </div>
-
-        <div class="founder-card">
-            <div class="founder-img-wrapper">
-                <img src="Founders/PGD.jpg" alt="Bermhann Beus">
-                <span class="badge-star"><i class="fa-solid fa-code" aria-hidden="true"></i> PDG</span>
-            </div>
-            <div class="founder-info">
-                <h3>BERMHANN BEUS</h3>
-                <p class="founder-description">
-                    Ingénieur en informatique, concepteur visuel et développeur web. Expert dans la conception de bases de données sécurisées
-                     Il combine expertise technique et créativité pour concevoir l'architecture numérique, l'identité de marque et les solutions web innovantes de l'academy.
-                </p>
-            </div>
-        </div>
-
-        <div class="founder-card">
-            <div class="founder-img-wrapper">
-                <img src="Founders/Pouchy.jpg" alt="Pouchy Charles">
-                <span class="badge-star"><i class="far fa-chart-bar" aria-hidden="true"></i> DIR. GÉNÉRAL</span>
-            </div>
-            <div class="founder-info">
-                <h3>POUCHY CHARLES</h3>
-                <p class="founder-description">
-                    Responsable de la gestion financière et administrative. Rigoureux et analytique, il assure le suivi comptable, 
-                    la planification budgétaire et la stabilité financière nécessaires au développement et à la croissance de l'academy.
-                </p>
-            </div>
-        </div>
-        
-        <div class="founder-card">
-            <div class="founder-img-wrapper">
-                <img src="Founders/IMG-20260624-WA0028.jpg" alt="Lova Production, photographe et producteur visuel de Competence Academy">
-                <span class="badge-star"><i class="fa-solid fa-camera" aria-hidden="true"></i> ASSISTANT</span>
-            </div>
-            <div class="founder-info">
-                <h3>LOVA PRODUCTION</h3>
-                <p class="founder-description">
-                    Professionnel de la photographie et de la production visuelle. Passionné par l'image, 
-                    il capture l'essence de nos projets et encadre les étudiants dans la maîtrise des techniques de prise de vue, de lumière et de composition.
-                </p>
-            </div>
-        </div>
-
-    </div>
-   </section>
-
-
-
-<!-- ==================== SEKSYON CONTACT ==================== -->
-
-<section class="Contact-section" id="Contact">
-    
-    <!-- TI TIT SA A KI TE MANKE ANLÈ A -->
-    <div class="contact-header">
-        <h2 class="section-title">CONTACTEZ-NOUS</h2>
-        <p class="section-intro">Prenez contact avec notre équipe pour toute assistance ou information complémentaire.</p>
-    </div>
-
-    <div class="Contact-container">
-        <!-- Rès kòd bwat enfòmasyon ak fòm ou an ap rete la nòmal... -->
-        <div class="contact-info-box">
-            <h2>Discutez avec un Conseiller</h2>
-            <p>Une question sur nos formations, les horaires ou les modalités de paiement ? Notre équipe est disponible pour vous guider en temps réel.</p>
-            
-            <div class="contact-details">
-                <div class="detail-item">
-                    <i class="fa-solid fa-envelope"></i>
-                    <span>competenceacademy34@gmail.com</span>
+        <div class="advantages-grid">
+            <!-- Avantage 1 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-laptop"></i>
                 </div>
-                <a class="detail-item contact-map-link" href="https://maps.app.goo.gl/ZbwGuew3zaqMMZRBA" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir l’emplacement de Competence Academy sur Google Maps">
-                    <i class="fa-solid fa-location-dot"></i>
-                    <span>Arcahaie, Bas-Cortade, Ouest / Haïti</span>
+                <h3>Apprentissage 100% Pratique</h3>
+                <p>Pas de théorie inutile. Nos cours sont basés sur des projets réels, des simulations de serveurs et
+                    des ateliers techniques pour vous préparer directement au marché du travail.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Excellence</span>
+            </div>
+
+            <!-- Avantage 2 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-certificate"></i>
+                </div>
+                <h3>Certifications Reconnues</h3>
+                <p>Validez vos compétences technologiques. À la fin de chaque formation, vous recevez un certificat
+                    officiel qui booste instantanément la valeur de votre CV auprès des recruteurs.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Professionnel</span>
+            </div>
+
+            <!-- Avantage 3 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h3>Accès À Vie & Support</h3>
+                <p>Progressez à votre rythme. Une fois inscrit, vous bénéficiez d'un accès illimité aux contenus de
+                    cours en ligne et d'un encadrement personnalisé par nos experts techniques.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Garantie</span>
+            </div>
+        </div>
+    </section>
+
+
+
+
+    <section class="founders-section" id="founders">
+        <div class="founders-header">
+            <h2 class="section-title">Nos Fondateurs</h2>
+            <p class="section-intro">L'équipe visionnaire derrière COMPETENCE ACADEMY</p>
+        </div>
+
+        <div class="founders-container">
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis">
+                    <span class="badge-star"><i class="fa-solid fa-star" aria-hidden="true"></i> CEO</span>
+                </div>
+                <div class="founder-info">
+                    <h3>WERDY WENDESKY LOUIS</h3>
+                    <p class="founder-description">
+                        Spécialiste en informatique de gestion et infrastructures.
+                        Il est expert dans la conception de bases de données sécurisées,
+                        l'administration système et la gestion du réseautage pour garantir une connectivité stable et
+                        performante.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/PGD.jpg" alt="Bermhann Beus">
+                    <span class="badge-star"><i class="fa-solid fa-code" aria-hidden="true"></i> PDG</span>
+                </div>
+                <div class="founder-info">
+                    <h3>BERMHANN BEUS</h3>
+                    <p class="founder-description">
+                        Ingénieur en informatique, concepteur visuel et développeur web. Expert dans la conception de
+                        bases de données sécurisées
+                        Il combine expertise technique et créativité pour concevoir l'architecture numérique, l'identité
+                        de marque et les solutions web innovantes de l'academy.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/Pouchy.jpg" alt="Pouchy Charles">
+                    <span class="badge-star"><i class="far fa-chart-bar" aria-hidden="true"></i> DIR. GÉNÉRAL</span>
+                </div>
+                <div class="founder-info">
+                    <h3>POUCHY CHARLES</h3>
+                    <p class="founder-description">
+                        Responsable de la gestion financière et administrative. Rigoureux et analytique, il assure le
+                        suivi comptable,
+                        la planification budgétaire et la stabilité financière nécessaires au développement et à la
+                        croissance de l'academy.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/IMG-20260624-WA0028.jpg"
+                        alt="Lova Production, photographe et producteur visuel de Competence Academy">
+                    <span class="badge-star"><i class="fa-solid fa-camera" aria-hidden="true"></i> ASSISTANT</span>
+                </div>
+                <div class="founder-info">
+                    <h3>LOVA PRODUCTION</h3>
+                    <p class="founder-description">
+                        Professionnel de la photographie et de la production visuelle. Passionné par l'image,
+                        il capture l'essence de nos projets et encadre les étudiants dans la maîtrise des techniques de
+                        prise de vue, de lumière et de composition.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+
+    <!-- ==================== SEKSYON CONTACT ==================== -->
+
+    <section class="Contact-section" id="Contact">
+
+        <!-- TI TIT SA A KI TE MANKE ANLÈ A -->
+        <div class="contact-header">
+            <h2 class="section-title">CONTACTEZ-NOUS</h2>
+            <p class="section-intro">Prenez contact avec notre équipe pour toute assistance ou information
+                complémentaire.</p>
+        </div>
+
+        <div class="Contact-container">
+            <!-- Rès kòd bwat enfòmasyon ak fòm ou an ap rete la nòmal... -->
+            <div class="contact-info-box">
+                <h2>Discutez avec un Conseiller</h2>
+                <p>Une question sur nos formations, les horaires ou les modalités de paiement ? Notre équipe est
+                    disponible pour vous guider en temps réel.</p>
+
+                <div class="contact-details">
+                    <div class="detail-item">
+                        <i class="fa-solid fa-envelope"></i>
+                        <span>competenceacademy34@gmail.com</span>
+                    </div>
+                    <a class="detail-item contact-map-link" href="https://maps.app.goo.gl/ZbwGuew3zaqMMZRBA"
+                        target="_blank" rel="noopener noreferrer"
+                        aria-label="Ouvrir l’emplacement de Competence Academy sur Google Maps">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <span>Arcahaie, Bas-Cortade, Ouest / Haïti</span>
+                    </a>
+                </div>
+
+                <a href="https://wa.me/+50948836113?text=Bonjour%20Competence%20Academy,%20je%20souhaite%20avoir%20plus%20d'informations%20sur%20vos%20cours."
+                    target="_blank" class="whatsapp-btn">
+                    <i class="fa-brands fa-whatsapp"></i> Contactez-nous sur WhatsApp
                 </a>
             </div>
 
-            <a href="https://wa.me/+50948836113?text=Bonjour%20Competence%20Academy,%20je%20souhaite%20avoir%20plus%20d'informations%20sur%20vos%20cours." 
-               target="_blank" class="whatsapp-btn">
-                <i class="fa-brands fa-whatsapp"></i> Contactez-nous sur WhatsApp
-            </a>
-        </div>
+            <div class="contact-form-box">
+                <h3>Envoyer un message</h3>
+                <form id="contact-form" onsubmit="envoyerFormulaire(event)">
+                    <div class="form-group">
+                        <label for="form-name">Nom complet</label>
+                        <input type="text" id="form-name" placeholder="Ex: Jean Bernard" required>
+                    </div>
 
-        <div class="contact-form-box">
-            <h3>Envoyer un message</h3>
-            <form id="contact-form" onsubmit="envoyerFormulaire(event)">
-                <div class="form-group">
-                    <label for="form-name">Nom complet</label>
-                    <input type="text" id="form-name" placeholder="Ex: Jean Bernard" required>
+                    <div class="form-group">
+                        <label for="form-email">Adresse Email</label>
+                        <input type="email" id="form-email" placeholder="Ex: jean@gmail.com" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="form-message">Votre Message</label>
+                        <textarea id="form-message" rows="4" placeholder="Comment pouvons-nous vous aider ?"
+                            required></textarea>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        Envoyer le message <i class="fa-solid fa-paper-plane"></i>
+                    </button>
+                </form>
+                <p id="form-success-msg" class="success-message" style="display: none;">
+                    <i class="fa-solid fa-circle-check"></i> Message envoyé avec succès !
+                </p>
+            </div>
+
+        </div>
+    </section>
+
+
+
+
+
+    <section class="faq-section">
+        <h2 class="section-title">Questions Fréquentes</h2>
+
+        <div class="faq-container">
+
+            <div class="faq-item">
+                <button class="faq-question">Recevons-nous un certificat ?</button>
+                <div class="faq-answer">
+                    Oui, un certificat officiel vous sera délivré par Competence Academy après avoir suivi et validé
+                    avec succès l'ensemble des modules de votre formation.
                 </div>
-                
-                <div class="form-group">
-                    <label for="form-email">Adresse Email</label>
-                    <input type="email" id="form-email" placeholder="Ex: jean@gmail.com" required>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">La formation est-elle pratique ou théorique ?</button>
+                <div class="faq-answer">
+                    Nos formations sont axées à 80% sur la pratique. Vous travaillerez sur des laboratoires réels, des
+                    serveurs physiques et des configurations concrètes adaptées aux exigences du marché de l'emploi.
                 </div>
+            </div>
 
-                <div class="form-group">
-                    <label for="form-message">Votre Message</label>
-                    <textarea id="form-message" rows="4" placeholder="Comment pouvons-nous vous aider ?" required></textarea>
+            <div class="faq-item">
+                <button class="faq-question">Comment s'effectue le paiement ?</button>
+                <div class="faq-answer">
+                    Le paiement peut s'effectuer en plusieurs versements selon les modalités définies lors de votre
+                    inscription.
+                    Vous pouvez payer directement à notre secrétariat ou via nos canaux de paiement autorisés.
+                    Pour ceux qui suivent les cours en ligne, le paiement peut être effectué sur le site via des
+                    plateformes de paiement sécurisées.
                 </div>
+            </div>
 
-                <button type="submit" class="submit-btn">
-                    Envoyer le message <i class="fa-solid fa-paper-plane"></i>
-                </button>
-            </form>
-            <p id="form-success-msg" class="success-message" style="display: none;">
-                <i class="fa-solid fa-circle-check"></i> Message envoyé avec succès !
-            </p>
+            <div class="faq-item">
+                <button class="faq-question">Y a-t-il une cérémonie de graduation ?</button>
+                <div class="faq-answer">
+                    Oui, chaque fin de cycle est couronnée par une cérémonie officielle de remise des diplômes pour
+                    célébrer la réussite de nos étudiants certifiés qui ont pris le cours en présentiel.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Puis-je suivre les cours en ligne ?</button>
+                <div class="faq-answer">
+                    Grâce à notre plateforme numérique intégrée, accédez directement à nos ressources pédagogiques,
+                    évaluations interactives et certifications en ligne.
+
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Comment fonctionnent les cours sur la plateforme en ligne ?</button>
+                <div class="faq-answer">
+                    Une fois inscrit, vous avez un accès 24/7 à votre espace étudiant avec des cours vidéo, des quiz
+                    d'évaluation automatisés et des supports de cours téléchargeables.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Quels sont les prérequis pour s'inscrire à nos formations ?</button>
+                <div class="faq-answer">
+                    La majorité de nos formations sont accessibles aux débutants passionnés. Il vous suffit d'avoir un
+                    ordinateur, une connexion internet et la volonté d'apprendre.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Comment bénéficier d'une bourse d'études ?</button>
+                <div class="faq-answer">
+                    Les bourses s'appliquent sur les frais mensuels de scolarité. Pour en bénéficier,
+                    il suffit de remplir le formulaire d'admission disponible sur le site et e contacter notre service
+                    d'admission pour savoir les critères d'éligibilité et les documents requis.
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+
+
+    <section class="remerciement-section">
+        <div class="remerciement-wrapper">
+            <button class="btn-deroule" onclick="this.nextElementSibling.classList.toggle('show')">
+                Voir nos Remerciements ▼
+            </button>
+
+            <div class="content-deroule">
+                <h3>Merci à vous !</h3>
+                <p>Depuis le lancement de <strong>Competence Academy</strong>, notre mission a toujours été guidée par
+                    une conviction profonde : l'éducation pratique et la maîtrise des compétences techniques sont les
+                    plus puissants leviers de transformation personnelle et professionnelle.
+                    Aujourd'hui, si notre plateforme évolue et franchit de nouvelles étapes majeures, c'est avant tout
+                    grâce à vous.</p>
+                <br>
+                <p><strong>À nos étudiants</strong>, qui investissent leur temps, leur énergie et leur passion dans
+                    chaque module de formation : votre détermination à apprendre, à surmonter les défis techniques et à
+                    viser l'excellence est notre plus grande source d'inspiration au quotidien.</p>
+                <br>
+                <p><strong>À nos partenaires, formateurs et collaborateurs</strong>, qui partagent notre vision et
+                    contribuent sans relâche à garantir des contenus pédagogiques de haut niveau, alignés sur les
+                    réalités et les exigences du marché actuel.</p>
+                <br>
+                <P> <strong>À nos visiteurs et membres de la communauté</strong>, dont la confiance, les retours
+                    constructifs et l'engagement continu nous poussent à innover sans cesse et à perfectionner nos
+                    outils, notre plateforme en ligne et nos infrastructures d'apprentissage.
+                    <br>
+                <p>Nous restons engagés à vous accompagner dans votre parcours de développement personnel et
+                    professionnel.</p>
+                <br>
+                <p>Chaque inscription, chaque évaluation réussie, chaque projet concrétisé et chaque échange au sein de
+                    notre réseau renforce une communauté dynamique, ambitieuse et tournée vers l'avenir. Vous ne faites
+                    pas seulement partie de Competence Academy — vous en êtes le cœur battant.</p>
+                <br>
+                </p>Nous renouvelons notre engagement solennel à vous accompagner avec rigueur, passion et bienveillance
+                tout au long de votre parcours professionnel. Ensemble, nous continuons à bâtir des opportunités
+                concrètes et à transformer le potentiel de chacun en réussites durables. </p <p> <strong> <i> Merci du
+                        fond du cœur pour votre confiance inébranlable. Ensemble, façonnons l'avenir par la compétence
+                        et l'excellence. </strong> </i></p>
+            </div>
+        </div>
+    </section>
+
+
+
+    <footer class="site-footer" id="site-footer">
+        <div class="site-footer-main">
+            <div class="footer-brand">
+                <a class="footer-logo" href="#" aria-label="Competence Academy — accueil">
+                    <img src="Logo.png" alt="Competence Academy">
+                </a>
+                <p>L'institution de référence pour la formation professionnelle moderne en Haïti, alliant théorie et
+                    pratique.</p>
+                <div class="footer-social" aria-label="Réseaux sociaux">
+                    <a href="https://www.facebook.com/share/1JDUim79ZT/" target="_blank" rel="noopener noreferrer"
+                        aria-label="Facebook">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+                    </a>
+                    <a href="https://www.instagram.com/_competence_academy?igsh=MTJ6dDVycnlmMDV4eg==" target="_blank"
+                        rel="noopener noreferrer" aria-label="Instagram">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+                    </a>
+                    <a href="https://www.tiktok.com/@competenceacademy1?_r=1&_t=ZS-96mODNOfhS9" target="_blank"
+                        rel="noopener noreferrer" aria-label="TikTok">
+                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+
+            <nav class="footer-link-group" aria-label="Plateforme">
+                <h2>Plateforme</h2>
+                <a href="#formations">Nos formations</a>
+                <a href="Cours en Ligne.html">Cours en ligne</a>
+                <a href="resultats.html">Vérification de certificat</a>
+                <a href="Quiz.html">Système Quiz</a>
+            </nav>
+
+            <nav class="footer-link-group" aria-label="Ressources">
+                <h2>Ressources</h2>
+                <a href="#formations">Documentation</a>
+                <a href="#Contact">Aide &amp; Support</a>
+                <a href="Login.html">Espace étudiant</a>
+            </nav>
+
+            <nav class="footer-link-group" aria-label="Entreprise">
+                <h2>Entreprise</h2>
+                <a href="#notre-vision">Notre vision</a>
+                <a href="#why-choose-us">Pourquoi nous choisir</a>
+                <a href="#founders">Nos fondateurs</a>
+                <a href="En savoir plus sur l'entreprise.html">En savoir plus sur l'entreprise</a>
+                <a href="#Contact">Contact</a>
+                <a href="mailto:competenceacademy34@gmail.com?subject=Rejoindre%20l%27%C3%A9quipe">Rejoindre
+                    l'équipe</a>
+            </nav>
         </div>
 
-    </div>
-</section>
-
-
-
-
-
-<section class="faq-section">
-    <h2 class="section-title">Questions Fréquentes</h2>
-
-    <div class="faq-container">
-        
-        <div class="faq-item">
-            <button class="faq-question">Recevons-nous un certificat ?</button>
-            <div class="faq-answer">
-                Oui, un certificat officiel vous sera délivré par Competence Academy après avoir suivi et validé avec succès l'ensemble des modules de votre formation.
-            </div>
+        <div class="site-footer-bottom">
+            <p class="footer-copyright">© 2026 Competence Academy. Tous droits réservés.</p>
+            <nav class="footer-legal-links" aria-label="Mentions légales">
+                <a href="conditions.html">Centre juridique</a>
+                <a href="conditions.html">Conditions d'utilisation</a>
+                <a href="privacy.html">Politique de confidentialité</a>
+            </nav>
+            <p class="footer-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arcahaie, Haïti</p>
         </div>
+    </footer>
+    <script>
+        (function() {
+            const allowedCourseIds = new Set([
+                'bureautique', 'design', 'photographie', 'videographie',
+                'montage', 'quickbooks', 'surveillance', 'reseaux', 'depannage-ordinateur'
+            ]);
+            const buttons = Array.from(document.querySelectorAll('[data-course-syllabus]'));
+            let apiBase;
+            try {
+                apiBase = new URL(PUSH_API_URL);
+                if (!['https:', 'http:'].includes(apiBase.protocol)
+                    || (apiBase.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(apiBase.hostname))) {
+                    throw new Error('URL API non sécurisée.');
+                }
+            } catch (error) {
+                console.error('Configuration de l’API syllabus invalide.', error);
+                buttons.forEach(setSyllabusUnavailable);
+                return;
+            }
 
-        <div class="faq-item">
-            <button class="faq-question">La formation est-elle pratique ou théorique ?</button>
-            <div class="faq-answer">
-                Nos formations sont axées à 80% sur la pratique. Vous travaillerez sur des laboratoires réels, des serveurs physiques et des configurations concrètes adaptées aux exigences du marché de l'emploi.
-            </div>
-        </div>
+            function setButton(button, label, state, url) {
+                const labelElement = button.querySelector('.syllabus-button-label');
+                if (labelElement) labelElement.textContent = label;
+                button.dataset.syllabusState = state;
+                button.dataset.syllabusUrl = url || '';
+                button.disabled = state === 'loading' || state === 'unavailable';
+                button.setAttribute('aria-label', label);
+            }
 
-        <div class="faq-item">
-            <button class="faq-question">Comment s'effectue le paiement ?</button>
-            <div class="faq-answer">
-                Le paiement peut s'effectuer en plusieurs versements selon les modalités définies lors de votre inscription. 
-                Vous pouvez payer directement à notre secrétariat ou via nos canaux de paiement autorisés.
-                Pour ceux qui suivent les cours en ligne, le paiement peut être effectué sur le site via des plateformes de paiement sécurisées.
-            </div>
-        </div>
+            function setSyllabusUnavailable(button) {
+                setButton(button, 'Syllabus indisponible', 'unavailable', '');
+            }
 
-        <div class="faq-item">
-            <button class="faq-question">Y a-t-il une cérémonie de graduation ?</button>
-            <div class="faq-answer">
-                Oui, chaque fin de cycle est couronnée par une cérémonie officielle de remise des diplômes pour célébrer la réussite de nos étudiants certifiés qui ont pris le cours en présentiel.
-            </div>
-        </div>
+            function getTrustedDownloadUrl(courseId) {
+                const basePath = apiBase.pathname.replace(/\/+$/, '');
+                const downloadUrl = new URL(`${basePath}/syllabi/${encodeURIComponent(courseId)}`, apiBase.origin);
+                const expectedPath = `${basePath}/syllabi/${encodeURIComponent(courseId)}`;
+                if (downloadUrl.origin !== apiBase.origin || downloadUrl.pathname !== expectedPath
+                    || !['https:', 'http:'].includes(downloadUrl.protocol)) {
+                    throw new Error('URL de téléchargement du syllabus invalide.');
+                }
+                return downloadUrl.href;
+            }
 
-        <div class="faq-item">
-            <button class="faq-question">Puis-je suivre les cours en ligne ?</button>
-            <div class="faq-answer">
-               Grâce à notre plateforme numérique intégrée, accédez directement à nos ressources pédagogiques, évaluations interactives et certifications en ligne.
-              
-            </div>
-        </div>
+            buttons.forEach(function(button) {
+                setButton(button, 'Chargement du syllabus…', 'loading', '');
+                button.addEventListener('click', function() {
+                    if (button.dataset.syllabusState === 'published') {
+                        try {
+                            const url = new URL(button.dataset.syllabusUrl);
+                            const expectedUrl = getTrustedDownloadUrl(button.dataset.courseSyllabus);
+                            if (url.href !== expectedUrl || url.origin !== apiBase.origin
+                                || !['https:', 'http:'].includes(url.protocol)) {
+                                throw new Error('URL du syllabus refusée.');
+                            }
+                            window.open(url.href, '_blank', 'noopener,noreferrer');
+                        } catch (error) {
+                            console.error('Impossible d’ouvrir le syllabus publié.', error);
+                        }
+                    }
+                });
+            });
 
-         <div class="faq-item">
-            <button class="faq-question">Comment fonctionnent les cours sur la plateforme en ligne ?</button>
-            <div class="faq-answer">
-              Une fois inscrit, vous avez un accès 24/7 à votre espace étudiant avec des cours vidéo, des quiz d'évaluation automatisés et des supports de cours téléchargeables.
-            </div>
-            </div>
-
-             <div class="faq-item">
-            <button class="faq-question">Quels sont les prérequis pour s'inscrire à nos formations ?</button>
-            <div class="faq-answer">
-               La majorité de nos formations sont accessibles aux débutants passionnés. Il vous suffit d'avoir un ordinateur, une connexion internet et la volonté d'apprendre.
-            </div>
-             </div>
-            
-             <div class="faq-item">
-            <button class="faq-question">Comment bénéficier d'une bourse d'études ?</button>
-            <div class="faq-answer">
-               Les bourses s'appliquent sur les frais mensuels de scolarité. Pour en bénéficier,
-               il suffit de remplir le formulaire d'admission disponible sur le site et e contacter notre service d'admission pour savoir les critères d'éligibilité et les documents requis.
-            </div>
-          </div>
-
-    </div>
-</section>
-
-
-
-
-<section class="remerciement-section">
-  <div class="remerciement-wrapper">
-    <button class="btn-deroule" onclick="this.nextElementSibling.classList.toggle('show')">
-      Voir nos Remerciements ▼
-    </button>
-    
-    <div class="content-deroule">
-      <h3>Merci à vous !</h3>
-      <p>Depuis le lancement de <strong>Competence Academy</strong>, notre mission a toujours été guidée par une conviction profonde : l'éducation pratique et la maîtrise des compétences techniques sont les plus puissants leviers de transformation personnelle et professionnelle.
-         Aujourd'hui, si notre plateforme évolue et franchit de nouvelles étapes majeures, c'est avant tout grâce à vous.</p>
-         <br>
-         <p><strong>À nos étudiants</strong>, qui investissent leur temps, leur énergie et leur passion dans chaque module de formation : votre détermination à apprendre, à surmonter les défis techniques et à viser l'excellence est notre plus grande source d'inspiration au quotidien.</p>
-          <br>
-         <p><strong>À nos partenaires, formateurs et collaborateurs</strong>, qui partagent notre vision et contribuent sans relâche à garantir des contenus pédagogiques de haut niveau, alignés sur les réalités et les exigences du marché actuel.</p>
-          <br>
-        <P> <strong>À nos visiteurs et membres de la communauté</strong>, dont la confiance, les retours constructifs et l'engagement continu nous poussent à innover sans cesse et à perfectionner nos outils, notre plateforme en ligne et nos infrastructures d'apprentissage.
-      <br>
-      <p>Nous restons engagés à vous accompagner dans votre parcours de développement personnel et professionnel.</p>
-      <br>
-<p>Chaque inscription, chaque évaluation réussie, chaque projet concrétisé et chaque échange au sein de notre réseau renforce une communauté dynamique, ambitieuse et tournée vers l'avenir. Vous ne faites pas seulement partie de Competence Academy — vous en êtes le cœur battant.</p>
-  <br>
-        </p>Nous renouvelons notre engagement solennel à vous accompagner avec rigueur, passion et bienveillance tout au long de votre parcours professionnel. Ensemble, nous continuons à bâtir des opportunités concrètes et à transformer le potentiel de chacun en réussites durables. </p
-
- <p> <strong> <i> Merci du fond du cœur pour votre confiance inébranlable. Ensemble, façonnons l'avenir par la compétence et l'excellence. </strong> </i></p>
-    </div>
-  </div>
-</section>
-
-
-
-<footer class="site-footer" id="site-footer">
-  <div class="site-footer-main">
-    <div class="footer-brand">
-      <a class="footer-logo" href="#" aria-label="Competence Academy — accueil">
-        <img src="Logo.png" alt="Competence Academy">
-      </a>
-      <p>L'institution de référence pour la formation professionnelle moderne en Haïti, alliant théorie et pratique.</p>
-      <div class="footer-social" aria-label="Réseaux sociaux">
-        <a href="https://www.facebook.com/share/1JDUim79ZT/" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-          <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
-        </a>
-        <a href="https://www.instagram.com/_competence_academy?igsh=MTJ6dDVycnlmMDV4eg==" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-          <i class="fa-brands fa-instagram" aria-hidden="true"></i>
-        </a>
-        <a href="https://www.tiktok.com/@competenceacademy1?_r=1&_t=ZS-96mODNOfhS9" target="_blank" rel="noopener noreferrer" aria-label="TikTok">
-          <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
-        </a>
-      </div>
-    </div>
-
-    <nav class="footer-link-group" aria-label="Plateforme">
-      <h2>Plateforme</h2>
-      <a href="#formations">Nos formations</a>
-      <a href="Cours en Ligne.html">Cours en ligne</a>
-      <a href="resultats.html">Vérification de certificat</a>
-      <a href="Quiz.html">Système Quiz</a>
-    </nav>
-
-    <nav class="footer-link-group" aria-label="Ressources">
-      <h2>Ressources</h2>
-      <a href="#formations">Documentation</a>
-      <a href="#Contact">Aide &amp; Support</a>
-      <a href="Login.html">Espace étudiant</a>
-    </nav>
-
-    <nav class="footer-link-group" aria-label="Entreprise">
-      <h2>Entreprise</h2>
-      <a href="#notre-vision">Notre vision</a>
-      <a href="#why-choose-us">Pourquoi nous choisir</a>
-      <a href="#founders">Nos fondateurs</a>
-      <a href="En savoir plus sur l'entreprise.html">En savoir plus sur l'entreprise</a>
-      <a href="#Contact">Contact</a>
-      <a href="mailto:competenceacademy34@gmail.com?subject=Rejoindre%20l%27%C3%A9quipe">Rejoindre l'équipe</a>
-    </nav>
-  </div>
-
-  <div class="site-footer-bottom">
-    <p class="footer-copyright">© 2026 Competence Academy. Tous droits réservés.</p>
-    <nav class="footer-legal-links" aria-label="Mentions légales">
-      <a href="conditions.html">Centre juridique</a>
-      <a href="conditions.html">Conditions d'utilisation</a>
-      <a href="privacy.html">Politique de confidentialité</a>
-    </nav>
-    <p class="footer-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arcahaie, Haïti</p>
-  </div>
-</footer>
+            const listUrl = new URL(`${apiBase.pathname.replace(/\/+$/, '')}/syllabi`, apiBase.origin);
+            fetch(listUrl.href, { method: 'GET', cache: 'no-store', credentials: 'omit' })
+                .then(function(response) {
+                    if (!response.ok) throw new Error(`Chargement des syllabus impossible (HTTP ${response.status}).`);
+                    return response.json();
+                })
+                .then(function(data) {
+                    if (!data || data.success !== true || !Array.isArray(data.syllabi)) {
+                        throw new Error('Réponse invalide du service syllabus.');
+                    }
+                    const publishedCourses = new Set(data.syllabi
+                        .map((syllabus) => syllabus && syllabus.courseId)
+                        .filter((courseId) => allowedCourseIds.has(courseId)));
+                    buttons.forEach(function(button) {
+                        const courseId = button.dataset.courseSyllabus;
+                        if (!allowedCourseIds.has(courseId)) {
+                            setSyllabusUnavailable(button);
+                        } else if (publishedCourses.has(courseId)) {
+                            setButton(button, 'Voir le syllabus', 'published', getTrustedDownloadUrl(courseId));
+                        } else {
+                            setSyllabusUnavailable(button);
+                        }
+                    });
+                })
+                .catch(function(error) {
+                    console.warn('Le service syllabus est indisponible.', error);
+                    buttons.forEach(setSyllabusUnavailable);
+                });
+        })();
+    </script>
 </body>
+
 </html>
