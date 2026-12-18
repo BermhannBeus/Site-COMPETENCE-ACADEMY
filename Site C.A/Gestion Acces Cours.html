@@ -291,7 +291,7 @@
             .admin-content { width: min(100% - 20px, 980px); }
         }
     </style>
-    <link rel="stylesheet" href="gestion-admin.css">
+    <link rel="stylesheet" href="gestion-admin.css?v=20261218-document-actions">
 </head>
 <body>
     <div id="adminApp" class="admin-app is-unauthenticated">
@@ -534,6 +534,8 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
+                                <option value="reseaux">Réseaux</option>
+                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
                         <div>
@@ -542,7 +544,7 @@
                         </div>
                     </div>
                     <div class="actions">
-                        <button class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> Associer le document</button>
+                        <button id="saveCourseDocument" class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> <span>Associer le document</span></button>
                         <button id="refreshCourseDocuments" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
                     </div>
                 </form>
@@ -574,7 +576,7 @@
                         </div>
                     </div>
                     <div class="actions">
-                        <button id="saveCourseSyllabus" class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> Publier / remplacer</button>
+                        <button id="saveCourseSyllabus" class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> <span>Publier / remplacer</span></button>
                         <button id="refreshCourseSyllabi" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
                     </div>
                 </form>
@@ -1028,12 +1030,15 @@
         const previousAccountsPageButton = document.getElementById('previousAccountsPage');
         const nextAccountsPageButton = document.getElementById('nextAccountsPage');
         const courseDocumentForm = document.getElementById('courseDocumentForm');
+        const courseDocumentCourseInput = document.getElementById('courseDocumentCourse');
         const courseDocumentFileInput = document.getElementById('courseDocumentFile');
+        const saveCourseDocumentButton = document.getElementById('saveCourseDocument');
         const courseDocumentsNotice = document.getElementById('courseDocumentsNotice');
         const courseDocumentsList = document.getElementById('courseDocumentsList');
         const courseSyllabusForm = document.getElementById('courseSyllabusForm');
         const courseSyllabusCourseInput = document.getElementById('courseSyllabusCourse');
         const courseSyllabusFileInput = document.getElementById('courseSyllabusFile');
+        const saveCourseSyllabusButton = document.getElementById('saveCourseSyllabus');
         const courseSyllabiNotice = document.getElementById('courseSyllabiNotice');
         const courseSyllabiList = document.getElementById('courseSyllabiList');
         const courseHomeworkForm = document.getElementById('courseHomeworkForm');
@@ -1113,6 +1118,8 @@
         let accountsPages = 1;
         let editingLiveSessionId = '';
         let liveSessionsById = new Map();
+        let replacingCourseDocumentId = '';
+        let replacingCourseSyllabusId = '';
         const accountsPageSize = 50;
         const dashboardAccountsPageSize = 10;
         let dashboardRangeDays = 14;
@@ -2473,7 +2480,7 @@
             }
             documents.forEach(function(documentInfo) {
                 const row = document.createElement('div');
-                row.className = 'access-row';
+                row.className = 'access-row document-access-row';
                 const details = document.createElement('div');
                 details.className = 'account-details';
                 const name = document.createElement('strong');
@@ -2484,17 +2491,38 @@
                 date.className = 'muted';
                 date.textContent = `Mis à jour le ${formatAdminDate(documentInfo.uploadedAt)}`;
                 details.append(name, file, date);
-                row.appendChild(details);
+                const actions = document.createElement('div');
+                actions.className = 'access-actions document-actions';
+                const replace = document.createElement('button');
+                replace.type = 'button';
+                replace.className = 'secondary';
+                replace.dataset.replaceCourseDocument = documentInfo.courseId;
+                replace.textContent = 'Remplacer';
+                replace.setAttribute('aria-label', `Remplacer le document de ${documentInfo.courseName || documentInfo.courseId}`);
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'danger';
+                remove.dataset.deleteCourseDocument = documentInfo.courseId;
+                remove.textContent = 'Supprimer';
+                remove.setAttribute('aria-label', `Supprimer le document de ${documentInfo.courseName || documentInfo.courseId}`);
+                actions.append(replace, remove);
+                row.append(details, actions);
                 courseDocumentsList.appendChild(row);
             });
         }
 
         async function loadCourseDocuments() {
             courseDocumentsList.replaceChildren();
+            const loading = document.createElement('p');
+            loading.className = 'quiz-empty';
+            loading.textContent = 'Chargement des documents…';
+            courseDocumentsList.appendChild(loading);
+            courseDocumentsNotice.hidden = true;
             try {
                 const data = await adminRequest('/admin/course-documents', { method: 'GET' });
-                renderCourseDocuments(data.documents);
+                renderCourseDocuments(Array.isArray(data.documents) ? data.documents : []);
             } catch (error) {
+                courseDocumentsList.replaceChildren();
                 showNotice(courseDocumentsNotice, error.message, true);
             }
         }
@@ -2514,26 +2542,82 @@
                 showNotice(courseDocumentsNotice, 'Le PDF doit peser entre 1 octet et 20 Mo.', true);
                 return;
             }
-            const submitButton = courseDocumentForm.querySelector('button[type="submit"]');
-            submitButton.disabled = true;
+            saveCourseDocumentButton.disabled = true;
+            saveCourseDocumentButton.querySelector('span').textContent = 'Enregistrement…';
+            courseDocumentsList.setAttribute('aria-busy', 'true');
             courseDocumentsNotice.hidden = true;
             try {
                 const body = new FormData();
                 body.append('file', file, file.name);
-                const courseId = document.getElementById('courseDocumentCourse').value;
+                const courseId = replacingCourseDocumentId || courseDocumentCourseInput.value;
                 const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, {
                     method: 'POST',
                     body
                 });
-                showNotice(courseDocumentsNotice, data.message, false);
                 courseDocumentForm.reset();
+                replacingCourseDocumentId = '';
                 await loadCourseDocuments();
+                showNotice(courseDocumentsNotice, data.message, false);
             } catch (error) {
                 showNotice(courseDocumentsNotice, error.message, true);
             } finally {
-                submitButton.disabled = false;
+                saveCourseDocumentButton.disabled = false;
+                saveCourseDocumentButton.querySelector('span').textContent = replacingCourseDocumentId
+                    ? 'Remplacer le document'
+                    : 'Associer le document';
+                courseDocumentsList.removeAttribute('aria-busy');
             }
         }
+
+        courseDocumentCourseInput.addEventListener('change', function() {
+            replacingCourseDocumentId = '';
+            saveCourseDocumentButton.querySelector('span').textContent = 'Associer le document';
+        });
+
+        courseDocumentFileInput.addEventListener('change', function() {
+            if (courseDocumentFileInput.files.length && replacingCourseDocumentId) {
+                showNotice(courseDocumentsNotice, 'Nouveau PDF sélectionné. Cliquez sur « Remplacer le document » pour enregistrer.', false);
+            }
+        });
+
+        courseDocumentsList.addEventListener('click', async function(event) {
+            const replaceButton = event.target.closest('[data-replace-course-document]');
+            if (replaceButton) {
+                if (saveCourseDocumentButton.disabled) return;
+                replacingCourseDocumentId = replaceButton.dataset.replaceCourseDocument;
+                courseDocumentCourseInput.value = replacingCourseDocumentId;
+                courseDocumentFileInput.value = '';
+                saveCourseDocumentButton.querySelector('span').textContent = 'Remplacer le document';
+                showNotice(courseDocumentsNotice, 'Sélectionnez le nouveau PDF pour remplacer le document publié.', false);
+                courseDocumentFileInput.click();
+                return;
+            }
+
+            const removeButton = event.target.closest('[data-delete-course-document]');
+            if (!removeButton || saveCourseDocumentButton.disabled || removeButton.disabled) return;
+            const courseId = removeButton.dataset.deleteCourseDocument;
+            const courseName = removeButton.closest('.access-row').querySelector('strong').textContent;
+            const confirmed = await confirmAdminAction({
+                title: 'Supprimer le document',
+                message: `Supprimer le document PDF de ${courseName} ?`,
+                confirmLabel: 'Supprimer'
+            });
+            if (!confirmed) return;
+            removeButton.disabled = true;
+            if (replacingCourseDocumentId === courseId) {
+                replacingCourseDocumentId = '';
+                courseDocumentFileInput.value = '';
+                saveCourseDocumentButton.querySelector('span').textContent = 'Associer le document';
+            }
+            try {
+                const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
+                await loadCourseDocuments();
+                showNotice(courseDocumentsNotice, data.message, false);
+            } catch (error) {
+                showNotice(courseDocumentsNotice, error.message, true);
+                removeButton.disabled = false;
+            }
+        });
 
         function renderCourseSyllabi(syllabi) {
             courseSyllabiList.replaceChildren();
@@ -2546,7 +2630,7 @@
             }
             syllabi.forEach(function(syllabus) {
                 const row = document.createElement('div');
-                row.className = 'access-row';
+                row.className = 'access-row document-access-row';
                 const details = document.createElement('div');
                 details.className = 'account-details';
                 const title = document.createElement('strong');
@@ -2557,13 +2641,20 @@
                 date.className = 'muted';
                 date.textContent = `Mis à jour le ${formatAdminDate(syllabus.uploadedAt)}`;
                 const actions = document.createElement('div');
-                actions.className = 'access-actions';
+                actions.className = 'access-actions document-actions';
+                const replace = document.createElement('button');
+                replace.type = 'button';
+                replace.className = 'secondary';
+                replace.dataset.replaceSyllabus = syllabus.courseId;
+                replace.textContent = 'Remplacer';
+                replace.setAttribute('aria-label', `Remplacer le syllabus de ${syllabus.courseName || syllabus.courseId}`);
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.className = 'danger';
                 remove.dataset.deleteSyllabus = syllabus.courseId;
-                remove.textContent = 'Retirer';
-                actions.appendChild(remove);
+                remove.textContent = 'Supprimer';
+                remove.setAttribute('aria-label', `Supprimer le syllabus de ${syllabus.courseName || syllabus.courseId}`);
+                actions.append(replace, remove);
                 details.append(title, file, date);
                 row.append(details, actions);
                 courseSyllabiList.appendChild(row);
@@ -2601,46 +2692,81 @@
                 showNotice(courseSyllabiNotice, 'Le PDF doit peser entre 1 octet et 20 Mo.', true);
                 return;
             }
-            const submitButton = courseSyllabusForm.querySelector('button[type="submit"]');
-            submitButton.disabled = true;
+            saveCourseSyllabusButton.disabled = true;
+            saveCourseSyllabusButton.querySelector('span').textContent = 'Enregistrement…';
+            courseSyllabiList.setAttribute('aria-busy', 'true');
             courseSyllabiNotice.hidden = true;
             try {
                 const body = new FormData();
                 body.append('file', file, file.name);
-                const courseId = courseSyllabusCourseInput.value;
+                const courseId = replacingCourseSyllabusId || courseSyllabusCourseInput.value;
                 const data = await adminRequest(`/admin/syllabi/${encodeURIComponent(courseId)}`, {
                     method: 'POST',
                     body
                 });
                 courseSyllabusForm.reset();
+                replacingCourseSyllabusId = '';
+                saveCourseSyllabusButton.querySelector('span').textContent = 'Publier / remplacer';
                 await loadCourseSyllabi();
                 showNotice(courseSyllabiNotice, data.message, false);
             } catch (error) {
                 showNotice(courseSyllabiNotice, error.message, true);
             } finally {
-                submitButton.disabled = false;
+                saveCourseSyllabusButton.disabled = false;
+                saveCourseSyllabusButton.querySelector('span').textContent = replacingCourseSyllabusId
+                    ? 'Remplacer le syllabus'
+                    : 'Publier / remplacer';
+                courseSyllabiList.removeAttribute('aria-busy');
             }
         }
 
+        courseSyllabusCourseInput.addEventListener('change', function() {
+            replacingCourseSyllabusId = '';
+            saveCourseSyllabusButton.querySelector('span').textContent = 'Publier / remplacer';
+        });
+
+        courseSyllabusFileInput.addEventListener('change', function() {
+            if (courseSyllabusFileInput.files.length && replacingCourseSyllabusId) {
+                showNotice(courseSyllabiNotice, 'Nouveau PDF sélectionné. Cliquez sur « Remplacer le syllabus » pour enregistrer.', false);
+            }
+        });
+
         courseSyllabiList.addEventListener('click', async function(event) {
-            const button = event.target.closest('[data-delete-syllabus]');
-            if (!button) return;
-            const courseId = button.dataset.deleteSyllabus;
-            const courseName = button.closest('.access-row').querySelector('strong').textContent;
+            const replaceButton = event.target.closest('[data-replace-syllabus]');
+            if (replaceButton) {
+                if (saveCourseSyllabusButton.disabled) return;
+                replacingCourseSyllabusId = replaceButton.dataset.replaceSyllabus;
+                courseSyllabusCourseInput.value = replacingCourseSyllabusId;
+                courseSyllabusFileInput.value = '';
+                saveCourseSyllabusButton.querySelector('span').textContent = 'Remplacer le syllabus';
+                showNotice(courseSyllabiNotice, 'Sélectionnez le nouveau PDF pour remplacer le syllabus publié.', false);
+                courseSyllabusFileInput.click();
+                return;
+            }
+
+            const removeButton = event.target.closest('[data-delete-syllabus]');
+            if (!removeButton || saveCourseSyllabusButton.disabled || removeButton.disabled) return;
+            const courseId = removeButton.dataset.deleteSyllabus;
+            const courseName = removeButton.closest('.access-row').querySelector('strong').textContent;
             const confirmed = await confirmAdminAction({
-                title: 'Retirer le syllabus',
-                message: `Retirer le syllabus de ${courseName} de la page d’accueil ?`,
-                confirmLabel: 'Retirer'
+                title: 'Supprimer le syllabus',
+                message: `Supprimer le syllabus de ${courseName} de la page d’accueil ?`,
+                confirmLabel: 'Supprimer'
             });
             if (!confirmed) return;
-            button.disabled = true;
+            removeButton.disabled = true;
+            if (replacingCourseSyllabusId === courseId) {
+                replacingCourseSyllabusId = '';
+                courseSyllabusFileInput.value = '';
+                saveCourseSyllabusButton.querySelector('span').textContent = 'Publier / remplacer';
+            }
             try {
                 const data = await adminRequest(`/admin/syllabi/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
                 await loadCourseSyllabi();
                 showNotice(courseSyllabiNotice, data.message, false);
             } catch (error) {
                 showNotice(courseSyllabiNotice, error.message, true);
-                button.disabled = false;
+                removeButton.disabled = false;
             }
         });
 
