@@ -293,7 +293,7 @@ section h2 {
 
 .btn-decouvrir:hover {
   background: #ff6e00;
-  color: #ffffff;
+  color: white;
 }
 
 /* ===== 4. HISTORIQUE & TEXTES ===== */
@@ -2048,116 +2048,6 @@ ul li img {
 
 
 /* ==========================================================================
-  Animaation Load
-   ========================================================================== */
-
-
-.goodlock-splash {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background-color: #000641; /* KoulÃ¨ ofisyÃ¨l antrepriz la */
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-    z-index: 99999;
-    opacity: 1;
-    visibility: visible;
-    transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.goodlock-splash.hide {
-    opacity: 0;
-    visibility: hidden;
-}
-
-.splash-card {
-    width: clamp(110px, 16vw, 155px);
-    height: auto;
-    padding: 0;
-    background: transparent;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    border: none;
-    border-radius: 0;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    margin-bottom: 26px;
-    box-shadow: none;
-    animation: none;
-}
-
-.splash-logo {
-    width: clamp(110px, 16vw, 155px);
-    height: auto;
-    object-fit: contain;
-    border-radius: 0;
-    transform: none;
-}
-
-.splash-logo.fallback-logo {
-    transform: scale(2.05);
-}
-
-.splash-title {
-    color: #ffffff;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    font-size: 20px;
-    font-weight: 700;
-    letter-spacing: 1px;
-    margin: 0 0 20px 0;
-    opacity: 0;
-    transform: translateY(10px);
-    animation: goodLockFadeIn 0.8s ease forwards 0.2s;
-}
-
-.splash-loader-bar {
-    width: 140px;
-    height: 4px;
-    background: rgba(255, 255, 255, 0.15);
-    border-radius: 4px;
-    overflow: hidden;
-    position: relative;
-}
-
-.splash-loader-progress {
-    position: absolute;
-    top: 0;
-    left: -100%;
-    width: 100%;
-    height: 100%;
-    background: #ff6e00; /* Akasan zoranj ofisyÃ¨l la */
-    border-radius: 4px;
-    animation: goodLockProgress 1.4s infinite cubic-bezier(0.65, 0, 0.35, 1);
-}
-
-@keyframes goodLockFloat {
-    0%, 100% { transform: translateY(0) scale(1); }
-    50% { transform: translateY(-8px) scale(1.03); }
-}
-
-@keyframes goodLockFadeIn {
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes goodLockProgress {
-    0% { left: -100%; }
-    50% { left: 0%; }
-    100% { left: 100%; }
-}
-
-
-
-
-
-/* ==========================================================================
    KOREKSYON: SANTRAJ LYEN YO SÃˆLMAN SOU MOBIL (PA SOU LAPTOP)
    ========================================================================== */
 
@@ -2339,30 +2229,6 @@ ul li img {
 }
 
 @media (max-width: 600px) {
-  .splash-card {
-    width: clamp(120px, 15vw, 190px);
-    height: auto;
-    padding: 0;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    box-shadow: none;
-  }
-
-  .splash-logo {
-    width: clamp(120px, 15vw, 190px);
-    height: auto;
-    object-fit: contain;
-  }
-
-  .splash-logo.fallback-logo {
-    transform: scale(1.9);
-  }
-
-  .splash-title {
-    font-size: 18px;
-  }
-
   #pwa-message {
     right: 12px;
     bottom: 148px;
@@ -4481,7 +4347,7 @@ img {
   transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
 }
 
-.courses-section .course-card button span {
+.courses-section .course-card button > span[aria-hidden="true"] {
   color: #ff6e00;
   font-size: 1.25rem;
   line-height: 1;
@@ -4496,14 +4362,22 @@ img {
   transform: translateY(-1px);
 }
 
-.courses-section .course-card button:hover span,
-.courses-section .course-card button:focus-visible span {
+.courses-section .course-card button:hover > span[aria-hidden="true"],
+.courses-section .course-card button:focus-visible > span[aria-hidden="true"] {
   transform: translateX(3px);
 }
 
 .courses-section .course-card button:focus-visible {
   outline: 3px solid rgba(255, 110, 0, 0.55);
   outline-offset: 3px;
+}
+.courses-section .course-card button:disabled {
+  border-color: #667085;
+  background: #667085;
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.8;
+  transform: none;
 }
 
 html[data-theme="dark"] .courses-section .course-card,
@@ -4676,7 +4550,7 @@ body.dark-theme .course-icon,
   box-shadow: 0 7px 16px rgba(255, 110, 0, 0.2);
 }
 
-.courses-section .course-card button span {
+.courses-section .course-card button > span[aria-hidden="true"] {
   color: inherit;
 }
 
@@ -6670,8 +6544,7 @@ body > section[class] i,
 .faq-item,
 .vision-section .vision-commitments li,
 .about-academy-visual,
-.founder-img-wrapper,
-.splash-card {
+.founder-img-wrapper {
   animation: none !important;
   transition-property: color, background-color, border-color !important;
 }
@@ -6813,11 +6686,6 @@ body > section .founder-card .badge-star {
   aspect-ratio: auto !important;
   object-fit: contain !important;
   object-position: center !important;
-}
-
-.splash-logo {
-  object-fit: contain !important;
-  transform: none !important;
 }
 
 .Contact-section .Contact-container {
@@ -7091,12 +6959,12 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
   outline-offset: 3px;
 }
 
-.courses-section .course-card button span {
+.courses-section .course-card button > span[aria-hidden="true"] {
   color: #ffffff !important;
 }
 
-.courses-section .course-card button:hover span,
-.courses-section .course-card button:focus-visible span,
+.courses-section .course-card button:hover > span[aria-hidden="true"],
+.courses-section .course-card button:focus-visible > span[aria-hidden="true"],
 .faq-question:hover::after,
 .faq-question:focus-visible::after {
   color: #000641 !important;
@@ -7225,8 +7093,8 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
   outline-offset: 3px;
 }
 
-.courses-section .course-card button:hover span,
-.courses-section .course-card button:focus-visible span,
+.courses-section .course-card button:hover > span[aria-hidden="true"],
+.courses-section .course-card button:focus-visible > span[aria-hidden="true"],
 .faq-question:hover::after,
 .faq-question:focus-visible::after {
   color: #000641 !important;
@@ -7569,14 +7437,6 @@ html[data-theme="dark"] body > section.services-section {
   text-shadow: none !important;
 }
 
-@media (max-width: 600px) {
-  .splash-card,
-  .splash-logo,
-  .splash-logo.fallback-logo {
-    width: clamp(78px, 20vw, 105px) !important;
-  }
-}
-
 .site-footer .footer-social a {
   border: 1px solid rgba(255, 255, 255, 0.28) !important;
   background: rgba(0, 37, 82, 0.45) !important;
@@ -7612,66 +7472,6 @@ html[data-theme="dark"] body > section.services-section {
   .hero-actions > .btn-decouvrir i {
     font-size: clamp(0.8rem, 3.3vw, 0.92rem) !important;
   }
-}
-
-.goodlock-splash {
-  gap: 0;
-}
-
-.splash-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: clamp(6px, 1vh, 10px);
-  width: min(100% - 32px, 360px);
-}
-
-.splash-card {
-  width: clamp(120px, 15vw, 190px);
-  height: auto;
-  margin: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  animation: none;
-}
-
-.splash-logo,
-.splash-logo.fallback-logo {
-  display: block;
-  width: clamp(120px, 15vw, 190px);
-  height: auto;
-  object-fit: contain;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  transform: scale(2.8) !important;
-  transform-origin: center;
-}
-
-.splash-title {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin: 0;
-  color: #ffffff;
-  font-family: Arial, sans-serif;
-  font-size: clamp(1.25rem, 3vw, 1.75rem);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  line-height: 1.08;
-  text-align: center;
-}
-
-.splash-loader-bar {
-  width: clamp(140px, 22vw, 200px);
-  margin-top: 0;
 }
 
 @media (max-width: 768px) {
@@ -8142,4 +7942,146 @@ html[data-theme="dark"] body > section.faq-section .faq-answer {
     padding-right: max(16px, calc((100% - 620px) / 2)) !important;
     padding-left: max(16px, calc((100% - 620px) / 2)) !important;
   }
+}
+
+html:has(.goodlock-splash:not(.hide)) {
+  overflow: hidden;
+}
+
+.goodlock-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: grid;
+  width: 100vw;
+  max-width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  place-items: center;
+  background: #000641;
+  color: #fff;
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.goodlock-splash.hide {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.goodlock-splash .splash-content {
+  display: flex;
+  width: min(calc(100vw - 32px), 240px);
+  max-width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 0.7vw, 9px);
+  text-align: center;
+}
+
+.goodlock-splash .splash-card {
+  display: grid;
+  width: clamp(112px, 10vw, 168px);
+  height: auto;
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: none;
+}
+
+.goodlock-splash .splash-logo,
+.goodlock-splash .splash-logo.fallback-logo {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  object-fit: fill;
+  border-radius: 0;
+  transform: scale(2.75);
+}
+
+.goodlock-splash .splash-title {
+  display: flex;
+  width: min(100%, clamp(140px, 11vw, 190px));
+  max-width: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  margin: 0;
+  color: rgba(255, 255, 255, .82);
+  font-family: Arial, sans-serif;
+  font-size: clamp(17px, 1.5vw, 20px);
+  font-weight: 700;
+  letter-spacing: .05em;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.goodlock-splash .splash-title span {
+  display: block;
+  white-space: nowrap;
+}
+
+.goodlock-splash .splash-loader-bar {
+  width: min(100%, clamp(140px, 11vw, 190px));
+  max-width: 100%;
+  height: 3px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .22);
+}
+
+.goodlock-splash .splash-loader-progress {
+  height: 100%;
+  width: 94%;
+  border-radius: inherit;
+  background: #ff6e00;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .goodlock-splash {
+    transition-duration: .01ms;
+  }
+
+  .goodlock-splash .splash-card,
+  .goodlock-splash .splash-loader-progress { animation: none; }
+}
+
+.courses-section .course-card button:disabled,
+.courses-section .course-card button:disabled:hover,
+.courses-section .course-card button:disabled:focus-visible {
+  border-color: #667085 !important;
+  background: #667085 !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+  cursor: not-allowed;
+  opacity: 0.86;
+  transform: none !important;
+}
+
+.courses-section .course-card button:disabled > span[aria-hidden="true"] {
+  color: #ffffff !important;
+  transform: none !important;
 }
