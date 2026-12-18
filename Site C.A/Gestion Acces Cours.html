@@ -729,7 +729,7 @@
         <section class="panel" aria-labelledby="quizBankTitle">
             <div class="section-heading"><i class="fa-solid fa-list-check" aria-hidden="true"></i><h2 id="quizBankTitle">Banque de questions du quiz</h2></div>
             <div class="quiz-bank-controls" style="margin-top: 16px;">
-                <div>
+                <div class="quiz-control-field">
                     <label for="quizFormation">Formation à administrer</label>
                     <select id="quizFormation">
                         <option value="informatique">Informatique Bureautique</option>
@@ -741,16 +741,78 @@
                         <option value="surveillance">Surveillance</option>
                     </select>
                 </div>
-                <button id="quizBankStatusButton" class="secondary" type="button"><i class="fa-solid fa-rotate"></i> Vérifier la banque</button>
+                <div class="quiz-control-field">
+                    <label for="quizQuestionModuleFilter">Filtrer par module</label>
+                    <select id="quizQuestionModuleFilter"><option value="">Tous les modules</option></select>
+                </div>
+                <div class="quiz-control-field">
+                    <label for="quizQuestionSearch">Rechercher une question</label>
+                    <input id="quizQuestionSearch" type="search" maxlength="200" placeholder="Mot-clé…">
+                </div>
+                <button id="quizBankStatusButton" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
             </div>
             <p id="quizBankStatus" class="quiz-bank-status" role="status"></p>
+
+            <section class="quiz-module-panel" aria-labelledby="quizModuleSettingsTitle">
+                <div class="quiz-subheading">
+                    <div><h3 id="quizModuleSettingsTitle">Modules et paramètres de quiz</h3><p>Les modules peuvent regrouper plusieurs leçons et documents.</p></div>
+                    <button id="quizNewModuleButton" class="secondary" type="button"><i class="fa-solid fa-plus" aria-hidden="true"></i> Nouveau module</button>
+                </div>
+                <form id="quizModuleForm" class="quiz-module-form">
+                    <div class="quiz-module-fields">
+                        <div><label for="quizModuleKey">Identifiant du module</label><input id="quizModuleKey" maxlength="80" pattern="[a-zA-Z0-9][a-zA-Z0-9_-]*" required><small>Unique dans la formation; lettres, chiffres, tirets.</small></div>
+                        <div><label for="quizModuleTitle">Nom du module</label><input id="quizModuleTitle" maxlength="120" required></div>
+                        <div><label for="quizModuleOrder">Ordre</label><input id="quizModuleOrder" type="number" min="0" step="1" value="0" required></div>
+                        <div class="quiz-module-wide"><label for="quizModuleVideoIds">IDs des leçons vidéo (séparés par des virgules)</label><input id="quizModuleVideoIds" maxlength="12000" placeholder="ex. bureautique-word, bureautique-2"><small>Les leçons doivent être contiguës et suivre l’ordre de la formation. Laisser vide si ce module n’est pas encore rattaché à des vidéos.</small></div>
+                        <div class="quiz-module-wide"><label for="quizModuleDocumentIds">IDs des documents (facultatif, séparés par des virgules)</label><input id="quizModuleDocumentIds" maxlength="12000" placeholder="IDs de documents associés"></div>
+                        <div><label for="quizModuleQuestionCount">Nombre de questions à tirer</label><input id="quizModuleQuestionCount" type="number" min="1" step="1" value="1" required></div>
+                        <div><label for="quizModulePassingPercentage">Note minimale (%)</label><input id="quizModulePassingPercentage" type="number" min="1" max="100" step="1" value="70" required></div>
+                        <div><label for="quizModuleMaxAttempts">Tentatives maximales</label><input id="quizModuleMaxAttempts" type="number" min="1" step="1" placeholder="Illimité"></div>
+                        <div class="quiz-module-toggles">
+                            <label class="quiz-inline-check"><input id="quizModuleActive" type="checkbox" checked> Module actif</label>
+                            <label class="quiz-inline-check"><input id="quizModuleQuizActive" type="checkbox"> Quiz actif</label>
+                        </div>
+                    </div>
+                    <p id="quizModuleQuestionCountStatus" class="quiz-module-count" role="status">Sélectionnez un module pour voir les questions disponibles.</p>
+                    <div id="quizModuleConfigNotice" class="notice quiz-bank-notice" role="status" hidden></div>
+                    <div class="actions">
+                        <button id="quizModuleSaveButton" class="primary" type="submit"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer le module</button>
+                        <button id="quizModuleCancelButton" class="secondary" type="button" hidden>Annuler</button>
+                    </div>
+                </form>
+
+                <div class="quiz-student-module-actions">
+                    <h4>Actions de progression d’un étudiant</h4>
+                    <div class="quiz-student-lookup">
+                        <div><label for="quizStudentEmail">E-mail du compte étudiant</label><input id="quizStudentEmail" type="email" maxlength="150" autocomplete="email" placeholder="etudiant@exemple.com"></div>
+                        <button id="quizStudentLookupButton" class="secondary" type="button">Rechercher</button>
+                    </div>
+                    <p id="quizStudentStatus" class="muted" role="status">Choisissez un module et recherchez le compte par e-mail.</p>
+                    <input id="quizStudentId" type="hidden">
+                    <div class="actions">
+                        <button id="quizResetAttemptsButton" class="secondary" type="button" disabled><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Réinitialiser les tentatives</button>
+                        <button id="quizManualUnlockButton" class="secondary" type="button" disabled><i class="fa-solid fa-lock-open" aria-hidden="true"></i> Débloquer le module</button>
+                    </div>
+                </div>
+            </section>
+
+            <section class="quiz-bulk-panel" aria-labelledby="quizBulkTitle">
+                <div class="quiz-subheading"><div><h3 id="quizBulkTitle">Ajout en masse</h3><p>Import non destructif : les questions existantes ne sont jamais remplacées.</p></div></div>
+                <div class="quiz-bulk-controls">
+                    <div><label for="quizBulkFormat">Format</label><select id="quizBulkFormat"><option value="text">Texte (une question par ligne, séparateur |)</option><option value="csv">CSV avec en-têtes</option><option value="json">JSON</option></select></div>
+                    <div class="quiz-bulk-content"><label for="quizBulkInput">Questions à importer dans le module sélectionné</label><textarea id="quizBulkInput" rows="7" spellcheck="false" placeholder="Texte : Question ? | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3 | Explication facultative&#10;CSV : question,correctAnswer,incorrectAnswer1,incorrectAnswer2,incorrectAnswer3,explanation&#10;JSON : [{&quot;question&quot;:&quot;…&quot;,&quot;options&quot;:[&quot;A&quot;,&quot;B&quot;,&quot;C&quot;,&quot;D&quot;],&quot;correct&quot;:0}]"></textarea></div>
+                </div>
+                <div class="actions"><button id="quizBulkImportButton" class="primary" type="button"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Importer les questions</button></div>
+                <div id="quizBulkNotice" class="notice quiz-bank-notice" role="status" hidden></div>
+            </section>
+
             <form id="quizQuestionForm" class="quiz-question-form">
                 <h3 id="quizQuestionFormTitle">Ajouter une question</h3>
                 <div>
                     <label for="quizQuestionText">Texte de la question</label>
-                    <textarea id="quizQuestionText" rows="3" maxlength="500" required style="width:100%;padding:11px 12px;border:1px solid #bcc9d9;border-radius:8px;font:inherit;resize:vertical;"></textarea>
+                    <textarea id="quizQuestionText" rows="3" maxlength="500" required></textarea>
                 </div>
-                <div class="quiz-answer-grid" style="margin-top:14px;">
+                <div class="quiz-answer-grid">
                     <div>
                         <label for="quizCorrectAnswer">Bonne réponse</label>
                         <input id="quizCorrectAnswer" class="quiz-correct-answer" type="text" maxlength="300" required>
@@ -768,10 +830,14 @@
                         <input id="quizWrongAnswer3" type="text" maxlength="300" required>
                     </div>
                 </div>
-                <div class="field-grid" style="margin-top:14px;">
+                <div class="quiz-question-metadata">
                     <div>
-                        <label for="quizQuestionCategory">Module (facultatif)</label>
-                        <input id="quizQuestionCategory" type="text" maxlength="100" placeholder="Ex. : Introduction à la photographie">
+                        <label for="quizQuestionModuleInput">Module associé</label>
+                        <select id="quizQuestionModuleInput" required><option value="unclassified">Non classé</option></select>
+                    </div>
+                    <div>
+                        <label for="quizQuestionCategory">Catégorie historique (facultatif)</label>
+                        <input id="quizQuestionCategory" type="text" maxlength="100" placeholder="Ancienne catégorie de la question">
                     </div>
                     <div>
                         <label for="quizQuestionExplanation">Explication (facultatif)</label>
@@ -783,8 +849,19 @@
                     <button id="quizQuestionCancelButton" class="secondary" type="button" hidden>Annuler la modification</button>
                 </div>
             </form>
+            <div id="quizQuestionSelectionToolbar" class="quiz-selection-toolbar" hidden>
+                <label class="quiz-inline-check"><input id="quizQuestionSelectPage" type="checkbox"> Tout sélectionner sur cette page</label>
+                <div><label for="quizQuestionMoveTarget">Déplacer les questions non classées vers</label><select id="quizQuestionMoveTarget"></select></div>
+                <span id="quizQuestionSelectionCount" role="status">0 sélectionnée</span>
+                <button id="quizQuestionMoveButton" class="secondary" type="button" disabled>Déplacer la sélection</button>
+            </div>
             <div id="quizBankNotice" class="notice quiz-bank-notice" role="status" hidden></div>
             <div id="quizQuestionList" class="quiz-question-list" aria-live="polite"></div>
+            <div class="quiz-pagination">
+                <button id="quizQuestionPreviousPage" class="secondary" type="button" disabled>Précédent</button>
+                <span id="quizQuestionPageStatus" role="status">Page 1</span>
+                <button id="quizQuestionNextPage" class="secondary" type="button" disabled>Suivant</button>
+            </div>
         </section>
         </div>
 
@@ -865,11 +942,30 @@
         const issuedCode = document.getElementById('issuedCode');
         const issuedCodeValue = document.getElementById('issuedCodeValue');
         const quizFormationInput = document.getElementById('quizFormation');
+        const quizQuestionModuleFilter = document.getElementById('quizQuestionModuleFilter');
+        const quizQuestionSearch = document.getElementById('quizQuestionSearch');
+        const quizQuestionModuleInput = document.getElementById('quizQuestionModuleInput');
         const quizBankStatus = document.getElementById('quizBankStatus');
         const quizBankNotice = document.getElementById('quizBankNotice');
         const quizQuestionForm = document.getElementById('quizQuestionForm');
         const quizQuestionList = document.getElementById('quizQuestionList');
         const quizQuestionSaveButton = document.getElementById('quizQuestionSaveButton');
+        const quizModuleForm = document.getElementById('quizModuleForm');
+        const quizModuleConfigNotice = document.getElementById('quizModuleConfigNotice');
+        const quizModuleQuestionCountStatus = document.getElementById('quizModuleQuestionCountStatus');
+        const quizStudentEmail = document.getElementById('quizStudentEmail');
+        const quizStudentId = document.getElementById('quizStudentId');
+        const quizStudentStatus = document.getElementById('quizStudentStatus');
+        const quizBulkInput = document.getElementById('quizBulkInput');
+        const quizBulkNotice = document.getElementById('quizBulkNotice');
+        const quizQuestionSelectionToolbar = document.getElementById('quizQuestionSelectionToolbar');
+        const quizQuestionSelectPage = document.getElementById('quizQuestionSelectPage');
+        const quizQuestionMoveTarget = document.getElementById('quizQuestionMoveTarget');
+        const quizQuestionMoveButton = document.getElementById('quizQuestionMoveButton');
+        const quizQuestionSelectionCount = document.getElementById('quizQuestionSelectionCount');
+        const quizQuestionPageStatus = document.getElementById('quizQuestionPageStatus');
+        const quizQuestionPreviousPage = document.getElementById('quizQuestionPreviousPage');
+        const quizQuestionNextPage = document.getElementById('quizQuestionNextPage');
         const resultForm = document.getElementById('resultForm');
         const resultModules = document.getElementById('resultModules');
         const resultNotice = document.getElementById('resultNotice');
@@ -949,6 +1045,18 @@
         let otpCountdownTimer = null;
         let editingQuizQuestionId = '';
         let quizBankCount = 0;
+        let quizModules = [];
+        let quizModulesById = new Map();
+        let editingQuizModuleId = '';
+        let quizCreatingModule = false;
+        let quizQuestionPage = 1;
+        let quizQuestionPages = 1;
+        let visibleQuizQuestions = [];
+        let selectedQuizQuestionIds = new Set();
+        let quizStudent = null;
+        let quizSearchTimer = null;
+        let quizModulesRequestId = 0;
+        let quizQuestionsRequestId = 0;
         let accountsPage = 1;
         let accountsPages = 1;
         let editingLiveSessionId = '';
@@ -1113,6 +1221,7 @@
                 loadCourseAssignments();
                 loadLiveSessions();
             }
+            if (selectedTab.id === 'quizTab' && adminToken) loadQuizModules();
             syncDashboardPolling();
         }
 
@@ -2941,31 +3050,266 @@
             return data;
         }
 
+        const quizQuestionPageSize = 50;
+
+        function getQuestionModuleId(selection) {
+            if (selection !== 'unclassified') return selection || null;
+            const unclassified = quizModules.find((module) => module.key === 'unclassified');
+            return unclassified ? unclassified.id : null;
+        }
+
+        function selectedQuizModule() {
+            if (quizQuestionModuleFilter.value === 'unclassified') {
+                return quizModules.find((module) => module.key === 'unclassified') || {
+                    id: 'unclassified',
+                    key: 'unclassified',
+                    title: 'Non classé',
+                    activeQuestionCount: 0,
+                    questionCount: 1,
+                    passingPercentage: 70,
+                    maxAttempts: null,
+                    active: false,
+                    quizActive: false,
+                    videoIds: [],
+                    documentIds: [],
+                    sortOrder: 0
+                };
+            }
+            return quizModulesById.get(quizQuestionModuleFilter.value) || null;
+        }
+
+        function setModuleSelectOptions(select, includeAll, includeUnclassified) {
+            select.replaceChildren();
+            if (includeAll) {
+                const allOption = document.createElement('option');
+                allOption.value = '';
+                allOption.textContent = 'Tous les modules';
+                select.appendChild(allOption);
+            }
+            if (includeUnclassified) {
+                const unclassifiedOption = document.createElement('option');
+                unclassifiedOption.value = 'unclassified';
+                const unclassified = quizModules.find((module) => module.key === 'unclassified');
+                unclassifiedOption.textContent = `Non classé — ${unclassified?.activeQuestionCount || 0} question(s)`;
+                select.appendChild(unclassifiedOption);
+            }
+            quizModules.filter((module) => module.key !== 'unclassified').forEach((module) => {
+                const option = document.createElement('option');
+                option.value = module.id;
+                option.textContent = `${module.title} — ${module.activeQuestionCount} question(s)`;
+                select.appendChild(option);
+            });
+        }
+
+        function updateQuizModuleOptionCounts(unclassifiedCount) {
+            [quizQuestionModuleFilter, quizQuestionModuleInput, quizQuestionMoveTarget].forEach((select) => {
+                Array.from(select.options).forEach((option) => {
+                    if (option.value === 'unclassified') {
+                        option.textContent = `Non classé — ${unclassifiedCount} question(s)`;
+                    } else if (option.value) {
+                        const module = quizModulesById.get(option.value);
+                        if (module) option.textContent = `${module.title} — ${module.activeQuestionCount} question(s)`;
+                    }
+                });
+            });
+        }
+
+        function updateQuizModuleQuestionCount() {
+            const module = selectedQuizModule();
+            const activeCount = module ? module.activeQuestionCount : 0;
+            const questionCountInput = document.getElementById('quizModuleQuestionCount');
+            const quizActive = document.getElementById('quizModuleQuizActive').checked;
+            const requestedCount = Number(questionCountInput.value);
+            if (module) {
+                quizModuleQuestionCountStatus.textContent = `${activeCount} questions disponibles dans « ${module.title} ».`;
+            } else {
+                quizModuleQuestionCountStatus.textContent = 'Nouveau module : ajoutez des questions avant d’activer un quiz qui en demande davantage.';
+            }
+            const exceedsAvailable = quizActive && Number.isSafeInteger(requestedCount) && requestedCount > activeCount;
+            if (exceedsAvailable) {
+                quizModuleQuestionCountStatus.textContent += ` Avertissement : ${requestedCount} question(s) demandée(s), mais seulement ${activeCount} disponible(s). Réduisez le nombre ou ajoutez des questions avant d’activer le quiz.`;
+                quizModuleQuestionCountStatus.classList.add('is-warning');
+            } else {
+                quizModuleQuestionCountStatus.classList.remove('is-warning');
+            }
+            const unclassified = quizQuestionModuleFilter.value === 'unclassified';
+            quizModuleForm.querySelectorAll('input').forEach((input) => {
+                input.disabled = unclassified;
+            });
+            document.getElementById('quizModuleSaveButton').disabled = unclassified
+                || (!module && !quizCreatingModule)
+                || exceedsAvailable;
+            refreshQuizStudentActionButtons();
+        }
+
+        function populateQuizModuleForm(module) {
+            quizCreatingModule = false;
+            editingQuizModuleId = module && module.key !== 'unclassified' ? module.id : '';
+            const fields = {
+                quizModuleKey: module?.key === 'unclassified' ? '' : module?.key || '',
+                quizModuleTitle: module?.key === 'unclassified' ? '' : module?.title || '',
+                quizModuleOrder: module?.key === 'unclassified' ? 0 : module?.sortOrder ?? 0,
+                quizModuleVideoIds: module?.key === 'unclassified' ? '' : (module?.videoIds || []).join(', '),
+                quizModuleDocumentIds: module?.key === 'unclassified' ? '' : (module?.documentIds || []).join(', '),
+                quizModuleQuestionCount: module?.key === 'unclassified' ? 1 : module?.questionCount ?? 1,
+                quizModulePassingPercentage: module?.key === 'unclassified' ? 70 : module?.passingPercentage ?? 70,
+                quizModuleMaxAttempts: module?.key === 'unclassified' || module?.maxAttempts == null ? '' : module.maxAttempts
+            };
+            Object.entries(fields).forEach(([id, value]) => { document.getElementById(id).value = value; });
+            document.getElementById('quizModuleActive').checked = module?.key === 'unclassified' ? false : module?.active ?? true;
+            document.getElementById('quizModuleQuizActive').checked = module?.key === 'unclassified' ? false : module?.quizActive ?? false;
+            document.getElementById('quizModuleKey').disabled = !module || module.key === 'unclassified' || Boolean(editingQuizModuleId);
+            document.getElementById('quizModuleTitle').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleOrder').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleVideoIds').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleDocumentIds').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleQuestionCount').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModulePassingPercentage').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleMaxAttempts').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleActive').disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleQuizActive').disabled = !module || module.key === 'unclassified';
+            const saveButton = document.getElementById('quizModuleSaveButton');
+            saveButton.innerHTML = module && module.key !== 'unclassified'
+                ? '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer les paramètres'
+                : '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer le module';
+            saveButton.disabled = !module || module.key === 'unclassified';
+            document.getElementById('quizModuleCancelButton').hidden = !module;
+            quizModuleQuestionCountStatus.textContent = module?.key === 'unclassified'
+                ? 'Les questions historiques non classées peuvent être déplacées; ce module réservé ne se configure pas.'
+                : module
+                    ? `${module.activeQuestionCount} questions disponibles dans « ${module.title} ».`
+                    : 'Choisissez un module dans le filtre ou créez-en un.';
+            quizModuleQuestionCountStatus.classList.remove('is-warning');
+            if (module?.key === 'unclassified') {
+                showNotice(quizModuleConfigNotice, 'Le module « Non classé » est réservé au reclassement des questions historiques.', false);
+            } else {
+                quizModuleConfigNotice.hidden = true;
+            }
+            updateQuizModuleQuestionCount();
+        }
+
+        function updateQuizQuestionModuleSelectors() {
+            const previousFilter = quizQuestionModuleFilter.value;
+            const previousAssignment = quizQuestionModuleInput.value;
+            const previousMoveTarget = quizQuestionMoveTarget.value;
+            setModuleSelectOptions(quizQuestionModuleFilter, true, true);
+            setModuleSelectOptions(quizQuestionModuleInput, false, true);
+            setModuleSelectOptions(quizQuestionMoveTarget, false, false);
+            const chooseTarget = document.createElement('option');
+            chooseTarget.value = '';
+            chooseTarget.textContent = 'Choisir un module cible';
+            quizQuestionMoveTarget.insertBefore(chooseTarget, quizQuestionMoveTarget.firstChild);
+            if ([...quizQuestionModuleFilter.options].some((option) => option.value === previousFilter)) {
+                quizQuestionModuleFilter.value = previousFilter;
+            }
+            if ([...quizQuestionModuleInput.options].some((option) => option.value === previousAssignment)) {
+                quizQuestionModuleInput.value = previousAssignment;
+            } else {
+                quizQuestionModuleInput.value = 'unclassified';
+            }
+            if ([...quizQuestionMoveTarget.options].some((option) => option.value === previousMoveTarget)) {
+                quizQuestionMoveTarget.value = previousMoveTarget;
+            } else {
+                quizQuestionMoveTarget.value = '';
+            }
+            quizQuestionSelectionToolbar.hidden = quizQuestionModuleFilter.value !== 'unclassified';
+            quizQuestionSelectPage.checked = false;
+            selectedQuizQuestionIds.clear();
+            refreshQuizMoveButton();
+        }
+
+        async function loadQuizModules(selectedModuleId) {
+            if (busy) return;
+            const requestId = ++quizModulesRequestId;
+            const previousFilter = selectedModuleId || quizQuestionModuleFilter.value;
+            quizBankStatus.textContent = 'Chargement des modules et questions…';
+            quizBankStatus.classList.remove('is-ready', 'is-error');
+            try {
+                const data = await quizAdminRequest(`/api/admin/modules?formation=${encodeURIComponent(quizFormationInput.value)}`, { method: 'GET' });
+                if (requestId !== quizModulesRequestId) return;
+                quizModules = data.modules;
+                quizModulesById = new Map(quizModules.map((module) => [module.id, module]));
+                updateQuizQuestionModuleSelectors();
+                if ([...quizQuestionModuleFilter.options].some((option) => option.value === previousFilter)) {
+                    quizQuestionModuleFilter.value = previousFilter;
+                } else {
+                    quizQuestionModuleFilter.value = '';
+                }
+                const module = selectedQuizModule();
+                populateQuizModuleForm(module);
+                if (quizQuestionModuleFilter.value !== 'unclassified') {
+                    quizQuestionModuleInput.value = quizQuestionModuleFilter.value || 'unclassified';
+                }
+                await loadQuizQuestions();
+            } catch (error) {
+                if (requestId !== quizModulesRequestId) return;
+                quizBankStatus.textContent = error.message;
+                quizBankStatus.classList.add('is-error');
+                quizQuestionList.replaceChildren();
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Vérifiez votre session administrateur et réessayez.';
+                quizQuestionList.appendChild(empty);
+            }
+        }
+
         async function refreshQuizBankStatus() {
             if (busy) return;
-            await loadQuizQuestions();
+            await loadQuizModules();
         }
 
         async function loadQuizQuestions() {
+            const requestId = ++quizQuestionsRequestId;
             quizBankStatus.textContent = 'Chargement des questions…';
             quizBankStatus.classList.remove('is-ready', 'is-error');
             quizQuestionList.replaceChildren();
+            refreshQuizMoveButton();
+            const params = new URLSearchParams({
+                formation: quizFormationInput.value,
+                page: String(quizQuestionPage),
+                limit: String(quizQuestionPageSize)
+            });
+            if (quizQuestionModuleFilter.value) params.set('moduleId', quizQuestionModuleFilter.value);
+            if (quizQuestionSearch.value.trim()) params.set('q', quizQuestionSearch.value.trim());
             try {
-                const data = await quizAdminRequest(`/api/admin/questions?formation=${encodeURIComponent(quizFormationInput.value)}`, { method: 'GET' });
+                const data = await quizAdminRequest(`/api/admin/questions?${params.toString()}`, { method: 'GET' });
+                if (requestId !== quizQuestionsRequestId) return;
+                if (quizQuestionModuleFilter.value === 'unclassified') {
+                    updateQuizModuleOptionCounts(data.availableCount);
+                }
+                const pageCount = Math.max(1, data.pages || 1);
+                if (quizQuestionPage > pageCount) {
+                    quizQuestionPage = pageCount;
+                    return loadQuizQuestions();
+                }
                 const formationName = quizFormationInput.options[quizFormationInput.selectedIndex].textContent;
+                const selectedModule = selectedQuizModule();
                 quizBankCount = data.count;
-                quizQuestionSaveButton.disabled = quizBankCount >= data.required && !editingQuizQuestionId;
-                quizBankStatus.textContent = `${formationName} : ${data.count} / ${data.required} questions enregistrées${data.count === data.required ? ' — banque complète' : data.count < data.required ? ` — ${data.required - data.count} à ajouter` : ' — limite dépassée'}.`;
-                quizBankStatus.classList.toggle('is-ready', data.count === data.required);
+                quizQuestionPages = pageCount;
+                visibleQuizQuestions = data.questions;
+                const moduleLabel = quizQuestionModuleFilter.value === 'unclassified'
+                    ? 'Non classé'
+                    : selectedModule?.title || 'tous les modules';
+                quizBankStatus.textContent = `${formationName} · ${moduleLabel} : ${data.availableCount} questions disponibles; ${data.count} question(s) correspondent aux filtres.`;
+                quizBankStatus.classList.toggle('is-ready', data.availableCount > 0);
+                quizQuestionPageStatus.textContent = `${data.count} question(s) — page ${quizQuestionPage} / ${quizQuestionPages}`;
+                quizQuestionPreviousPage.disabled = quizQuestionPage <= 1;
+                quizQuestionNextPage.disabled = quizQuestionPage >= quizQuestionPages;
+                quizQuestionSelectionToolbar.hidden = quizQuestionModuleFilter.value !== 'unclassified';
+                quizQuestionSaveButton.disabled = false;
                 if (!data.questions.length) {
                     const empty = document.createElement('p');
                     empty.className = 'quiz-empty';
-                    empty.textContent = 'Aucune question n’est encore enregistrée pour cette formation.';
+                    empty.textContent = data.count
+                        ? 'Aucune question sur cette page; ajustez les filtres ou revenez à la page précédente.'
+                        : 'Aucune question ne correspond à cette formation, ce module et ces filtres.';
                     quizQuestionList.appendChild(empty);
                     return;
                 }
-                data.questions.forEach((question, index) => renderQuizQuestion(question, index));
+                data.questions.forEach((question, index) => renderQuizQuestion(question, (quizQuestionPage - 1) * quizQuestionPageSize + index));
+                refreshQuizMoveButton();
             } catch (error) {
+                if (requestId !== quizQuestionsRequestId) return;
                 quizBankStatus.textContent = error.message;
                 quizBankStatus.classList.add('is-error');
                 const empty = document.createElement('p');
@@ -2980,6 +3324,21 @@
             card.className = 'quiz-question-card';
             const heading = document.createElement('div');
             heading.className = 'quiz-question-heading';
+            if (quizQuestionModuleFilter.value === 'unclassified') {
+                const selectLabel = document.createElement('label');
+                selectLabel.className = 'quiz-question-select';
+                const select = document.createElement('input');
+                select.type = 'checkbox';
+                select.checked = selectedQuizQuestionIds.has(question._id);
+                select.setAttribute('aria-label', `Sélectionner la question ${index + 1}`);
+                select.addEventListener('change', () => {
+                    if (select.checked) selectedQuizQuestionIds.add(question._id);
+                    else selectedQuizQuestionIds.delete(question._id);
+                    refreshQuizMoveButton();
+                });
+                selectLabel.append(select, document.createTextNode('Reclasser'));
+                heading.appendChild(selectLabel);
+            }
             const title = document.createElement('h3');
             title.className = 'quiz-question-title';
             title.textContent = `${index + 1}. ${question.question}`;
@@ -2990,6 +3349,10 @@
                 category.textContent = question.category;
                 heading.appendChild(category);
             }
+            const status = document.createElement('span');
+            status.className = question.active ? 'quiz-question-state is-active' : 'quiz-question-state';
+            status.textContent = question.active ? 'Active' : 'Inactive';
+            heading.appendChild(status);
 
             const answers = document.createElement('ul');
             answers.className = 'quiz-answer-list';
@@ -3015,12 +3378,17 @@
             editButton.className = 'secondary';
             editButton.innerHTML = '<i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Modifier';
             editButton.addEventListener('click', () => beginEditQuizQuestion(question));
+            const duplicateButton = document.createElement('button');
+            duplicateButton.type = 'button';
+            duplicateButton.className = 'secondary';
+            duplicateButton.innerHTML = '<i class="fa-regular fa-copy" aria-hidden="true"></i> Dupliquer';
+            duplicateButton.addEventListener('click', () => beginDuplicateQuizQuestion(question));
             const deleteButton = document.createElement('button');
             deleteButton.type = 'button';
             deleteButton.className = 'danger';
             deleteButton.innerHTML = '<i class="fa-solid fa-trash" aria-hidden="true"></i> Supprimer';
             deleteButton.addEventListener('click', () => deleteQuizQuestion(question));
-            actions.append(editButton, deleteButton);
+            actions.append(editButton, duplicateButton, deleteButton);
             card.appendChild(actions);
             quizQuestionList.appendChild(card);
         }
@@ -3035,6 +3403,10 @@
             ['quizWrongAnswer1', 'quizWrongAnswer2', 'quizWrongAnswer3'].forEach((id, index) => {
                 document.getElementById(id).value = wrongAnswers[index] || '';
             });
+            quizQuestionModuleInput.value = question.moduleId
+                && [...quizQuestionModuleInput.options].some((option) => option.value === String(question.moduleId))
+                ? String(question.moduleId)
+                : 'unclassified';
             document.getElementById('quizQuestionCategory').value = question.category || '';
             document.getElementById('quizQuestionExplanation').value = question.explanation || '';
             quizQuestionSaveButton.innerHTML = '<i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer les modifications';
@@ -3043,10 +3415,21 @@
             document.getElementById('quizQuestionText').focus();
         }
 
+        function beginDuplicateQuizQuestion(question) {
+            beginEditQuizQuestion(question);
+            editingQuizQuestionId = '';
+            const copySuffix = ' (copie)';
+            document.getElementById('quizQuestionText').value = `${question.question.slice(0, 500 - copySuffix.length)}${copySuffix}`;
+            document.getElementById('quizQuestionFormTitle').textContent = 'Dupliquer une question';
+            quizQuestionSaveButton.innerHTML = '<i class="fa-solid fa-copy" aria-hidden="true"></i> Créer la copie';
+        }
+
         function resetQuizQuestionForm() {
             editingQuizQuestionId = '';
             quizQuestionForm.reset();
-            quizQuestionSaveButton.disabled = quizBankCount >= 80;
+            const filterModuleId = quizQuestionModuleFilter.value;
+            quizQuestionModuleInput.value = filterModuleId && filterModuleId !== 'unclassified' ? filterModuleId : 'unclassified';
+            quizQuestionSaveButton.disabled = false;
             document.getElementById('quizQuestionFormTitle').textContent = 'Ajouter une question';
             quizQuestionSaveButton.innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Ajouter la question';
             document.getElementById('quizQuestionCancelButton').hidden = true;
@@ -3057,6 +3440,7 @@
             if (busy) return;
             const payload = {
                 formation: quizFormationInput.value,
+                moduleId: getQuestionModuleId(quizQuestionModuleInput.value),
                 question: document.getElementById('quizQuestionText').value.trim(),
                 correctAnswer: document.getElementById('quizCorrectAnswer').value.trim(),
                 incorrectAnswers: ['quizWrongAnswer1', 'quizWrongAnswer2', 'quizWrongAnswer3']
@@ -3082,7 +3466,8 @@
             } finally {
                 setBusy(false);
             }
-            await loadQuizQuestions();
+            quizQuestionPage = 1;
+            await loadQuizModules();
         }
 
         async function deleteQuizQuestion(question) {
@@ -3106,7 +3491,337 @@
             } finally {
                 setBusy(false);
             }
-            await loadQuizQuestions();
+            await loadQuizModules();
+        }
+
+        function refreshQuizMoveButton() {
+            quizQuestionMoveButton.disabled = selectedQuizQuestionIds.size === 0 || !quizQuestionMoveTarget.value || busy;
+            quizQuestionSelectionCount.textContent = `${selectedQuizQuestionIds.size} sélectionnée(s)`;
+            quizQuestionSelectPage.checked = visibleQuizQuestions.length > 0
+                && visibleQuizQuestions.every((question) => selectedQuizQuestionIds.has(question._id));
+        }
+
+        async function moveSelectedQuizQuestions() {
+            if (busy || !selectedQuizQuestionIds.size || !quizQuestionMoveTarget.value) return;
+            setBusy(true);
+            let movedCount = null;
+            try {
+                const data = await quizAdminRequest(`/api/admin/modules/${encodeURIComponent(quizQuestionMoveTarget.value)}/questions`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ questionIds: [...selectedQuizQuestionIds] })
+                });
+                movedCount = data.moved;
+                selectedQuizQuestionIds.clear();
+            } catch (error) {
+                showNotice(quizBankNotice, error.message, true);
+            } finally {
+                setBusy(false);
+            }
+            if (movedCount === null) return;
+            showNotice(quizBankNotice, `${movedCount} question(s) déplacée(s) vers le module choisi.`, false);
+            await loadQuizModules('unclassified');
+        }
+
+        function parseQuizCsv(text) {
+            const rows = [];
+            let row = [];
+            let field = '';
+            let quoted = false;
+            let commaCount = 0;
+            let semicolonCount = 0;
+            for (let index = 0; index < text.length && text[index] !== '\n' && text[index] !== '\r'; index += 1) {
+                if (text[index] === '"' && text[index + 1] === '"') index += 1;
+                else if (text[index] === '"') quoted = !quoted;
+                else if (!quoted && text[index] === ',') commaCount += 1;
+                else if (!quoted && text[index] === ';') semicolonCount += 1;
+            }
+            const delimiter = semicolonCount > commaCount ? ';' : ',';
+            quoted = false;
+            for (let index = 0; index < text.length; index += 1) {
+                const character = text[index];
+                if (quoted) {
+                    if (character === '"' && text[index + 1] === '"') {
+                        field += '"';
+                        index += 1;
+                    } else if (character === '"') {
+                        quoted = false;
+                    } else {
+                        field += character;
+                    }
+                } else if (character === '"' && field.length === 0) {
+                    quoted = true;
+                } else if (character === delimiter) {
+                    row.push(field.trim());
+                    field = '';
+                } else if (character === '\n' || character === '\r') {
+                    if (character === '\r' && text[index + 1] === '\n') index += 1;
+                    row.push(field.trim());
+                    if (row.some(Boolean)) rows.push(row);
+                    row = [];
+                    field = '';
+                } else {
+                    field += character;
+                }
+            }
+            if (quoted) throw new Error('Le CSV contient un champ entre guillemets qui n’est pas fermé.');
+            row.push(field.trim());
+            if (row.some(Boolean)) rows.push(row);
+            if (rows.length < 2) throw new Error('Le CSV doit contenir une ligne d’en-têtes et au moins une question.');
+            const headers = rows.shift().map((header) => header.toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[\s_-]/g, ''));
+            return rows.map((cells, rowIndex) => {
+                const entry = Object.fromEntries(headers.map((header, index) => [header, cells[index] || '']));
+                const question = entry.question || entry.enonce || entry.texte;
+                const options = ['optiona', 'optionb', 'optionc', 'optiond'].map((key) => entry[key]);
+                if (options.every(Boolean)) {
+                    const correctValue = entry.correct || entry.correctanswer || entry.bonnereponse;
+                    if (!correctValue) throw new Error(`Ligne CSV ${rowIndex + 2} : bonne réponse absente.`);
+                    const correct = /^[a-d]$/i.test(correctValue)
+                        ? correctValue.toUpperCase().charCodeAt(0) - 65
+                        : /^\d+$/.test(correctValue)
+                            ? Number(correctValue)
+                            : options.findIndex((option) => option.toLowerCase() === correctValue.toLowerCase());
+                    return {
+                        question,
+                        options,
+                        correct,
+                        category: entry.category || '',
+                        explanation: entry.explanation || entry.explication || ''
+                    };
+                }
+                return {
+                    question,
+                    correctAnswer: entry.correctanswer || entry.bonnereponse || entry.correct,
+                    incorrectAnswers: [entry.incorrectanswer1 || entry.wrong1, entry.incorrectanswer2 || entry.wrong2, entry.incorrectanswer3 || entry.wrong3],
+                    category: entry.category || '',
+                    explanation: entry.explanation || entry.explication || ''
+                };
+            }).map((entry, index) => {
+                if (!entry.question) throw new Error(`Ligne CSV ${index + 2} : texte de question absent.`);
+                return entry;
+            });
+        }
+
+        function normalizeQuizBulkQuestion(item, index) {
+            const question = String(item?.question || item?.enonce || '').trim();
+            let options = Array.isArray(item?.options) ? item.options.map((option) => String(option || '').trim()) : [];
+            if (!options.length && Array.isArray(item?.incorrectAnswers)) {
+                options = [item.correctAnswer || item.bonneReponse, ...item.incorrectAnswers]
+                    .map((option) => String(option || '').trim());
+            }
+            const correctValue = item?.correct ?? item?.correctAnswer ?? item?.bonneReponse;
+            if (correctValue === undefined || correctValue === null || correctValue === '') {
+                throw new Error(`Question ${index + 1} : bonne réponse absente.`);
+            }
+            let correct = Number.isInteger(correctValue) ? correctValue : -1;
+            if (correct < 0 && typeof correctValue === 'string') {
+                correct = /^\d+$/.test(correctValue)
+                    ? Number(correctValue)
+                    : /^[a-d]$/i.test(correctValue)
+                    ? correctValue.toUpperCase().charCodeAt(0) - 65
+                    : options.findIndex((option) => option.toLowerCase() === correctValue.trim().toLowerCase());
+            }
+            if (!question || options.length !== 4 || options.some((option) => !option) || correct < 0 || correct > 3) {
+                throw new Error(`Question ${index + 1} : fournissez le texte, quatre choix et la bonne réponse (A-D ou index 0-3).`);
+            }
+            return {
+                question,
+                options,
+                correct,
+                category: String(item.category || ''),
+                explanation: String(item.explanation || item.explication || '')
+            };
+        }
+
+        function parseQuizBulkQuestions() {
+            const format = document.getElementById('quizBulkFormat').value;
+            const content = quizBulkInput.value.trim();
+            if (!content) throw new Error('Collez les questions à importer.');
+            let items;
+            if (format === 'json') {
+                const parsed = JSON.parse(content);
+                items = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? parsed.questions : null;
+                if (!Array.isArray(items)) throw new Error('Le JSON doit être une liste ou un objet contenant « questions ».');
+            } else if (format === 'csv') {
+                items = parseQuizCsv(content);
+            } else {
+                items = content.split(/\r?\n/).map((line, index) => {
+                    if (!line.trim()) return null;
+                    const columns = line.split('|').map((column) => column.trim());
+                    if (columns.length < 5 || columns.length > 6) {
+                        throw new Error(`Ligne ${index + 1} : utilisez Question | Bonne réponse | Mauvaise 1 | Mauvaise 2 | Mauvaise 3 | Explication facultative.`);
+                    }
+                    return {
+                        question: columns[0],
+                        correctAnswer: columns[1],
+                        incorrectAnswers: columns.slice(2, 5),
+                        explanation: columns[5] || ''
+                    };
+                }).filter(Boolean);
+            }
+            if (!items.length) throw new Error('Aucune question exploitable dans le contenu.');
+            return items.map(normalizeQuizBulkQuestion);
+        }
+
+        async function importQuizBulkQuestions() {
+            if (busy) return;
+            let questions;
+            try {
+                questions = parseQuizBulkQuestions();
+            } catch (error) {
+                showNotice(quizBulkNotice, error.message, true);
+                return;
+            }
+            const moduleId = getQuestionModuleId(quizQuestionModuleInput.value);
+            setBusy(true);
+            let imported = false;
+            try {
+                const data = await quizAdminRequest('/api/admin/questions/bulk', {
+                    method: 'PUT',
+                    body: JSON.stringify({
+                        formation: quizFormationInput.value,
+                        moduleId,
+                        questions
+                    })
+                });
+                showNotice(quizBulkNotice, data.message, false);
+                quizBulkInput.value = '';
+                quizQuestionPage = 1;
+                imported = true;
+            } catch (error) {
+                showNotice(quizBulkNotice, error.message, true);
+            } finally {
+                setBusy(false);
+            }
+            if (imported) await loadQuizModules(quizQuestionModuleInput.value === 'unclassified' ? 'unclassified' : moduleId);
+        }
+
+        async function saveQuizModule(event) {
+            event.preventDefault();
+            if (busy || (!editingQuizModuleId && !quizCreatingModule)) return;
+            const selected = selectedQuizModule();
+            const isEditing = Boolean(editingQuizModuleId);
+            const requestedCount = Number(document.getElementById('quizModuleQuestionCount').value);
+            const activeCount = selected?.activeQuestionCount || 0;
+            if (document.getElementById('quizModuleQuizActive').checked && requestedCount > activeCount) {
+                updateQuizModuleQuestionCount();
+                showNotice(quizModuleConfigNotice, `Ce quiz demande ${requestedCount} questions, mais le module n’en contient que ${activeCount}. Ajoutez des questions ou réduisez ce nombre.`, true);
+                return;
+            }
+            const payload = {
+                formation: quizFormationInput.value,
+                key: document.getElementById('quizModuleKey').value.trim().toLowerCase(),
+                title: document.getElementById('quizModuleTitle').value.trim(),
+                sortOrder: Number(document.getElementById('quizModuleOrder').value),
+                videoIds: document.getElementById('quizModuleVideoIds').value.split(',').map((id) => id.trim()).filter(Boolean),
+                documentIds: document.getElementById('quizModuleDocumentIds').value.split(',').map((id) => id.trim()).filter(Boolean),
+                questionCount: requestedCount,
+                passingPercentage: Number(document.getElementById('quizModulePassingPercentage').value),
+                maxAttempts: document.getElementById('quizModuleMaxAttempts').value
+                    ? Number(document.getElementById('quizModuleMaxAttempts').value)
+                    : null,
+                active: document.getElementById('quizModuleActive').checked,
+                quizActive: document.getElementById('quizModuleQuizActive').checked
+            };
+            setBusy(true);
+            let savedModuleId = '';
+            try {
+                const path = isEditing
+                    ? `/api/admin/modules/${encodeURIComponent(editingQuizModuleId)}`
+                    : '/api/admin/modules';
+                const data = await quizAdminRequest(path, {
+                    method: isEditing ? 'PUT' : 'POST',
+                    body: JSON.stringify(payload)
+                });
+                showNotice(quizModuleConfigNotice, isEditing ? 'Paramètres du module enregistrés.' : 'Module créé.', false);
+                savedModuleId = data.module.id;
+            } catch (error) {
+                showNotice(quizModuleConfigNotice, error.message, true);
+            } finally {
+                setBusy(false);
+            }
+            if (savedModuleId) await loadQuizModules(savedModuleId);
+        }
+
+        function startNewQuizModule() {
+            editingQuizModuleId = '';
+            quizCreatingModule = true;
+            quizQuestionModuleFilter.value = '';
+            quizQuestionPage = 1;
+            quizModuleForm.reset();
+            document.getElementById('quizModuleKey').disabled = false;
+            quizModuleForm.querySelectorAll('input').forEach((input) => { input.disabled = false; });
+            document.getElementById('quizModuleActive').checked = true;
+            document.getElementById('quizModuleQuestionCount').value = '1';
+            document.getElementById('quizModulePassingPercentage').value = '70';
+            document.getElementById('quizModuleOrder').value = String(
+                quizModules.reduce((max, module) => Math.max(max, module.sortOrder), -1) + 1
+            );
+            document.getElementById('quizModuleQuizActive').checked = false;
+            document.getElementById('quizModuleSaveButton').innerHTML = '<i class="fa-solid fa-plus" aria-hidden="true"></i> Créer le module';
+            document.getElementById('quizModuleSaveButton').disabled = false;
+            document.getElementById('quizModuleCancelButton').hidden = false;
+            quizModuleQuestionCountStatus.textContent = 'Nouveau module : 0 question disponible. Ajoutez des questions avant d’activer son quiz.';
+            quizModuleQuestionCountStatus.classList.remove('is-warning');
+            quizModuleConfigNotice.hidden = true;
+            quizQuestionSelectionToolbar.hidden = true;
+            quizQuestionSelectPage.checked = false;
+            loadQuizQuestions();
+        }
+
+        function refreshQuizStudentActionButtons() {
+            const module = selectedQuizModule();
+            const canManage = Boolean(quizStudent && module && module.key !== 'unclassified' && !busy);
+            document.getElementById('quizResetAttemptsButton').disabled = !canManage;
+            document.getElementById('quizManualUnlockButton').disabled = !canManage;
+        }
+
+        async function lookupQuizStudent() {
+            if (busy) return;
+            const email = quizStudentEmail.value.trim();
+            quizStudentStatus.textContent = 'Recherche du compte étudiant…';
+            quizStudent = null;
+            quizStudentId.value = '';
+            refreshQuizStudentActionButtons();
+            try {
+                const data = await quizAdminRequest(`/api/admin/students/lookup?email=${encodeURIComponent(email)}`, { method: 'GET' });
+                quizStudent = data.student;
+                quizStudentId.value = data.student.id;
+                quizStudentStatus.textContent = `Compte trouvé : ${data.student.email} (${data.student.id}).`;
+                refreshQuizStudentActionButtons();
+            } catch (error) {
+                quizStudentStatus.textContent = error.message;
+            }
+        }
+
+        async function manageQuizStudentProgress(action) {
+            if (busy || !quizStudent || !selectedQuizModule() || selectedQuizModule().key === 'unclassified') return;
+            const module = selectedQuizModule();
+            const isUnlock = action === 'unlock';
+            const confirmed = await confirmAdminAction({
+                title: isUnlock ? 'Débloquer ce module ?' : 'Réinitialiser les tentatives ?',
+                message: `${quizStudent.email} — ${module.title}`,
+                confirmLabel: isUnlock ? 'Débloquer' : 'Réinitialiser'
+            });
+            if (!confirmed) return;
+            setBusy(true);
+            try {
+                const endpointAction = isUnlock ? 'unlock' : 'reset-attempts';
+                const data = await quizAdminRequest(
+                    `/api/admin/modules/${encodeURIComponent(module.id)}/students/${encodeURIComponent(quizStudent.id)}/${endpointAction}`,
+                    { method: 'POST', body: JSON.stringify({}) }
+                );
+                quizStudentStatus.textContent = isUnlock
+                    ? `Module débloqué pour ${quizStudent.email}.`
+                    : `Tentatives réinitialisées pour ${quizStudent.email} (${data.attempts} tentative).`;
+            } catch (error) {
+                quizStudentStatus.textContent = error.message;
+            } finally {
+                setBusy(false);
+                refreshQuizStudentActionButtons();
+            }
         }
 
         function setBusy(value) {
@@ -3114,7 +3829,12 @@
             document.querySelectorAll('button').forEach(function(button) {
                 button.disabled = value;
             });
-            if (!value) quizQuestionSaveButton.disabled = quizBankCount >= 80 && !editingQuizQuestionId;
+            if (!value) {
+                quizQuestionSaveButton.disabled = false;
+                updateQuizModuleQuestionCount();
+                refreshQuizStudentActionButtons();
+                refreshQuizMoveButton();
+            }
         }
 
         async function loadStudent() {
@@ -3314,6 +4034,84 @@
         document.getElementById('quizQuestionCancelButton').addEventListener('click', resetQuizQuestionForm);
         quizFormationInput.addEventListener('change', function() {
             resetQuizQuestionForm();
+            quizStudent = null;
+            quizStudentId.value = '';
+            selectedQuizQuestionIds.clear();
+            refreshQuizMoveButton();
+            quizStudentStatus.textContent = 'Choisissez un module et recherchez le compte par e-mail.';
+            refreshQuizStudentActionButtons();
+            quizQuestionPage = 1;
+            loadQuizModules();
+        });
+        quizQuestionModuleFilter.addEventListener('change', function() {
+            quizQuestionPage = 1;
+            selectedQuizQuestionIds.clear();
+            refreshQuizMoveButton();
+            const module = selectedQuizModule();
+            populateQuizModuleForm(module);
+            if (quizQuestionModuleFilter.value && quizQuestionModuleFilter.value !== 'unclassified') {
+                quizQuestionModuleInput.value = quizQuestionModuleFilter.value;
+            } else {
+                quizQuestionModuleInput.value = 'unclassified';
+            }
+            loadQuizQuestions();
+        });
+        quizQuestionSearch.addEventListener('input', function() {
+            clearTimeout(quizSearchTimer);
+            quizSearchTimer = setTimeout(function() {
+                quizQuestionPage = 1;
+                loadQuizQuestions();
+            }, 250);
+        });
+        quizModuleForm.addEventListener('submit', saveQuizModule);
+        document.getElementById('quizNewModuleButton').addEventListener('click', startNewQuizModule);
+        document.getElementById('quizModuleCancelButton').addEventListener('click', function() {
+            populateQuizModuleForm(selectedQuizModule());
+        });
+        ['quizModuleQuestionCount', 'quizModuleQuizActive'].forEach((id) => {
+            document.getElementById(id).addEventListener('input', updateQuizModuleQuestionCount);
+            document.getElementById(id).addEventListener('change', updateQuizModuleQuestionCount);
+        });
+        document.getElementById('quizBulkImportButton').addEventListener('click', importQuizBulkQuestions);
+        document.getElementById('quizStudentLookupButton').addEventListener('click', lookupQuizStudent);
+        quizStudentEmail.addEventListener('input', function() {
+            quizStudent = null;
+            quizStudentId.value = '';
+            quizStudentStatus.textContent = 'Recherchez le compte étudiant par e-mail.';
+            refreshQuizStudentActionButtons();
+        });
+        quizStudentEmail.addEventListener('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                lookupQuizStudent();
+            }
+        });
+        document.getElementById('quizResetAttemptsButton').addEventListener('click', function() {
+            manageQuizStudentProgress('reset');
+        });
+        document.getElementById('quizManualUnlockButton').addEventListener('click', function() {
+            manageQuizStudentProgress('unlock');
+        });
+        quizQuestionSelectPage.addEventListener('change', function() {
+            visibleQuizQuestions.forEach((question) => {
+                if (quizQuestionSelectPage.checked) selectedQuizQuestionIds.add(question._id);
+                else selectedQuizQuestionIds.delete(question._id);
+            });
+            quizQuestionList.querySelectorAll('.quiz-question-select input').forEach((input) => {
+                input.checked = quizQuestionSelectPage.checked;
+            });
+            refreshQuizMoveButton();
+        });
+        quizQuestionMoveTarget.addEventListener('change', refreshQuizMoveButton);
+        quizQuestionMoveButton.addEventListener('click', moveSelectedQuizQuestions);
+        quizQuestionPreviousPage.addEventListener('click', function() {
+            if (quizQuestionPage <= 1) return;
+            quizQuestionPage -= 1;
+            loadQuizQuestions();
+        });
+        quizQuestionNextPage.addEventListener('click', function() {
+            if (quizQuestionPage >= quizQuestionPages) return;
+            quizQuestionPage += 1;
             loadQuizQuestions();
         });
         quizQuestionForm.addEventListener('input', function() {
