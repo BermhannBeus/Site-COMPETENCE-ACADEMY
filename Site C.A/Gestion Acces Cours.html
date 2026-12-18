@@ -335,6 +335,10 @@
                 <button id="dashboardRefreshButton" class="dashboard-refresh-toggle" type="button" aria-label="Actualiser le tableau de bord" title="Actualiser le tableau de bord" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
                 <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false" title="Changer le thème"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
                 <span id="adminThemeNotice" class="theme-notice" role="status" aria-live="polite" hidden></span>
+                <div id="adminSessionNotice" class="admin-session-notice" role="status" aria-live="polite" hidden>
+                    <span id="adminSessionNoticeText"></span>
+                    <button id="adminSessionRetry" class="secondary" type="button" hidden>Réessayer</button>
+                </div>
             </header>
             <main class="admin-content">
         <section id="adminLoginPanel" class="panel" aria-labelledby="adminLoginTitle">
@@ -358,6 +362,7 @@
             </form>
             <p class="admin-login-link-hint"><i class="fa-solid fa-envelope-open-text" aria-hidden="true"></i> Vous pouvez aussi ouvrir le lien sécurisé inclus dans l’e-mail pour valider votre accès automatiquement.</p>
             <div id="adminLoginNotice" class="notice" role="status" hidden></div>
+            <button id="adminLoginRetry" class="secondary" type="button" hidden>Réessayer la vérification</button>
         </section>
 
         <div id="dashboardPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="dashboardTab" hidden>
@@ -543,6 +548,38 @@
                 </form>
                 <div id="courseDocumentsNotice" class="notice" role="status" hidden></div>
                 <div id="courseDocumentsList" class="access-list" aria-live="polite"></div>
+            </section>
+            <section class="panel" aria-labelledby="courseSyllabiTitle">
+                <div class="section-heading"><i class="fa-solid fa-book-open" aria-hidden="true"></i><h2 id="courseSyllabiTitle">Syllabus de la page d’accueil</h2></div>
+                <p class="muted">Publiez un PDF par formation. Un remplacement conserve le syllabus en ligne jusqu’à l’enregistrement du nouveau fichier. Limite : 20 Mo.</p>
+                <form id="courseSyllabusForm">
+                    <div class="field-grid">
+                        <div>
+                            <label for="courseSyllabusCourse">Formation</label>
+                            <select id="courseSyllabusCourse" required>
+                                <option value="bureautique">Informatique</option>
+                                <option value="design">Infographie</option>
+                                <option value="photographie">Photographie</option>
+                                <option value="videographie">Vidéographie</option>
+                                <option value="montage">Montage Vidéo</option>
+                                <option value="quickbooks">QuickBooks</option>
+                                <option value="surveillance">Caméra de surveillance</option>
+                                <option value="reseaux">Réseaux</option>
+                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="courseSyllabusFile">Fichier PDF</label>
+                            <input id="courseSyllabusFile" type="file" accept=".pdf,application/pdf" required>
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button id="saveCourseSyllabus" class="primary" type="submit"><i class="fa-solid fa-upload" aria-hidden="true"></i> Publier / remplacer</button>
+                        <button id="refreshCourseSyllabi" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button>
+                    </div>
+                </form>
+                <div id="courseSyllabiNotice" class="notice" role="status" hidden></div>
+                <div id="courseSyllabiList" class="access-list" aria-live="polite"></div>
             </section>
         </div>
 
@@ -908,6 +945,7 @@
     <script>
         const API_BASE_URL = 'https://site-competence-academy-backend.onrender.com/api';
         const ADMIN_TOKEN_STORAGE_KEY = 'competence_academy_admin_token';
+        const ADMIN_REFRESH_TOKEN_STORAGE_KEY = 'competence_academy_admin_refresh_token';
         const ADMIN_EMAIL_STORAGE_KEY = 'competence_academy_admin_email';
         const LEGACY_ADMIN_KEY_STORAGE_KEY = 'competence_academy_course_admin_key';
         const adminLoginPanel = document.getElementById('adminLoginPanel');
@@ -928,6 +966,10 @@
         const adminPageTitle = document.getElementById('adminPageTitle');
         const adminThemeToggleButton = document.getElementById('themeToggle');
         const adminThemeNotice = document.getElementById('adminThemeNotice');
+        const adminSessionNotice = document.getElementById('adminSessionNotice');
+        const adminSessionNoticeText = document.getElementById('adminSessionNoticeText');
+        const adminSessionRetryButton = document.getElementById('adminSessionRetry');
+        const adminLoginRetryButton = document.getElementById('adminLoginRetry');
         const adminConfirmDialog = document.getElementById('adminConfirmDialog');
         const adminConfirmTitle = document.getElementById('adminConfirmTitle');
         const adminConfirmMessage = document.getElementById('adminConfirmMessage');
@@ -989,6 +1031,11 @@
         const courseDocumentFileInput = document.getElementById('courseDocumentFile');
         const courseDocumentsNotice = document.getElementById('courseDocumentsNotice');
         const courseDocumentsList = document.getElementById('courseDocumentsList');
+        const courseSyllabusForm = document.getElementById('courseSyllabusForm');
+        const courseSyllabusCourseInput = document.getElementById('courseSyllabusCourse');
+        const courseSyllabusFileInput = document.getElementById('courseSyllabusFile');
+        const courseSyllabiNotice = document.getElementById('courseSyllabiNotice');
+        const courseSyllabiList = document.getElementById('courseSyllabiList');
         const courseHomeworkForm = document.getElementById('courseHomeworkForm');
         const homeworkCourseInput = document.getElementById('homeworkCourse');
         const courseHomeworkNotice = document.getElementById('courseHomeworkNotice');
@@ -1042,6 +1089,11 @@
         const QUIZ_API_BASE_URL = 'https://competence-academy-quiz.onrender.com';
         let busy = false;
         let adminToken = '';
+        let adminRefreshToken = '';
+        let adminRefreshPromise = null;
+        let adminRefreshTimer = null;
+        let lastAdminRequestRetry = null;
+        let sessionNoticeOnLogin = false;
         let otpCountdownTimer = null;
         let editingQuizQuestionId = '';
         let quizBankCount = 0;
@@ -1216,7 +1268,10 @@
                 loadRegistrationPrice();
             }
             if (selectedTab.id === 'accountsTab') loadAccounts();
-            if (selectedTab.id === 'documentsTab') loadCourseDocuments();
+            if (selectedTab.id === 'documentsTab') {
+                loadCourseDocuments();
+                loadCourseSyllabi();
+            }
             if (selectedTab.id === 'homeworkTab') {
                 loadCourseAssignments();
                 loadLiveSessions();
@@ -1246,12 +1301,151 @@
             if (adminToken) return adminToken;
             try {
                 adminToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+                adminRefreshToken = sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
                 return adminToken;
             } catch (error) {
                 console.error('Impossible de lire la session administrateur sauvegardée.', error);
                 throw new Error('Le navigateur ne permet pas de lire la session administrateur.');
             }
         }
+
+        function decodeAdminTokenExpiry(token) {
+            try {
+                const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+                const decoded = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length / 4) * 4, '=')));
+                return Number.isFinite(decoded.exp) ? decoded.exp * 1000 : 0;
+            } catch (error) {
+                return 0;
+            }
+        }
+
+        function setAdminSessionNotice(message, retry) {
+            adminSessionNoticeText.textContent = message;
+            adminSessionNotice.hidden = false;
+            adminSessionRetryButton.hidden = typeof retry !== 'function';
+            lastAdminRequestRetry = typeof retry === 'function' ? retry : null;
+            if (adminApp.classList.contains('is-unauthenticated')) {
+                showNotice(adminLoginNotice, message, true);
+                adminLoginRetryButton.hidden = typeof retry !== 'function';
+                sessionNoticeOnLogin = true;
+            }
+        }
+
+        function clearAdminSessionNotice() {
+            adminSessionNotice.hidden = true;
+            adminSessionNoticeText.textContent = '';
+            adminSessionRetryButton.hidden = true;
+            adminLoginRetryButton.hidden = true;
+            if (sessionNoticeOnLogin) {
+                adminLoginNotice.hidden = true;
+                sessionNoticeOnLogin = false;
+            }
+            lastAdminRequestRetry = null;
+        }
+
+        function saveAdminTokens(token, refreshToken) {
+            adminToken = token;
+            if (refreshToken) adminRefreshToken = refreshToken;
+            sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
+            if (adminRefreshToken) sessionStorage.setItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY, adminRefreshToken);
+        }
+
+        function scheduleAdminTokenRefresh() {
+            window.clearTimeout(adminRefreshTimer);
+            const expiresAt = decodeAdminTokenExpiry(adminToken);
+            if (!adminToken || !adminRefreshToken || !expiresAt) return;
+            const delay = Math.max(1000, expiresAt - Date.now() - 5 * 60 * 1000);
+            adminRefreshTimer = window.setTimeout(async function() {
+                try {
+                    await refreshAdminAccessToken();
+                } catch (error) {
+                    if (error.status === 401) return;
+                    adminRefreshTimer = window.setTimeout(function() {
+                        refreshAdminAccessToken().catch(function(retryError) {
+                            setAdminSessionNotice('Le serveur admin est temporairement indisponible. Votre session est conservée.', function() {
+                                return refreshAdminAccessToken();
+                            });
+                            console.warn('Le renouvellement différé de la session admin a échoué.', retryError);
+                        });
+                    }, 30 * 1000);
+                }
+            }, delay);
+        }
+
+        async function refreshAdminAccessToken() {
+            if (adminRefreshPromise) return adminRefreshPromise;
+            const refreshToken = adminRefreshToken
+                || sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY)
+                || '';
+            if (!refreshToken) {
+                const error = new Error('La session doit être renouvelée par un nouveau code de confirmation.');
+                error.status = 401;
+                throw error;
+            }
+            adminRefreshPromise = (async function() {
+                let response;
+                let data;
+                try {
+                    response = await fetch(`${API_BASE_URL}/admin/session/refresh`, {
+                        method: 'POST',
+                        cache: 'no-store',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ refreshToken })
+                    });
+                    data = await response.json().catch(() => ({}));
+                } catch (error) {
+                    setAdminSessionNotice('Le serveur admin est temporairement indisponible. Votre session est conservée.', function() {
+                        return refreshAdminAccessToken();
+                    });
+                    error.status = 0;
+                    throw error;
+                }
+                if (!response.ok || !data.success || !data.token) {
+                    const error = new Error(data.message || `Le renouvellement a échoué (HTTP ${response.status}).`);
+                    error.status = response.status;
+                    if (response.status === 401 || response.status === 403) {
+                        closeAdminSession('Votre session de renouvellement a expiré. Demandez un nouveau code.');
+                    } else {
+                        setAdminSessionNotice('Le serveur admin est temporairement indisponible. Votre session est conservée.', function() {
+                            return refreshAdminAccessToken();
+                        });
+                    }
+                    throw error;
+                }
+                saveAdminTokens(data.token, refreshToken);
+                clearAdminSessionNotice();
+                scheduleAdminTokenRefresh();
+                return adminToken;
+            })().finally(function() {
+                adminRefreshPromise = null;
+            });
+            return adminRefreshPromise;
+        }
+
+        async function ensureFreshAdminToken() {
+            const token = getAdminToken();
+            if (!token) throw new Error('Connectez-vous avec votre code administrateur.');
+            const expiresAt = decodeAdminTokenExpiry(token);
+            if (expiresAt && expiresAt - Date.now() < 5 * 60 * 1000) {
+                return refreshAdminAccessToken();
+            }
+            return token;
+        }
+
+        adminSessionRetryButton.addEventListener('click', function() {
+            if (lastAdminRequestRetry) {
+                Promise.resolve(lastAdminRequestRetry()).catch(function(error) {
+                    console.warn('La nouvelle tentative de connexion admin a échoué.', error);
+                });
+            }
+        });
+        adminLoginRetryButton.addEventListener('click', function() {
+            if (lastAdminRequestRetry) {
+                Promise.resolve(lastAdminRequestRetry()).catch(function(error) {
+                    console.warn('La nouvelle tentative de vérification admin a échoué.', error);
+                });
+            }
+        });
 
         function startOtpCountdown(expiresAt) {
             window.clearInterval(otpCountdownTimer);
@@ -1326,16 +1520,22 @@
 
         function closeAdminSession(message) {
             window.clearInterval(otpCountdownTimer);
+            window.clearTimeout(adminRefreshTimer);
             adminToken = '';
+            adminRefreshToken = '';
+            adminRefreshPromise = null;
+            clearAdminSessionNotice();
             closeAdminSidebar();
             try {
                 sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                sessionStorage.removeItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY);
                 sessionStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
             } catch (error) {
                 console.error('Impossible de supprimer la session administrateur de cet onglet.', error);
             }
             try {
                 localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                localStorage.removeItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY);
                 localStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
             } catch (error) {
                 console.error('Impossible de supprimer une ancienne session administrateur persistante.', error);
@@ -1358,40 +1558,70 @@
             if (message) showNotice(adminLoginNotice, message, true);
         }
 
-        async function openAdminSession(token) {
-            adminToken = token;
+        async function openAdminSession(token, refreshToken) {
+            try {
+                saveAdminTokens(token, refreshToken);
+            } catch (error) {
+                closeAdminSession('Impossible de sauvegarder la session dans ce navigateur.');
+                return false;
+            }
             let response;
             let data;
             try {
                 response = await fetch(`${API_BASE_URL}/admin/session`, {
                     method: 'GET',
                     cache: 'no-store',
-                    headers: { Authorization: `Bearer ${token}` }
+                    headers: { Authorization: `Bearer ${adminToken}` }
                 });
                 data = await response.json().catch(() => ({}));
+                if (response.status === 401 && adminRefreshToken) {
+                    await refreshAdminAccessToken();
+                    response = await fetch(`${API_BASE_URL}/admin/session`, {
+                        method: 'GET',
+                        cache: 'no-store',
+                        headers: { Authorization: `Bearer ${adminToken}` }
+                    });
+                    data = await response.json().catch(() => ({}));
+                }
             } catch (error) {
                 console.error('Impossible de vérifier la session administrateur.', error);
-                closeAdminSession('Impossible de vérifier la session administrateur. Vérifiez votre connexion puis réessayez.');
+                if (error.status === 401) {
+                    closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                    return false;
+                }
+                adminApp.classList.add('is-unauthenticated');
+                setAdminSessionNotice('Vérification temporairement indisponible. La session est conservée; réessayez sans redemander de code.', function() {
+                    return openAdminSession(adminToken, adminRefreshToken);
+                });
                 return false;
             }
             if (!response.ok || !data.success) {
+                if (response.status >= 500 || response.status === 0) {
+                    adminApp.classList.add('is-unauthenticated');
+                    setAdminSessionNotice('Le serveur admin est en réveil ou momentanément indisponible. Votre session est conservée.', function() {
+                        return openAdminSession(adminToken, adminRefreshToken);
+                    });
+                    return false;
+                }
                 closeAdminSession(data.message || 'La session administrateur est invalide ou expirée.');
                 return false;
             }
             try {
-                sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, token);
+                saveAdminTokens(adminToken, adminRefreshToken);
                 sessionStorage.setItem(ADMIN_EMAIL_STORAGE_KEY, data.email);
             } catch (error) {
                 closeAdminSession('Impossible de sauvegarder la session dans ce navigateur.');
                 return false;
             }
+            clearAdminSessionNotice();
+            scheduleAdminTokenRefresh();
             window.clearInterval(otpCountdownTimer);
             adminApp.classList.remove('is-unauthenticated');
             adminLoginPanel.hidden = true;
             adminTabsContainer.hidden = false;
             adminLogoutButton.hidden = false;
             activateAdminTab(adminTabs[0], false);
-            await Promise.all([loadResults(), loadAccounts()]);
+            await Promise.allSettled([loadResults(), loadAccounts()]);
             return true;
         }
 
@@ -1415,10 +1645,10 @@
                     body: JSON.stringify({ token: linkToken })
                 });
                 const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.success || !data.token) {
+                if (!response.ok || !data.success || !data.token || !data.refreshToken) {
                     throw new Error(data.message || 'Le lien de connexion est expiré ou invalide.');
                 }
-                const opened = await openAdminSession(data.token);
+                const opened = await openAdminSession(data.token, data.refreshToken);
                 if (opened) activateAdminTab(document.getElementById('accessTab'), false);
                 return opened;
             } catch (error) {
@@ -1446,10 +1676,10 @@
                     body: JSON.stringify({ email, code })
                 });
                 const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.success || !data.token) {
+                if (!response.ok || !data.success || !data.token || !data.refreshToken) {
                     throw new Error(data.message || 'Code expiré ou invalide.');
                 }
-                await openAdminSession(data.token);
+                await openAdminSession(data.token, data.refreshToken);
             } catch (error) {
                 showNotice(adminLoginNotice, error.message || 'Impossible de contacter le serveur.', true);
                 verifyAdminOtpButton.disabled = adminOtpInput.disabled;
@@ -1470,6 +1700,7 @@
             let savedToken = '';
             try {
                 savedToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+                adminRefreshToken = sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
             } catch (error) {
                 console.error('Impossible de lire la session administrateur sauvegardée.', error);
                 showNotice(adminLoginNotice, 'Impossible de lire la session sauvegardée dans ce navigateur.', true);
@@ -1478,32 +1709,64 @@
             try {
                 localStorage.removeItem(LEGACY_ADMIN_KEY_STORAGE_KEY);
                 localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
+                localStorage.removeItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY);
                 localStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
             } catch (error) {
                 console.error('Impossible de supprimer une ancienne session administrateur persistante.', error);
             }
-            if (savedToken) await openAdminSession(savedToken);
+            if (savedToken) await openAdminSession(savedToken, adminRefreshToken);
         }
 
-        async function adminRequest(path, options) {
-            const token = getAdminToken();
-            if (!token) throw new Error('Connectez-vous avec votre code administrateur.');
-            const isFormData = options && options.body instanceof FormData;
-            const response = await fetch(API_BASE_URL + path, {
-                ...options,
-                cache: 'no-store',
-                headers: {
-                    ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
-                    ...(options && options.headers),
-                    Authorization: `Bearer ${token}`
+        async function adminRequest(path, options = {}) {
+            if (!getAdminToken()) throw new Error('Connectez-vous avec votre code administrateur.');
+            const isFormData = options.body instanceof FormData;
+            const send = async function(token) {
+                return fetch(API_BASE_URL + path, {
+                    ...options,
+                    cache: 'no-store',
+                    headers: {
+                        ...(!isFormData ? { 'Content-Type': 'application/json' } : {}),
+                        ...options.headers,
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+            };
+            let token;
+            try {
+                token = await ensureFreshAdminToken();
+            } catch (error) {
+                if (error.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                throw error;
+            }
+            let response;
+            try {
+                response = await send(token);
+            } catch (error) {
+                setAdminSessionNotice('Le serveur admin est temporairement indisponible. Votre session est conservée.', function() {
+                    return adminRequest(path, options);
+                });
+                throw new Error('Connexion au serveur admin impossible. Réessayez sans redemander de code.');
+            }
+            if (response.status === 401) {
+                try {
+                    token = await refreshAdminAccessToken();
+                    response = await send(token);
+                } catch (error) {
+                    if (error.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                    throw error;
                 }
-            });
+            }
             const data = await response.json().catch(() => ({}));
             if (response.status === 401) {
                 closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
                 throw new Error(data.message || 'Session administrateur expirée ou invalide.');
             }
             if (!response.ok || !data.success) {
+                if (response.status >= 500) {
+                    setAdminSessionNotice('Le serveur admin a rencontré une erreur temporaire. Votre session est conservée.', function() {
+                        return adminRequest(path, options);
+                    });
+                }
                 const requestError = new Error(
                     `${data.message || 'La demande a échoué.'} (HTTP ${response.status})`
                 );
@@ -1511,6 +1774,7 @@
                 requestError.code = data.code || '';
                 throw requestError;
             }
+            clearAdminSessionNotice();
             return data;
         }
 
@@ -2271,6 +2535,115 @@
             }
         }
 
+        function renderCourseSyllabi(syllabi) {
+            courseSyllabiList.replaceChildren();
+            if (!syllabi.length) {
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Aucun syllabus n’est publié sur la page d’accueil.';
+                courseSyllabiList.appendChild(empty);
+                return;
+            }
+            syllabi.forEach(function(syllabus) {
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const title = document.createElement('strong');
+                title.textContent = syllabus.courseName || syllabus.courseId;
+                const file = document.createElement('span');
+                file.textContent = syllabus.fileName;
+                const date = document.createElement('span');
+                date.className = 'muted';
+                date.textContent = `Mis à jour le ${formatAdminDate(syllabus.uploadedAt)}`;
+                const actions = document.createElement('div');
+                actions.className = 'access-actions';
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'danger';
+                remove.dataset.deleteSyllabus = syllabus.courseId;
+                remove.textContent = 'Retirer';
+                actions.appendChild(remove);
+                details.append(title, file, date);
+                row.append(details, actions);
+                courseSyllabiList.appendChild(row);
+            });
+        }
+
+        async function loadCourseSyllabi() {
+            courseSyllabiList.replaceChildren();
+            const loading = document.createElement('p');
+            loading.className = 'quiz-empty';
+            loading.textContent = 'Chargement des syllabus…';
+            courseSyllabiList.appendChild(loading);
+            try {
+                const data = await adminRequest('/admin/syllabi', { method: 'GET' });
+                renderCourseSyllabi(Array.isArray(data.syllabi) ? data.syllabi : []);
+                courseSyllabiNotice.hidden = true;
+            } catch (error) {
+                courseSyllabiList.replaceChildren();
+                showNotice(courseSyllabiNotice, error.message, true);
+            }
+        }
+
+        async function uploadCourseSyllabus(event) {
+            event.preventDefault();
+            const file = courseSyllabusFileInput.files[0];
+            if (!file) {
+                showNotice(courseSyllabiNotice, 'Sélectionnez un syllabus PDF.', true);
+                return;
+            }
+            if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
+                showNotice(courseSyllabiNotice, 'Seuls les fichiers PDF sont autorisés.', true);
+                return;
+            }
+            if (file.size < 1 || file.size > 20 * 1024 * 1024) {
+                showNotice(courseSyllabiNotice, 'Le PDF doit peser entre 1 octet et 20 Mo.', true);
+                return;
+            }
+            const submitButton = courseSyllabusForm.querySelector('button[type="submit"]');
+            submitButton.disabled = true;
+            courseSyllabiNotice.hidden = true;
+            try {
+                const body = new FormData();
+                body.append('file', file, file.name);
+                const courseId = courseSyllabusCourseInput.value;
+                const data = await adminRequest(`/admin/syllabi/${encodeURIComponent(courseId)}`, {
+                    method: 'POST',
+                    body
+                });
+                courseSyllabusForm.reset();
+                await loadCourseSyllabi();
+                showNotice(courseSyllabiNotice, data.message, false);
+            } catch (error) {
+                showNotice(courseSyllabiNotice, error.message, true);
+            } finally {
+                submitButton.disabled = false;
+            }
+        }
+
+        courseSyllabiList.addEventListener('click', async function(event) {
+            const button = event.target.closest('[data-delete-syllabus]');
+            if (!button) return;
+            const courseId = button.dataset.deleteSyllabus;
+            const courseName = button.closest('.access-row').querySelector('strong').textContent;
+            const confirmed = await confirmAdminAction({
+                title: 'Retirer le syllabus',
+                message: `Retirer le syllabus de ${courseName} de la page d’accueil ?`,
+                confirmLabel: 'Retirer'
+            });
+            if (!confirmed) return;
+            button.disabled = true;
+            try {
+                const data = await adminRequest(`/admin/syllabi/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
+                await loadCourseSyllabi();
+                showNotice(courseSyllabiNotice, data.message, false);
+            } catch (error) {
+                showNotice(courseSyllabiNotice, error.message, true);
+                button.disabled = false;
+            }
+        });
+
         function renderCourseAssignments(assignments) {
             courseHomeworkList.replaceChildren();
             if (!assignments.length) {
@@ -2551,15 +2924,38 @@
         }
 
         async function adminDownloadFile(path, fallbackName) {
-            const token = getAdminToken();
-            const response = await fetch(API_BASE_URL + path, {
+            let token;
+            try {
+                token = await ensureFreshAdminToken();
+            } catch (error) {
+                if (error.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                throw error;
+            }
+            const send = (accessToken) => fetch(API_BASE_URL + path, {
                 method: 'GET',
                 cache: 'no-store',
-                headers: { Authorization: `Bearer ${token}` }
+                headers: { Authorization: `Bearer ${accessToken}` }
             });
+            let response;
+            try {
+                response = await send(token);
+                if (response.status === 401) {
+                    token = await refreshAdminAccessToken();
+                    response = await send(token);
+                }
+            } catch (error) {
+                if (error.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                else setAdminSessionNotice('Le serveur admin est temporairement indisponible. Votre session est conservée.', function() {
+                    return adminDownloadFile(path, fallbackName);
+                });
+                throw error;
+            }
             if (!response.ok) {
                 const data = await response.json().catch(() => ({}));
                 if (response.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                if (response.status >= 500) setAdminSessionNotice('Le serveur admin a rencontré une erreur temporaire. Votre session est conservée.', function() {
+                    return adminDownloadFile(path, fallbackName);
+                });
                 throw new Error(data.message || 'Impossible de télécharger le certificat.');
             }
             const contentDisposition = response.headers.get('Content-Disposition') || '';
@@ -3026,27 +3422,58 @@
             }
         }
 
-        async function quizAdminRequest(path, options) {
-            const token = getAdminToken();
-            if (!token) throw new Error('Connectez-vous avec votre code administrateur.');
-            const response = await fetch(`${QUIZ_API_BASE_URL}${path}`, {
-                ...options,
-                cache: 'no-store',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(options && options.headers),
-                    Authorization: `Bearer ${token}`
-                }
-            });
+        async function quizAdminRequest(path, options = {}) {
+            if (!getAdminToken()) throw new Error('Connectez-vous avec votre code administrateur.');
+            const send = async function(token) {
+                return fetch(`${QUIZ_API_BASE_URL}${path}`, {
+                    ...options,
+                    cache: 'no-store',
+                    credentials: 'omit',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers,
+                        Authorization: `Bearer ${token}`
+                    }
+                });
+            };
+            let token;
+            try {
+                token = await ensureFreshAdminToken();
+            } catch (error) {
+                if (error.status === 401) closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
+                throw error;
+            }
+            let response;
+            try {
+                response = await send(token);
+            } catch (error) {
+                setAdminSessionNotice('Le service Quiz est temporairement indisponible. Votre session admin est conservée.', function() {
+                    return quizAdminRequest(path, options);
+                });
+                throw new Error('Connexion au service Quiz impossible. Réessayez sans redemander de code.');
+            }
+            if (response.status === 401) {
+                token = await refreshAdminAccessToken();
+                response = await send(token);
+            }
             const data = await response.json().catch(() => ({}));
             if (response.status === 401) {
-                closeAdminSession('Votre session administrateur a expiré. Demandez un nouveau code.');
-                throw new Error(data.message || 'Session administrateur expirée ou invalide.');
+                setAdminSessionNotice('Le service Quiz a refusé la session. Vérifiez la configuration JWT entre les deux services.', function() {
+                    return quizAdminRequest(path, options);
+                });
             }
             if (!response.ok || !data.success) {
                 const details = Array.isArray(data.errors) ? `\n${data.errors.join('\n')}` : '';
-                throw new Error(`${data.message || `Erreur HTTP ${response.status}.`}${details}`);
+                if (response.status >= 500) {
+                    setAdminSessionNotice('Le service Quiz a rencontré une erreur temporaire. Votre session est conservée.', function() {
+                        return quizAdminRequest(path, options);
+                    });
+                }
+                const requestError = new Error(`${data.message || `Erreur HTTP ${response.status}.`}${details}`);
+                requestError.status = response.status;
+                throw requestError;
             }
+            clearAdminSessionNotice();
             return data;
         }
 
@@ -3979,6 +4406,8 @@
         document.getElementById('issueButton').addEventListener('click', issueCode);
         courseDocumentForm.addEventListener('submit', uploadCourseDocument);
         document.getElementById('refreshCourseDocuments').addEventListener('click', loadCourseDocuments);
+        courseSyllabusForm.addEventListener('submit', uploadCourseSyllabus);
+        document.getElementById('refreshCourseSyllabi').addEventListener('click', loadCourseSyllabi);
         courseHomeworkForm.addEventListener('submit', scheduleCourseHomework);
         homeworkCourseInput.addEventListener('change', loadCourseAssignments);
         document.getElementById('refreshCourseHomework').addEventListener('click', loadCourseAssignments);
