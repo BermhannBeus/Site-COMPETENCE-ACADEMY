@@ -48,7 +48,10 @@
     let activeTab = 'courses';
     let dashboard = null;
     let quizDashboard = null;
-    let quizDashboardUnavailable = false;
+    let studentModuleProgress = new Map();
+    let moduleQuizAttempts = new Map();
+    let moduleQuizStartRequests = new Set();
+    let moduleProgressRequestId = 0;
     let upcomingLiveSession = null;
     let liveSessionLoadState = 'idle';
     let liveSessionRequestId = 0;
@@ -95,6 +98,24 @@
         if (!response.ok || data.success === false) {
             const error = new Error(data.message || '');
             error.status = response.status;
+            throw error;
+        }
+        return data;
+    }
+
+    async function quizApiRequest(path, options = {}) {
+        const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
+        if (options.body) headers['Content-Type'] = 'application/json';
+        const response = await fetch(`${quizApiBase}${path}`, {
+            ...options,
+            credentials: 'include',
+            headers
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || data.success !== true) {
+            const error = new Error(data.message || '');
+            error.status = response.status;
+            error.code = data.code;
             throw error;
         }
         return data;
@@ -323,10 +344,6 @@
             const completedCount = courseProgress.get(course.id)?.completedLessons
                 ?? courseVideoIds.filter((videoId) => completedVideos.has(videoId)).length;
             const lessonCount = courseProgress.get(course.id)?.lessonCount || course.videoIds.length;
-            const quiz = (quizDashboard?.quizzes || []).find((item) => item.courseId === course.id);
-            const quizAction = quiz?.canStart
-                ? `<a class="sd-button sd-secondary" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('quiz')}Quiz</a>`
-                : `<span class="sd-chip">${icon('lock')}${quizDashboardUnavailable ? 'Quiz indisponible' : quiz?.authorized === false ? 'Quiz bloqué' : quiz?.available === false ? 'Bientôt' : 'Vérification…'}</span>`;
             return `<article class="sd-card sd-course-card">
                 <div class="sd-card-row">
                     <span class="sd-card-icon">${icon('book')}</span>
@@ -339,11 +356,11 @@
                 <div class="sd-progress" role="progressbar" aria-label="Progression de ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
                     <span style="width:${progress}%"></span>
                 </div>
+                ${renderCourseModules(course)}
                 <div class="sd-actions">
                     ${hasUnlockedLesson ? `<button class="sd-button" type="button" data-sd-continue="${escapeHtml(course.id)}">${icon('play')}Continuer</button>` : '<span class="sd-chip">Code à vérifier</span>'}
                     <button class="sd-button sd-secondary" type="button" data-sd-tab-switch="documents">${icon('file')}Documents</button>
                     <button class="sd-button sd-secondary" type="button" data-sd-tab-switch="homework">${icon('task')}Devoir</button>
-                    ${quizAction}
                 </div>
             </article>`;
         }).join('');
@@ -358,6 +375,97 @@
             ${activeCards ? `<h3 class="sd-section-title">Mes formations</h3>${activeCards}` : '<p class="sd-empty">Aucune formation n’est encore accessible à votre compte.</p>'}
             ${lockedCards ? `<h3 class="sd-section-title">Autres formations disponibles</h3>${lockedCards}` : ''}
             ${renderLiveCard()}`;
+    }
+
+    function renderCourseModules(course) {
+        const state = studentModuleProgress.get(course.id);
+        if (!state || state.status === 'loading') {
+            return '<p class="sd-module-loading">Chargement de la progression des modules…</p>';
+        }
+        if (state.status === 'error') {
+            return `<div class="sd-module-error"><p>${escapeHtml(state.message)}</p>
+                <button class="sd-button sd-secondary" type="button" data-sd-quiz-refresh="${escapeHtml(course.id)}">Réessayer</button>
+            </div>`;
+        }
+        if (!state.modules.length) {
+            return '<p class="sd-module-loading">Aucun module de quiz n’est configuré pour le moment.</p>';
+        }
+        return `<div class="sd-module-list">${state.modules.map((module) => renderModuleQuizCard(course, module)).join('')}</div>`;
+    }
+
+    function moduleProgressLabel(module) {
+        if (module.status === 'reussi') {
+            return Number.isFinite(module.bestScore)
+                ? `Module réussi · meilleure note ${module.bestScore} %`
+                : 'Module réussi';
+        }
+        if (module.status === 'verrouille') return 'Verrouillé jusqu’à la réussite du module précédent.';
+        if (module.hasActiveAttempt) return 'Tentative en cours · reprise automatique disponible.';
+        if (module.quizRequired && module.attemptsRemaining === 0) {
+            return 'Nombre maximal de tentatives atteint. Contactez l’administration.';
+        }
+        if (module.canStart) {
+            const remaining = module.attemptsRemaining === null ? '' : ` · ${module.attemptsRemaining} tentative(s) restante(s)`;
+            return `Quiz à passer · ${module.questionCount} questions · réussite à ${module.passingPercentage} %${remaining}`;
+        }
+        if (!module.quizRequired) return 'Aucun quiz actif ou suffisamment configuré · progression non bloquée.';
+        return 'Terminez les leçons associées pour débloquer le quiz.';
+    }
+
+    function renderModuleQuizCard(course, module) {
+        const moduleId = String(module.id);
+        const attempt = moduleQuizAttempts.get(moduleQuizStateKey(moduleId));
+        const canResume = module.hasActiveAttempt && module.quizRequired && module.status === 'quiz_a_passer';
+        const canStart = canResume
+            || (module.canStart && module.attemptsRemaining !== 0);
+        const action = canStart
+            ? `<button class="sd-button" type="button" data-sd-quiz-start="${escapeHtml(moduleId)}" data-sd-quiz-course="${escapeHtml(course.id)}">${icon('quiz')}${canResume ? 'Reprendre le quiz' : attempt?.result ? 'Nouvelle tentative' : 'Commencer le quiz'}</button>`
+            : '';
+        return `<article class="sd-module-card">
+            <div class="sd-module-heading">
+                <div><h4>${escapeHtml(module.title)}</h4><p>${escapeHtml(moduleProgressLabel(module))}</p></div>
+                ${action}
+            </div>
+            ${attempt ? renderModuleQuizAttempt(course, module, attempt) : ''}
+        </article>`;
+    }
+
+    function renderModuleQuizAttempt(course, module, attempt) {
+        if (attempt.result) {
+            const result = attempt.result;
+            const review = Array.isArray(attempt.review) ? attempt.review : [];
+            return `<div class="sd-quiz-result ${result.passed ? 'is-passed' : 'is-failed'}">
+                <p><strong>${result.passed ? 'Bravo, module réussi !' : 'Continuez vos efforts.'}</strong>
+                    ${escapeHtml(String(result.score))}/${escapeHtml(String(result.total))} (${escapeHtml(String(result.percentage))} %)</p>
+                ${review.length ? `<ol class="sd-quiz-review">${review.map((item) => `<li>
+                    <strong>${escapeHtml(item.question)}</strong>
+                    <span>Votre réponse : ${escapeHtml(item.chosen || 'Sans réponse')}</span>
+                    <span>Bonne réponse : ${escapeHtml(item.correctAnswer)}</span>
+                    ${item.explanation ? `<span>${escapeHtml(item.explanation)}</span>` : ''}
+                </li>`).join('')}</ol>` : ''}
+            </div>`;
+        }
+
+        const questions = Array.isArray(attempt.questions) ? attempt.questions : [];
+        return `<form class="sd-module-quiz-form" data-sd-quiz-submit="${escapeHtml(String(module.id))}" data-sd-quiz-course="${escapeHtml(course.id)}">
+            <ol class="sd-module-quiz-questions">${questions.map((question, questionIndex) => {
+                const options = Array.isArray(question.options) ? question.options : [];
+                const questionName = `sd-quiz-${escapeHtml(String(module.id))}-${questionIndex}`;
+                return `<li><fieldset>
+                    <legend>${escapeHtml(question.question)}</legend>
+                    <div class="sd-module-quiz-options">${options.map((option, optionIndex) => {
+                        const checked = attempt.answers[questionIndex] === optionIndex ? ' checked' : '';
+                        return `<label><input class="sd-module-quiz-answer" type="radio" name="${questionName}" value="${optionIndex}" data-sd-quiz-module="${escapeHtml(String(module.id))}" data-sd-quiz-index="${questionIndex}"${checked}>
+                            <span>${escapeHtml(option)}</span></label>`;
+                    }).join('')}</div>
+                </fieldset></li>`;
+            }).join('')}</ol>
+            <button class="sd-button" type="submit">${icon('check')}Soumettre mes réponses</button>
+        </form>`;
+    }
+
+    function moduleQuizStateKey(moduleId) {
+        return `${String(dashboard?.student?.email || '').toLowerCase()}:${moduleId}`;
     }
 
     function renderLiveCard() {
@@ -492,39 +600,21 @@
     }
 
     function renderQuizzes() {
-        const quizStates = new Map((Array.isArray(quizDashboard?.quizzes) ? quizDashboard.quizzes : [])
-            .map((quiz) => [quiz.courseId, quiz]));
-        return courses.map((course) => {
-            const quiz = quizStates.get(course.id);
-            const allowed = Boolean(quiz?.authorized && quiz?.canStart);
-            let state;
-            let action;
-            if (quizDashboardUnavailable) {
-                state = 'État du quiz momentanément indisponible.';
-                action = '<span class="sd-chip">Indisponible</span>';
-            } else if (quiz?.result) {
-                state = `${quiz.result.passed ? 'Terminé · réussi' : 'Terminé · à améliorer'} · ${quiz.result.score}/${quiz.result.total} (${quiz.result.percentage} %)`;
-                action = allowed
-                    ? `<a class="sd-button" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('play')}Repasser le quiz</a>`
-                    : `<span class="sd-chip">${icon('lock')}Bloqué</span>`;
-            } else if (quiz?.authorized && quiz.available) {
-                state = 'À passer';
-                action = `<a class="sd-button" href="Quiz.html?formation=${encodeURIComponent(course.quiz)}">${icon('play')}Passer le quiz</a>`;
-            } else if (quiz?.authorized) {
-                state = 'Quiz bientôt disponible';
-                action = '<span class="sd-chip">En préparation</span>';
-            } else if (quizDashboard) {
-                state = 'Formation verrouillée';
-                action = `<span class="sd-chip">${icon('lock')}Bloqué</span>`;
-            } else {
-                state = 'Vérification de l’accès…';
-                action = '<span class="sd-chip">Vérification…</span>';
-            }
-            return `<article class="sd-card sd-card-row sd-quiz-card">
-                <span class="sd-card-icon">${icon('quiz')}</span>
-                <div class="sd-card-copy"><h3>Quiz ${escapeHtml(course.name)}</h3><p>${escapeHtml(state)}</p></div>
-                ${action}
-            </article>`;
+        const authorized = courseAccessIds();
+        const accessibleCourses = courses.filter((course) => authorized.has(course.id));
+        if (!accessibleCourses.length) {
+            return '<p class="sd-empty">Les quiz par module apparaîtront ici pour les formations accessibles.</p>';
+        }
+        return accessibleCourses.map((course) => {
+            const legacyResult = (quizDashboard?.quizzes || []).find((quiz) => quiz.courseId === course.id)?.result;
+            const historicalResult = legacyResult
+                ? `<p class="sd-module-history">Dernier résultat enregistré : ${escapeHtml(String(legacyResult.score))}/${escapeHtml(String(legacyResult.total))} (${escapeHtml(String(legacyResult.percentage))} %).</p>`
+                : '';
+            return `<section class="sd-module-course">
+                <h3>${escapeHtml(course.name)}</h3>
+                ${renderCourseModules(course)}
+                ${historicalResult}
+            </section>`;
         }).join('');
     }
 
@@ -551,7 +641,6 @@
         const tokenHeaders = authHeaders();
         if (!tokenHeaders.Authorization) {
             quizDashboard = null;
-            quizDashboardUnavailable = true;
             if (dashboard) render();
             return;
         }
@@ -567,12 +656,202 @@
                 throw error;
             }
             quizDashboard = data;
-            quizDashboardUnavailable = false;
         } catch (error) {
             quizDashboard = null;
-            quizDashboardUnavailable = true;
+            console.warn('Legacy quiz results could not be loaded:', error);
         }
         if (dashboard) render();
+    }
+
+    function quizAnswerStorageKey(quizId) {
+        return `ca_module_quiz_answers:${quizId}`;
+    }
+
+    function restoreQuizAnswers(quizId, questions) {
+        try {
+            const stored = JSON.parse(sessionStorage.getItem(quizAnswerStorageKey(quizId)) || 'null');
+            if (!Array.isArray(stored) || stored.length !== questions.length) {
+                return Array(questions.length).fill(null);
+            }
+            return stored.map((answer, index) => (
+                answer === null || (Number.isInteger(answer) && answer >= 0 && answer < questions[index].options.length)
+                    ? answer
+                    : null
+            ));
+        } catch (error) {
+            console.warn('Les réponses locales du quiz ne peuvent pas être reprises.', error);
+            return Array(questions.length).fill(null);
+        }
+    }
+
+    function saveQuizAnswers(attempt) {
+        try {
+            sessionStorage.setItem(quizAnswerStorageKey(attempt.quizId), JSON.stringify(attempt.answers));
+        } catch (error) {
+            console.warn('Les réponses locales du quiz ne peuvent pas être mémorisées.', error);
+        }
+    }
+
+    async function loadStudentModuleProgress() {
+        if (!dashboard) return;
+        const requestId = ++moduleProgressRequestId;
+        const authorized = courseAccessIds();
+        const accessibleCourses = courses.filter((course) => authorized.has(course.id));
+        studentModuleProgress = new Map(accessibleCourses.map((course) => [
+            course.id,
+            { status: 'loading', modules: [] }
+        ]));
+        render();
+
+        await Promise.all(accessibleCourses.map(async (course) => {
+            try {
+                const data = await quizApiRequest(`/api/quiz/modules?formation=${encodeURIComponent(course.quiz)}`);
+                if (requestId !== moduleProgressRequestId) return;
+                if (!Array.isArray(data.modules)) {
+                    throw new Error('La progression reçue du serveur est invalide.');
+                }
+                studentModuleProgress.set(course.id, {
+                    status: 'ready',
+                    modules: data.modules
+                });
+            } catch (error) {
+                if (requestId !== moduleProgressRequestId) return;
+                studentModuleProgress.set(course.id, {
+                    status: 'error',
+                    modules: [],
+                    message: userFacingError(error, 'La progression des quiz ne peut pas être chargée pour le moment.')
+                });
+            }
+        }));
+        if (requestId !== moduleProgressRequestId) return;
+        render();
+
+        const resumableModules = accessibleCourses.flatMap((course) => {
+            const state = studentModuleProgress.get(course.id);
+            return (state?.modules || [])
+                .filter((module) => module.hasActiveAttempt && module.quizRequired && module.status === 'quiz_a_passer')
+                .map((module) => ({ course, module }));
+        });
+        for (const { course, module } of resumableModules) {
+            await startModuleQuiz(course.id, module.id, true);
+        }
+    }
+
+    async function startModuleQuiz(courseId, moduleId, resumeAutomatically = false) {
+        const course = courses.find((item) => item.id === courseId);
+        const state = studentModuleProgress.get(courseId);
+        const module = state?.modules.find((item) => String(item.id) === String(moduleId));
+        if (!course || !module) return;
+        const stateKey = moduleQuizStateKey(moduleId);
+        if (moduleQuizStartRequests.has(stateKey)) return;
+        moduleQuizStartRequests.add(stateKey);
+        const startButton = Array.from(panel.querySelectorAll('[data-sd-quiz-start]'))
+            .find((button) => button.dataset.sdQuizStart === String(moduleId));
+        if (startButton) {
+            startButton.disabled = true;
+            startButton.textContent = resumeAutomatically ? 'Reprise en cours…' : 'Chargement du quiz…';
+        }
+        try {
+            const data = await quizApiRequest(`/api/quiz/modules/${encodeURIComponent(moduleId)}/start`, {
+                method: 'POST',
+                body: JSON.stringify({ resumeOnly: resumeAutomatically })
+            });
+            if (data.quizAvailable === false) {
+                setStatus(data.message || 'Ce quiz n’est pas disponible pour le moment.', true);
+                await loadStudentModuleProgress();
+                return;
+            }
+            if (typeof data.quizId !== 'string'
+                || !Array.isArray(data.questions)
+                || data.questions.length !== module.questionCount
+                || data.questions.some((question) => typeof question.question !== 'string'
+                    || !Array.isArray(question.options)
+                    || question.options.length !== 4
+                    || question.options.some((option) => typeof option !== 'string')
+                    || Object.prototype.hasOwnProperty.call(question, 'correctAnswer'))) {
+                throw new Error('Le serveur n’a pas retourné une tentative de quiz valide.');
+            }
+            const answers = restoreQuizAnswers(data.quizId, data.questions);
+            moduleQuizAttempts.set(stateKey, {
+                quizId: data.quizId,
+                questions: data.questions,
+                answers,
+                result: null,
+                review: []
+            });
+            if (resumeAutomatically) activeTab = 'quizzes';
+            setStatus(data.resumed
+                ? `Votre tentative du module « ${module.title} » a été reprise.`
+                : `Quiz du module « ${module.title} » commencé.`);
+            render();
+        } catch (error) {
+            setStatus(userFacingError(error, 'Le quiz ne peut pas être chargé pour le moment.'), true);
+            if (resumeAutomatically && error.status === 410) {
+                await loadStudentModuleProgress();
+                return;
+            }
+            if (dashboard) render();
+        } finally {
+            moduleQuizStartRequests.delete(stateKey);
+        }
+    }
+
+    async function submitModuleQuiz(form) {
+        const moduleId = form.dataset.sdQuizSubmit;
+        const courseId = form.dataset.sdQuizCourse;
+        const stateKey = moduleQuizStateKey(moduleId);
+        const attempt = moduleQuizAttempts.get(stateKey);
+        if (!attempt) {
+            setStatus('La tentative de quiz n’est plus disponible. Rechargez la progression du module.', true);
+            return;
+        }
+        if (attempt.answers.some((answer) => answer === null)) {
+            setStatus('Répondez à toutes les questions avant de soumettre le quiz.', true);
+            return;
+        }
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
+        setStatus('Correction de vos réponses par le serveur…');
+        try {
+            const data = await quizApiRequest(`/api/quiz/modules/${encodeURIComponent(moduleId)}/submit`, {
+                method: 'POST',
+                body: JSON.stringify({ quizId: attempt.quizId, answers: attempt.answers })
+            });
+            if (!data.result || typeof data.result.passed !== 'boolean'
+                || !Number.isFinite(data.result.percentage)
+                || !Number.isFinite(data.result.score)
+                || !Number.isFinite(data.result.total)) {
+                throw new Error('Le serveur n’a pas retourné un résultat de quiz valide.');
+            }
+            attempt.result = data.result;
+            attempt.review = Array.isArray(data.review) ? data.review : [];
+            try {
+                sessionStorage.removeItem(quizAnswerStorageKey(attempt.quizId));
+            } catch (error) {
+                console.warn('Les réponses temporaires du quiz ne peuvent pas être effacées.', error);
+            }
+            window.dispatchEvent(new CustomEvent('course-module-progress-updated', {
+                detail: { courseId, moduleId }
+            }));
+            await loadDashboard();
+            setStatus(data.result.passed
+                ? 'Bravo ! Le module est réussi et le suivant est débloqué.'
+                : `Vous avez obtenu ${data.result.percentage} %. Vous pouvez consulter les corrections et retenter le quiz.`);
+        } catch (error) {
+            if (error.status === 410) {
+                moduleQuizAttempts.delete(stateKey);
+                try {
+                    sessionStorage.removeItem(quizAnswerStorageKey(attempt.quizId));
+                } catch (storageError) {
+                    console.warn('La tentative expirée ne peut pas être retirée du stockage temporaire.', storageError);
+                }
+                setStatus('Cette tentative a expiré. Rechargez la progression pour commencer une nouvelle tentative.', true);
+                await loadStudentModuleProgress();
+                return;
+            }
+            setStatus(userFacingError(error, 'Vos réponses n’ont pas pu être envoyées. Réessayez sans quitter cette tentative.'), true);
+            if (submitButton) submitButton.disabled = false;
+        }
     }
 
     async function loadUpcomingLiveSession() {
@@ -611,12 +890,14 @@
             setStatus('');
             loadUpcomingLiveSession();
             loadQuizDashboard();
+            loadStudentModuleProgress();
         } catch (error) {
             dashboard = null;
+            moduleProgressRequestId += 1;
+            studentModuleProgress = new Map();
             title.textContent = 'Compte étudiant';
             avatar.textContent = 'É';
             quizDashboard = null;
-            quizDashboardUnavailable = true;
             render();
             const message = userFacingError(error);
             const emptyMessage = panel.querySelector('.sd-empty');
@@ -636,6 +917,10 @@
 
     window.addEventListener('focus', () => {
         if (document.body.classList.contains('sd-open')) loadDashboard();
+    });
+
+    window.addEventListener('course-progress-updated', () => {
+        if (document.body.classList.contains('sd-open') && dashboard) loadDashboard();
     });
 
     function closeDrawer() {
@@ -758,6 +1043,19 @@
         setStatus('');
     });
     panel.addEventListener('click', async (event) => {
+        const quizStartButton = event.target.closest('[data-sd-quiz-start]');
+        if (quizStartButton) {
+            await startModuleQuiz(
+                quizStartButton.dataset.sdQuizCourse,
+                quizStartButton.dataset.sdQuizStart
+            );
+            return;
+        }
+        const quizRefreshButton = event.target.closest('[data-sd-quiz-refresh]');
+        if (quizRefreshButton) {
+            await loadStudentModuleProgress();
+            return;
+        }
         const liveButton = event.target.closest('[data-sd-join-live]');
         if (liveButton) {
             const session = upcomingLiveSession;
@@ -838,6 +1136,15 @@
         }
     });
     panel.addEventListener('change', (event) => {
+        const quizAnswer = event.target.closest('.sd-module-quiz-answer');
+        if (quizAnswer) {
+            const attempt = moduleQuizAttempts.get(moduleQuizStateKey(quizAnswer.dataset.sdQuizModule));
+            const answerIndex = Number(quizAnswer.dataset.sdQuizIndex);
+            if (attempt && Number.isInteger(answerIndex) && answerIndex >= 0 && answerIndex < attempt.answers.length) {
+                attempt.answers[answerIndex] = Number(quizAnswer.value);
+                saveQuizAnswers(attempt);
+            }
+        }
         const input = event.target.closest('.sd-file-input');
         if (!input || !input.files[0]) return;
         const validationError = validateFile(input.files[0]);
@@ -851,11 +1158,13 @@
         }
     });
     panel.addEventListener('submit', (event) => {
+        const quizForm = event.target.closest('[data-sd-quiz-submit]');
         const unlockForm = event.target.closest('[data-sd-unlock]');
         const homeworkForm = event.target.closest('[data-sd-upload]');
-        if (!unlockForm && !homeworkForm) return;
+        if (!unlockForm && !homeworkForm && !quizForm) return;
         event.preventDefault();
-        if (unlockForm) submitUnlock(unlockForm);
+        if (quizForm) submitModuleQuiz(quizForm);
+        else if (unlockForm) submitUnlock(unlockForm);
         else submitHomework(homeworkForm);
     });
     document.addEventListener('keydown', (event) => {
