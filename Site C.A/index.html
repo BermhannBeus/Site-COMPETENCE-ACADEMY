@@ -46,7 +46,63 @@
     ]
   }
   </script>
-    <link rel="stylesheet" href="style.css?v=20261218-splash-reference">
+    <script>
+        (() => {
+            const maxWaitMs = 2200;
+            let hidden = false;
+            let timeoutId;
+
+            function hideSplash() {
+                let splash;
+                try {
+                    splash = document.getElementById('splash-screen');
+                    if (!splash || hidden) return;
+                    hidden = true;
+                    window.clearTimeout(timeoutId);
+                    splash.classList.add('hide');
+                } catch (error) {
+                    console.error('Impossible de fermer normalement l’écran de chargement.', error);
+                    if (splash) {
+                        splash.style.opacity = '0';
+                        splash.style.pointerEvents = 'none';
+                        splash.style.visibility = 'hidden';
+                    }
+                }
+            }
+
+            function dismissFromInteraction(event) {
+                if (event.target instanceof Element && event.target.closest('#splash-screen')) {
+                    event.preventDefault();
+                    hideSplash();
+                }
+            }
+
+            try {
+                timeoutId = window.setTimeout(hideSplash, maxWaitMs);
+                document.addEventListener('DOMContentLoaded', hideSplash, { once: true });
+                window.addEventListener('load', hideSplash, { once: true });
+                window.addEventListener('error', hideSplash);
+                window.addEventListener('unhandledrejection', hideSplash);
+                document.addEventListener('pointerdown', dismissFromInteraction, { capture: true });
+                document.addEventListener('click', dismissFromInteraction, true);
+                document.addEventListener('keydown', (event) => {
+                    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof Element
+                        && event.target.closest('#splash-screen')) {
+                        event.preventDefault();
+                        hideSplash();
+                    }
+                }, true);
+
+                if (document.readyState !== 'loading') {
+                    window.setTimeout(hideSplash, 0);
+                }
+            } catch (error) {
+                console.error('Impossible d’initialiser les contrôles de l’écran de chargement.', error);
+                window.setTimeout(hideSplash, maxWaitMs);
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="style.css?v=20261218-splash-contained">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link rel="manifest" href="manifest.json">
@@ -203,7 +259,8 @@
 
 
     <!-- Ekran Chajman / Splash Screen Style Samsung Good Lock -->
-    <div id="splash-screen" class="goodlock-splash">
+    <div id="splash-screen" class="goodlock-splash" role="button" tabindex="0"
+        aria-label="Passer l’écran de chargement">
         <div class="splash-content">
             <div class="splash-card">
                 <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
@@ -214,18 +271,6 @@
             </div>
         </div>
     </div>
-
-    <script>
-        window.addEventListener('load', function () {
-            const splash = document.getElementById('splash-screen');
-            setTimeout(() => {
-                splash.classList.add('hide');
-            }, 1200);
-        });
-    </script>
-
-
-
 
     <script>
         function applyHomeTheme(theme, persist) {
