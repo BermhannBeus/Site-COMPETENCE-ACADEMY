@@ -54,6 +54,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET;
 const JWT_EXPIRES_IN = '1h';
 const ADMIN_JWT_EXPIRES_IN = '1h';
+const ADMIN_REFRESH_JWT_EXPIRES_IN = '7d';
 const ADMIN_OTP_TTL_MS = 2 * 60 * 1000;
 const ADMIN_OTP_RESEND_INTERVAL_MS = ADMIN_OTP_TTL_MS;
 const ADMIN_OTP_MAX_ATTEMPTS = 5;
@@ -732,6 +733,10 @@ const COURSE_TITLES = {
     quickbooks: 'QuickBooks',
     surveillance: 'Surveillance'
 };
+const SYLLABUS_ONLY_COURSES = {
+    reseaux: 'Réseaux',
+    'depannage-ordinateur': 'Dépannage d’ordinateur'
+};
 const REGISTRATION_COURSE_LABELS = {
     bureautique: 'Informatique',
     photographie: 'Photographie',
@@ -742,6 +747,11 @@ const REGISTRATION_COURSE_LABELS = {
     surveillance: 'Caméra de surveillance'
 };
 const COURSE_ACCESS_CATEGORIES = Object.keys(COURSE_TITLES);
+const COURSE_SYLLABUS_CATEGORIES = [
+    ...COURSE_ACCESS_CATEGORIES,
+    ...Object.keys(SYLLABUS_ONLY_COURSES)
+];
+const getCourseSyllabusTitle = (courseId) => COURSE_TITLES[courseId] || SYLLABUS_ONLY_COURSES[courseId];
 const COURSE_PRICE_DEFAULT_AMOUNT = 5000;
 const COURSE_PAYMENT_CURRENCY = 'HTG';
 const getCourseForVideo = (videoId) => {
@@ -803,6 +813,36 @@ const courseProgressSchema = new mongoose.Schema({
     unlockedVideoIds: { type: [String], default: [] },
     completedVideoIds: { type: [String], default: [] }
 }, { timestamps: true });
+const quizModuleSchema = new mongoose.Schema({
+    formation: { type: String, required: true },
+    courseId: { type: String, required: true },
+    key: { type: String, required: true },
+    title: { type: String, required: true },
+    sortOrder: { type: Number, required: true, default: 0 },
+    videoIds: { type: [String], default: [] },
+    questionCount: { type: Number, required: true, default: 1 },
+    active: { type: Boolean, default: true },
+    quizActive: { type: Boolean, default: false }
+}, { collection: 'quizmodules' });
+const quizModuleProgressSchema = new mongoose.Schema({
+    userId: { type: String, required: true },
+    formation: { type: String, required: true },
+    moduleId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    activeSessionId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    status: { type: String, required: true, default: 'verrouille' },
+    bestScore: { type: Number, default: null },
+    attempts: { type: Number, default: 0 },
+    lastAttemptAt: { type: Date, default: null },
+    unlockedAt: { type: Date, default: null },
+    passedAt: { type: Date, default: null },
+    manuallyUnlocked: { type: Boolean, default: false }
+}, { timestamps: true, collection: 'quizmoduleprogresses' });
+const quizQuestionSchema = new mongoose.Schema({
+    formation: { type: String, required: true },
+    moduleId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    question: { type: String, required: true },
+    active: { type: Boolean, default: true }
+}, { collection: 'quizquestions' });
 const courseStudyActivitySchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     dayKey: { type: String, required: true },
@@ -940,6 +980,9 @@ const accessConfirmationSchema = new mongoose.Schema({
 const User = mongoose.model('User', userSchema);
 const ResetCode = mongoose.model('ResetCode', resetCodeSchema);
 const CourseProgress = mongoose.model('CourseProgress', courseProgressSchema);
+const QuizModule = mongoose.model('QuizModule', quizModuleSchema);
+const QuizModuleProgress = mongoose.model('QuizModuleProgress', quizModuleProgressSchema);
+const QuizQuestion = mongoose.model('QuizQuestion', quizQuestionSchema);
 const CourseStudyActivity = mongoose.model('CourseStudyActivity', courseStudyActivitySchema);
 const VideoWatchSession = mongoose.model('VideoWatchSession', videoWatchSessionSchema);
 const StudentAssignment = mongoose.model('StudentAssignment', studentAssignmentSchema);
@@ -1052,6 +1095,13 @@ const courseDocumentSchema = new mongoose.Schema({
     uploadedBy: { type: String, required: true, trim: true, maxlength: 150 }
 }, { timestamps: true });
 const CourseDocument = mongoose.model('CourseDocument', courseDocumentSchema);
+const courseSyllabusSchema = new mongoose.Schema({
+    courseId: { type: String, required: true, unique: true, enum: COURSE_SYLLABUS_CATEGORIES },
+    fileName: { type: String, required: true, trim: true, maxlength: 120 },
+    storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
+    uploadedBy: { type: String, required: true, trim: true, maxlength: 150 }
+}, { timestamps: true });
+const CourseSyllabus = mongoose.model('CourseSyllabus', courseSyllabusSchema);
 const CourseEnrollmentAccess = mongoose.model('CourseEnrollmentAccess', courseAccessCodeSchema);
 const CoursePrice = mongoose.model('CoursePrice', coursePriceSchema);
 const CoursePayment = mongoose.model('CoursePayment', coursePaymentSchema);
@@ -1423,6 +1473,98 @@ const getOrCreateCourseProgress = async (userId) => {
     return progress;
 };
 
+const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) => {
+    const modules = await QuizModule.find({ courseId, active: true })
+        .sort({ sortOrder: 1, _id: 1 })
+        .lean();
+    const synchronized = [];
+    let previousModulesPassed = true;
+    const completedVideoIds = new Set(courseProgress.completedVideoIds || []);
+
+    for (const module of modules) {
+        const videoIds = module.videoIds || [];
+        const videosCompleted = videoIds.every((videoId) => completedVideoIds.has(videoId));
+        const availableQuestions = module.quizActive
+            ? await QuizQuestion.countDocuments({
+                formation: module.formation,
+                moduleId: module._id,
+                active: true,
+                question: { $not: /^Dans la formation .+ \(question \d+\)\s*\?$/i }
+            })
+            : 0;
+        const quizRequired = Boolean(module.quizActive && availableQuestions >= module.questionCount);
+        const filter = { userId: String(userId), formation: module.formation, moduleId: module._id };
+        let progress = await QuizModuleProgress.findOne(filter);
+        const isNewProgress = !progress;
+        if (!progress) {
+            try {
+                progress = await QuizModuleProgress.create({
+                    ...filter,
+                    status: previousModulesPassed ? 'en_cours' : 'verrouille'
+                });
+            } catch (error) {
+                if (error.code !== 11000) throw error;
+                progress = await QuizModuleProgress.findOne(filter);
+                if (!progress) throw error;
+            }
+        }
+
+        const wasPassed = progress.status === 'reussi' || progress.manuallyUnlocked;
+        let nextStatus = progress.status;
+        if (wasPassed || (isNewProgress && videoIds.length > 0 && videosCompleted)
+            || (videosCompleted && !quizRequired && previousModulesPassed)) {
+            nextStatus = 'reussi';
+        } else if (previousModulesPassed) {
+            nextStatus = videosCompleted && quizRequired ? 'quiz_a_passer' : 'en_cours';
+        } else if (!wasPassed) {
+            nextStatus = 'verrouille';
+        }
+        if (wasPassed) nextStatus = 'reussi';
+        if (nextStatus !== progress.status) {
+            progress.status = nextStatus;
+            if (nextStatus !== 'verrouille' && !progress.unlockedAt) progress.unlockedAt = new Date();
+            if (nextStatus === 'reussi' && !progress.passedAt) progress.passedAt = new Date();
+            await progress.save();
+        }
+
+        synchronized.push({
+            module,
+            progress,
+            quizRequired,
+            videosCompleted
+        });
+        previousModulesPassed = nextStatus === 'reussi';
+    }
+
+    for (const entry of synchronized) {
+        if (!entry.progress || entry.progress.status === 'verrouille' || !entry.module.videoIds?.length) continue;
+        const firstVideoId = entry.module.videoIds[0];
+        if (!completedVideoIds.has(firstVideoId) && !courseProgress.unlockedVideoIds.includes(firstVideoId)) {
+            courseProgress.unlockedVideoIds.addToSet(firstVideoId);
+        }
+    }
+    if (courseProgress.isModified('unlockedVideoIds')) await courseProgress.save();
+    return synchronized;
+};
+
+const isCourseVideoModuleUnlocked = async (userId, courseId, videoId, courseProgress) => {
+    const modules = await synchronizeQuizModuleProgress(userId, courseId, courseProgress);
+    if (!modules.length) return { allowed: true, module: null };
+    const videoIndex = getCourseVideoIndex(courseId, videoId);
+    const targetIndex = modules.findIndex((entry) => (entry.module.videoIds || []).includes(videoId));
+    const requiredBefore = modules.filter((entry, index) => {
+        if (targetIndex >= 0) return index < targetIndex;
+        const indexes = (entry.module.videoIds || []).map((id) => getCourseVideoIndex(courseId, id));
+        return indexes.length > 0 && Math.max(...indexes) < videoIndex;
+    });
+    const blockedModule = requiredBefore.find((entry) => entry.progress.status !== 'reussi');
+    return {
+        allowed: !blockedModule,
+        module: targetIndex >= 0 ? modules[targetIndex].module : null,
+        blockedBy: blockedModule?.module || null
+    };
+};
+
 const recordVideoWatchProgress = async ({ userId, videoId, watchSessionId, currentTime, duration }) => {
     if (!mongoose.isValidObjectId(watchSessionId)
         || !Number.isFinite(currentTime)
@@ -1688,6 +1830,27 @@ const sanitizeStudentAssignmentName = (value) => path.basename(String(value || '
     .trim()
     .slice(0, 120) || 'devoir';
 
+const createAdminSessionTokens = (email) => ({
+    token: jwt.sign(
+        { email, role: 'admin', purpose: 'admin-session' },
+        ADMIN_JWT_SECRET,
+        {
+            expiresIn: ADMIN_JWT_EXPIRES_IN,
+            issuer: 'competence-academy',
+            audience: 'competence-academy-admin'
+        }
+    ),
+    refreshToken: jwt.sign(
+        { email, role: 'admin', purpose: 'admin-refresh' },
+        ADMIN_JWT_SECRET,
+        {
+            expiresIn: ADMIN_REFRESH_JWT_EXPIRES_IN,
+            issuer: 'competence-academy',
+            audience: 'competence-academy-admin-refresh'
+        }
+    )
+});
+
 app.post('/api/admin/request-otp', adminOtpRequestLimiter, async (req, res) => {
     const email = sanitizeEmail(req.body?.email);
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !isAllowedAdminEmail(email)) {
@@ -1786,19 +1949,12 @@ app.post('/api/admin/verify-link', adminOtpVerifyLimiter, (req, res) => {
     }
 
     adminOtpChallenges.delete(matchedEmail);
-    const token = jwt.sign(
-        { email: matchedEmail, role: 'admin', purpose: 'admin-session' },
-        ADMIN_JWT_SECRET,
-        {
-            expiresIn: ADMIN_JWT_EXPIRES_IN,
-            issuer: 'competence-academy',
-            audience: 'competence-academy-admin'
-        }
-    );
+    const tokens = createAdminSessionTokens(matchedEmail);
     return res.json({
         success: true,
-        token,
+        ...tokens,
         expiresIn: 60 * 60,
+        refreshExpiresIn: 7 * 24 * 60 * 60,
         email: matchedEmail
     });
 });
@@ -1827,19 +1983,12 @@ app.post('/api/admin/verify-otp', adminOtpVerifyLimiter, (req, res) => {
     }
 
     adminOtpChallenges.delete(email);
-    const token = jwt.sign(
-        { email, role: 'admin', purpose: 'admin-session' },
-        ADMIN_JWT_SECRET,
-        {
-            expiresIn: ADMIN_JWT_EXPIRES_IN,
-            issuer: 'competence-academy',
-            audience: 'competence-academy-admin'
-        }
-    );
+    const tokens = createAdminSessionTokens(email);
     return res.json({
         success: true,
-        token,
+        ...tokens,
         expiresIn: 60 * 60,
+        refreshExpiresIn: 7 * 24 * 60 * 60,
         email
     });
 });
@@ -1866,6 +2015,40 @@ app.get('/api/admin/session', (req, res) => {
             return res.status(500).json({ success: false, message: 'Impossible de vérifier la session administrateur.' });
         }
         return res.status(401).json({ success: false, message: 'Session administrateur expirée ou invalide.' });
+    }
+});
+
+app.post('/api/admin/session/refresh', (req, res) => {
+    const refreshToken = String(req.body?.refreshToken || '');
+    if (!refreshToken) {
+        return res.status(401).json({ success: false, message: 'Session de renouvellement requise.' });
+    }
+    try {
+        const decoded = jwt.verify(refreshToken, ADMIN_JWT_SECRET, {
+            issuer: 'competence-academy',
+            audience: 'competence-academy-admin-refresh'
+        });
+        if (decoded.role !== 'admin' || decoded.purpose !== 'admin-refresh'
+            || !isAllowedAdminEmail(decoded.email)) {
+            return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
+        }
+        const token = jwt.sign(
+            { email: sanitizeEmail(decoded.email), role: 'admin', purpose: 'admin-session' },
+            ADMIN_JWT_SECRET,
+            {
+                expiresIn: ADMIN_JWT_EXPIRES_IN,
+                issuer: 'competence-academy',
+                audience: 'competence-academy-admin'
+            }
+        );
+        res.set('Cache-Control', 'no-store');
+        return res.json({ success: true, token, expiresIn: 60 * 60 });
+    } catch (error) {
+        if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError') {
+            console.error('Admin session refresh failed:', error);
+            return res.status(500).json({ success: false, message: 'Impossible de renouveler la session administrateur.' });
+        }
+        return res.status(401).json({ success: false, message: 'Session expirée. Une nouvelle authentification est requise.' });
     }
 });
 
@@ -4878,6 +5061,14 @@ app.post('/api/course-progress/start', authenticate, async (req, res) => {
         if (previousVideoId && !progress.completedVideoIds.includes(previousVideoId)) {
             return res.status(403).json({ success: false, message: 'Terminez d’abord la vidéo précédente de cette formation.' });
         }
+        const moduleGate = await isCourseVideoModuleUnlocked(req.user.id, courseId, videoId, progress);
+        if (!moduleGate.allowed) {
+            return res.status(403).json({
+                success: false,
+                code: 'QUIZ_MODULE_LOCKED',
+                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+            });
+        }
 
         const watchSession = await VideoWatchSession.create({
             userId: req.user.id,
@@ -4988,6 +5179,188 @@ app.post('/api/admin/course-documents/:courseId', requireCourseAdmin, parseCours
         await fs.promises.unlink(req.file.path).catch((error) => {
             console.error('Could not remove temporary course document upload:', error);
         });
+    }
+});
+
+app.get('/api/syllabi', async (req, res) => {
+    try {
+        const syllabi = await CourseSyllabus.find({})
+            .select('courseId fileName updatedAt')
+            .sort({ courseId: 1 })
+            .lean();
+        res.set('Cache-Control', 'no-store');
+        return res.json({
+            success: true,
+            syllabi: syllabi.map((syllabus) => ({
+                courseId: syllabus.courseId,
+                fileName: syllabus.fileName,
+                updatedAt: syllabus.updatedAt,
+                url: `/api/syllabi/${encodeURIComponent(syllabus.courseId)}`
+            }))
+        });
+    } catch (error) {
+        console.error('Public syllabus list failed:', error);
+        return res.status(503).json({ success: false, message: 'Les syllabus ne sont pas disponibles pour le moment.' });
+    }
+});
+
+app.get('/api/syllabi/:courseId', async (req, res) => {
+    const courseId = String(req.params.courseId || '');
+    if (!COURSE_SYLLABUS_CATEGORIES.includes(courseId)) {
+        return res.status(404).json({ success: false, message: 'Syllabus introuvable.' });
+    }
+    try {
+        const syllabus = await CourseSyllabus.findOne({ courseId }).lean();
+        if (!syllabus) return res.status(404).json({ success: false, message: 'Aucun syllabus n’est publié pour cette formation.' });
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseSyllabi' });
+        const fileCursor = bucket.find({ _id: syllabus.storageId });
+        const fileExists = await fileCursor.hasNext();
+        await fileCursor.close();
+        if (!fileExists) {
+            console.error(`Course syllabus ${courseId} references a missing GridFS file.`);
+            return res.status(503).json({ success: false, message: 'Le syllabus est temporairement indisponible.' });
+        }
+        res.set('Cache-Control', 'no-store');
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.type('application/pdf');
+        res.set('Content-Disposition', `inline; filename="${sanitizeStudentAssignmentName(syllabus.fileName)}"`);
+        return bucket.openDownloadStream(syllabus.storageId)
+            .on('error', (error) => {
+                console.error('Public syllabus GridFS stream failed:', error);
+                if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible d’ouvrir ce syllabus.' });
+                else res.destroy(error);
+            })
+            .pipe(res);
+    } catch (error) {
+        console.error('Public syllabus download failed:', error);
+        return res.status(503).json({ success: false, message: 'Impossible d’ouvrir ce syllabus pour le moment.' });
+    }
+});
+
+app.get('/api/admin/syllabi', requireCourseAdmin, async (req, res) => {
+    try {
+        const syllabi = await CourseSyllabus.find({})
+            .select('courseId fileName uploadedBy createdAt updatedAt')
+            .sort({ courseId: 1 })
+            .lean();
+        return res.json({
+            success: true,
+            syllabi: syllabi.map((syllabus) => ({
+                id: String(syllabus._id),
+                courseId: syllabus.courseId,
+                courseName: getCourseSyllabusTitle(syllabus.courseId),
+                fileName: syllabus.fileName,
+                uploadedBy: syllabus.uploadedBy,
+                uploadedAt: syllabus.updatedAt
+            }))
+        });
+    } catch (error) {
+        console.error('Admin syllabus list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les syllabus.' });
+    }
+});
+
+app.post('/api/admin/syllabi/:courseId', requireCourseAdmin, parseCourseDocument, async (req, res) => {
+    const courseId = String(req.params.courseId || '');
+    if (!COURSE_SYLLABUS_CATEGORIES.includes(courseId)) {
+        if (req.file) await fs.promises.unlink(req.file.path).catch((error) => console.error('Could not clean invalid syllabus upload:', error));
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+    if (!req.file) return res.status(400).json({ success: false, message: 'Sélectionnez un fichier PDF.' });
+
+    let storageId = null;
+    let metadataUpdated = false;
+    let replacedFileCleanupPending = false;
+    try {
+        if (!await hasExpectedCourseDocumentSignature(req.file)) {
+            return res.status(400).json({ success: false, message: 'Le fichier sélectionné n’est pas un PDF valide.' });
+        }
+        const fileName = sanitizeStudentAssignmentName(req.file.originalname);
+        if (path.extname(fileName).toLowerCase() !== '.pdf') {
+            return res.status(400).json({ success: false, message: 'Le nom du syllabus doit se terminer par .pdf.' });
+        }
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseSyllabi' });
+        const uploadStream = bucket.openUploadStream(`${courseId}-${crypto.randomUUID()}.pdf`, {
+            contentType: 'application/pdf',
+            metadata: { courseId, fileName, uploadedBy: req.admin.email }
+        });
+        storageId = uploadStream.id;
+        await pipeline(fs.createReadStream(req.file.path), uploadStream);
+
+        const previous = await CourseSyllabus.findOneAndUpdate(
+            { courseId },
+            { courseId, fileName, storageId, uploadedBy: req.admin.email },
+            { new: false, upsert: true, runValidators: true, setDefaultsOnInsert: true }
+        );
+        metadataUpdated = true;
+        if (previous?.storageId && String(previous.storageId) !== String(storageId)) {
+            await bucket.delete(previous.storageId).catch((error) => {
+                replacedFileCleanupPending = true;
+                console.error('Could not remove replaced syllabus from GridFS:', {
+                    courseId,
+                    storageId: String(previous.storageId),
+                    error
+                });
+            });
+        }
+        console.info('Admin syllabus published:', { courseId, admin: req.admin.email, fileName });
+        return res.status(201).json({
+            success: true,
+            cleanupPending: replacedFileCleanupPending,
+            message: replacedFileCleanupPending
+                ? `Le nouveau syllabus de ${getCourseSyllabusTitle(courseId)} est publié, mais l’ancien fichier n’a pas pu être nettoyé.`
+                : `Le syllabus de ${getCourseSyllabusTitle(courseId)} a été publié.`,
+            syllabus: { courseId, courseName: getCourseSyllabusTitle(courseId), fileName }
+        });
+    } catch (error) {
+        if (storageId && !metadataUpdated) {
+            const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseSyllabi' });
+            await bucket.delete(storageId).catch((cleanupError) => {
+                console.error('Could not remove rejected syllabus from GridFS:', { courseId, storageId: String(storageId), cleanupError });
+            });
+        }
+        console.error('Admin syllabus upload failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de publier le syllabus.' });
+    } finally {
+        await fs.promises.unlink(req.file.path).catch((error) => {
+            console.error('Could not remove temporary syllabus upload:', error);
+        });
+    }
+});
+
+app.delete('/api/admin/syllabi/:courseId', requireCourseAdmin, async (req, res) => {
+    const courseId = String(req.params.courseId || '');
+    if (!COURSE_SYLLABUS_CATEGORIES.includes(courseId)) {
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+    try {
+        const syllabus = await CourseSyllabus.findOneAndDelete({ courseId });
+        if (!syllabus) {
+            return res.json({ success: true, deleted: false, message: 'Aucun syllabus n’était publié pour cette formation.' });
+        }
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseSyllabi' });
+        let cleanupPending = false;
+        await bucket.delete(syllabus.storageId).catch((error) => {
+            cleanupPending = true;
+            console.error('Could not remove deleted syllabus from GridFS:', {
+                courseId,
+                storageId: String(syllabus.storageId),
+                admin: req.admin.email,
+                error
+            });
+        });
+        console.info('Admin syllabus deleted:', { courseId, admin: req.admin.email });
+        return res.json({
+            success: true,
+            deleted: true,
+            cleanupPending,
+            message: cleanupPending
+                ? `Le syllabus de ${getCourseSyllabusTitle(courseId)} est retiré de la page, mais son fichier n’a pas pu être nettoyé.`
+                : `Le syllabus de ${getCourseSyllabusTitle(courseId)} a été retiré.`
+        });
+    } catch (error) {
+        console.error('Admin syllabus delete failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de retirer le syllabus.' });
     }
 });
 
@@ -5666,6 +6039,14 @@ app.post('/api/course-progress/unlock', authenticate, async (req, res) => {
         if (videoIndex < 0) {
             return res.status(400).json({ success: false, message: 'Vidéo de formation invalide.' });
         }
+        const moduleGate = await isCourseVideoModuleUnlocked(req.user.id, courseId, videoId, progress);
+        if (!moduleGate.allowed) {
+            return res.status(403).json({
+                success: false,
+                code: 'QUIZ_MODULE_LOCKED',
+                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+            });
+        }
         const previousVideoId = videoIndex > 0 ? getCourseVideoId(courseId, videoIndex - 1) : null;
         if (videoIndex > 0 && !progress.completedVideoIds.includes(previousVideoId)) {
             return res.status(403).json({ success: false, message: 'Terminez d’abord la vidéo précédente de cette formation.' });
@@ -5697,6 +6078,20 @@ app.post('/api/course-progress/complete', authenticate, async (req, res) => {
             return res.status(403).json({ success: false, message: 'Cette vidéo est encore verrouillée.' });
         }
 
+        const moduleGate = await isCourseVideoModuleUnlocked(req.user.id, courseId, videoId, progress);
+        if (!moduleGate.allowed) {
+            return res.status(403).json({
+                success: false,
+                code: 'QUIZ_MODULE_LOCKED',
+                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+            });
+        }
+        const videoIndex = getCourseVideoIndex(courseId, videoId);
+        const previousVideoId = videoIndex > 0 ? getCourseVideoId(courseId, videoIndex - 1) : null;
+        if (previousVideoId && !progress.completedVideoIds.includes(previousVideoId)) {
+            return res.status(403).json({ success: false, message: 'Terminez d’abord la vidéo précédente de cette formation.' });
+        }
+
         const watchResult = await recordVideoWatchProgress({
             userId: req.user.id,
             videoId,
@@ -5714,10 +6109,15 @@ app.post('/api/course-progress/complete', authenticate, async (req, res) => {
         }
 
         progress.completedVideoIds.addToSet(videoId);
-        const videoIndex = getCourseVideoIndex(courseId, videoId);
-        const nextVideoId = getCourseVideoId(courseId, videoIndex + 1);
-        if (nextVideoId) progress.unlockedVideoIds.addToSet(nextVideoId);
         await progress.save();
+        const nextVideoId = getCourseVideoId(courseId, videoIndex + 1);
+        if (nextVideoId) {
+            const nextModuleGate = await isCourseVideoModuleUnlocked(req.user.id, courseId, nextVideoId, progress);
+            if (nextModuleGate.allowed) {
+                progress.unlockedVideoIds.addToSet(nextVideoId);
+                await progress.save();
+            }
+        }
         await VideoWatchSession.deleteOne({ _id: watchSession._id });
         res.json({ success: true, progress: serializeCourseProgress(progress) });
     } catch (error) {
@@ -6033,4 +6433,3 @@ startServer().catch((error) => {
     console.error('Server startup failed:', error.message);
     process.exit(1);
 });
-
