@@ -103,6 +103,7 @@
         })();
     </script>
     <link rel="stylesheet" href="style.css?v=20261218-splash-contained">
+    <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
     <link rel="manifest" href="manifest.json">
@@ -1297,6 +1298,7 @@
             <p class="footer-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arcahaie, Haïti</p>
         </div>
     </footer>
+    <script src="pdf-viewer.js"></script>
     <script>
         (function() {
             const allowedCourseIds = new Set([
@@ -1352,7 +1354,11 @@
                                 || !['https:', 'http:'].includes(url.protocol)) {
                                 throw new Error('URL du syllabus refusée.');
                             }
-                            window.open(url.href, '_blank', 'noopener,noreferrer');
+                            if (typeof window.openPdf !== 'function') {
+                                throw new Error('Le lecteur PDF n’est pas disponible.');
+                            }
+                            window.openPdf(url.href, button.dataset.courseSyllabus)
+                                .catch((openError) => console.error('Échec du chargement du syllabus.', openError));
                         } catch (error) {
                             console.error('Impossible d’ouvrir le syllabus publié.', error);
                         }
