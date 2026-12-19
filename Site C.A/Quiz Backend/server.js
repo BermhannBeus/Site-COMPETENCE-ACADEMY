@@ -194,6 +194,8 @@ quizResultSchema.index({ userId: 1, formation: 1, completedAt: -1 });
 const QuizResult = mongoose.model('QuizResult', quizResultSchema);
 const certificateSchema = new mongoose.Schema({
   studentId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  userId: { type: mongoose.Schema.Types.Mixed, default: null },
+  studentEmail: { type: String, default: '', trim: true, lowercase: true, maxlength: 150 },
   courseId: { type: String, enum: CERTIFICATE_COURSES.map(({ courseId }) => courseId), required: true },
   formation: { type: String, enum: FORMATIONS, required: true },
   courseName: { type: String, required: true, trim: true, maxlength: 120 },
@@ -992,6 +994,9 @@ async function authenticateStudent(req, res, next) {
       });
     }
     req.studentId = String(data.user.id);
+    req.studentEmail = typeof data.user.email === 'string'
+      ? data.user.email.trim().toLowerCase()
+      : '';
     req.studentAuthorization = authorization;
     return next();
   } catch (error) {
@@ -1000,6 +1005,23 @@ async function authenticateStudent(req, res, next) {
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function getStudentCertificateIdentityFilter(req) {
+  const identities = [
+    { studentId: String(req.studentId) },
+    { userId: String(req.studentId) }
+  ];
+  if (mongoose.isValidObjectId(req.studentId)) {
+    const objectId = new mongoose.Types.ObjectId(req.studentId);
+    identities.push({ studentId: objectId }, { userId: objectId });
+  }
+  const normalizedEmail = String(req.studentEmail || '').trim().toLowerCase();
+  if (normalizedEmail) {
+    const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    identities.push({ studentEmail: { $regex: `^${escapedEmail}$`, $options: 'i' } });
+  }
+  return { status: 'issued', $or: identities };
 }
 
 const CERTIFICATE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1065,7 +1087,17 @@ async function deleteCertificateFile(bucket, fileId) {
   }
 }
 async function issueCertificate({ student, course, issuedBy, issuedByEmail, paymentConfirmed, quizzesPassed, regenerate = false, endDate }) {
-  const existing = await Certificate.findOne({ studentId: student._id, courseId: course.courseId });
+  const certificateIdentity = [
+    { studentId: student._id },
+    { userId: student._id },
+    { userId: String(student._id) }
+  ];
+  const studentEmail = String(student.email || '').trim().toLowerCase();
+  if (studentEmail) certificateIdentity.push({ studentEmail });
+  const existing = await Certificate.findOne({
+    courseId: course.courseId,
+    $or: certificateIdentity
+  }).collation({ locale: 'en', strength: 2 });
   if (!regenerate && existing?.status === 'issued') return { certificate: existing, code: null, created: false };
   if (issuedBy === 'automatic' && existing) return { certificate: existing, code: null, created: false };
 
@@ -1107,6 +1139,8 @@ async function issueCertificate({ student, course, issuedBy, issuedByEmail, paym
     );
     const document = {
       studentId: student._id,
+      userId: student._id,
+      studentEmail,
       courseId: course.courseId,
       formation: course.formation,
       courseName: course.title,
@@ -1187,7 +1221,7 @@ async function maybeAutomaticallyIssueCertificate(studentId, formation) {
   if (!course) return;
   const student = await mongoose.connection.collection('users').findOne(
     { _id: new mongoose.Types.ObjectId(studentId) },
-    { projection: { _id: 1, name: 1, createdAt: 1 } }
+    { projection: { _id: 1, email: 1, name: 1, createdAt: 1 } }
   );
   if (!student?.name) return;
   const eligibility = await getCertificateEligibility(studentId, course);
@@ -1254,8 +1288,10 @@ function streamCertificateFile(res, fileId, format, disposition) {
 
 app.get('/api/student/certificates', authenticateStudent, async (req, res) => {
   try {
-    const certificates = await Certificate.find({ studentId: req.studentId, status: 'issued' })
-      .sort({ issuedAt: -1 }).lean();
+    const certificates = await Certificate.find(getStudentCertificateIdentityFilter(req))
+      .collation({ locale: 'en', strength: 2 })
+      .sort({ issuedAt: -1 })
+      .lean();
     res.set('Cache-Control', 'private, no-store');
     return res.json({ success: true, certificates: certificates.map(certificateSummary) });
   } catch (error) {
@@ -1270,9 +1306,8 @@ app.get('/api/student/certificates/:id/:format', authenticateStudent, async (req
   try {
     const certificate = await Certificate.findOne({
       _id: req.params.id,
-      studentId: req.studentId,
-      status: 'issued'
-    }).select('pdfFileId pngFileId');
+      ...getStudentCertificateIdentityFilter(req)
+    }).collation({ locale: 'en', strength: 2 }).select('pdfFileId pngFileId');
     if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable ou révoqué.' });
     return streamCertificateFile(
       res,
@@ -1347,7 +1382,7 @@ app.post('/api/admin/certificates/:id/regenerate', requireQuizAdmin, async (req,
     const course = CERTIFICATE_COURSES.find((entry) => entry.courseId === existing.courseId);
     const student = await mongoose.connection.collection('users').findOne(
       { _id: existing.studentId },
-      { projection: { _id: 1, name: 1, createdAt: 1 } }
+      { projection: { _id: 1, email: 1, name: 1, createdAt: 1 } }
     );
     if (!course || !student?.name) return res.status(404).json({ success: false, message: 'Compte étudiant ou formation introuvable.' });
     const eligibility = await getCertificateEligibility(String(student._id), course);
