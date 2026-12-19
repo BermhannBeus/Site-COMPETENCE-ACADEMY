@@ -1301,19 +1301,19 @@ app.get('/api/student/certificates', authenticateStudent, async (req, res) => {
   }
 });
 app.get('/api/student/certificates/:id/:format', authenticateStudent, async (req, res) => {
-  if (!mongoose.isValidObjectId(req.params.id) || !['pdf', 'png'].includes(req.params.format)) {
+  if (!mongoose.isValidObjectId(req.params.id) || req.params.format !== 'png') {
     return res.status(400).json({ success: false, message: 'Certificat ou format invalide.' });
   }
   try {
     const certificate = await Certificate.findOne({
       _id: req.params.id,
       ...getStudentCertificateIdentityFilter(req)
-    }).collation({ locale: 'en', strength: 2 }).select('pdfFileId pngFileId');
+    }).collation({ locale: 'en', strength: 2 }).select('pngFileId');
     if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable ou révoqué.' });
     return streamCertificateFile(
       res,
-      req.params.format === 'pdf' ? certificate.pdfFileId : certificate.pngFileId,
-      req.params.format,
+      certificate.pngFileId,
+      'png',
       'attachment'
     );
   } catch (error) {
