@@ -48,6 +48,7 @@
     let activeTab = 'courses';
     let dashboard = null;
     let quizDashboard = null;
+    let quizDashboardError = '';
     let quizCertificates = [];
     let quizCertificatesError = '';
     let quizCertificatesLoading = false;
@@ -109,19 +110,45 @@
     async function quizApiRequest(path, options = {}) {
         const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
         if (options.body) headers['Content-Type'] = 'application/json';
-        const response = await fetch(`${quizApiBase}${path}`, {
-            ...options,
-            credentials: 'omit',
-            headers
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || data.success !== true) {
-            const error = new Error(data.message || '');
-            error.status = response.status;
-            error.code = data.code;
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 12000);
+        try {
+            const response = await fetch(`${quizApiBase}${path}`, {
+                ...options,
+                credentials: 'omit',
+                headers,
+                signal: options.signal || controller.signal
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success !== true) {
+                const error = new Error(data.message || '');
+                error.status = response.status;
+                error.code = data.code;
+                throw error;
+            }
+            return data;
+        } catch (error) {
+            if (error.name === 'AbortError') {
+                error.message = 'La requête au service Quiz a dépassé le délai maximal.';
+            }
             throw error;
+        } finally {
+            window.clearTimeout(timeout);
         }
-        return data;
+    }
+
+    function quizServiceErrorMessage(error, resourceLabel) {
+        if (error?.status === 401) {
+            return `Le service Quiz n’a pas accepté votre session pour ${resourceLabel}. Reconnectez-vous puis réessayez.`;
+        }
+        if ([502, 503, 504].includes(error?.status) || error?.name === 'AbortError'
+            || !Number.isInteger(error?.status)) {
+            return `Le service Quiz est temporairement indisponible pour ${resourceLabel}. Réessayez dans quelques instants.`;
+        }
+        if (error?.status >= 500) {
+            return `Le service Quiz a rencontré une erreur pendant le chargement ${resourceLabel}. Réessayez.`;
+        }
+        return `Impossible de charger ${resourceLabel}. Réessayez.`;
     }
 
     async function downloadFile(path, fileName) {
@@ -753,7 +780,10 @@
         if (!accessibleCourses.length) {
             return '<p class="sd-empty">Les quiz par module apparaîtront ici pour les formations accessibles.</p>';
         }
-        return accessibleCourses.map((course) => {
+        const quizError = quizDashboardError
+            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizDashboardError)}</p><button class="sd-button sd-secondary" type="button" data-sd-retry-quiz-dashboard>Réessayer</button>`
+            : '';
+        return quizError + accessibleCourses.map((course) => {
             const legacyResult = (quizDashboard?.quizzes || []).find((quiz) => quiz.courseId === course.id)?.result;
             const historicalResult = legacyResult
                 ? `<p class="sd-module-history">Dernier résultat enregistré : ${escapeHtml(String(legacyResult.score))}/${escapeHtml(String(legacyResult.total))} (${escapeHtml(String(legacyResult.percentage))} %).</p>`
@@ -789,6 +819,7 @@
         const tokenHeaders = authHeaders();
         if (!tokenHeaders.Authorization) {
             quizDashboard = null;
+            quizDashboardError = '';
             quizCertificates = [];
             quizCertificatesError = 'Connectez-vous pour charger les certificats.';
             quizCertificatesLoading = false;
@@ -798,20 +829,16 @@
         quizCertificatesLoading = true;
         quizCertificatesError = '';
         if (dashboard && activeTab === 'issued-certificates') render();
+        quizDashboardError = '';
         try {
-            const response = await fetch(`${quizApiBase}/api/quiz/dashboard`, {
-                credentials: 'omit',
-                headers: { Accept: 'application/json', ...tokenHeaders }
-            });
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok || !data.success || !Array.isArray(data.quizzes)) {
-                const error = new Error(data.message || '');
-                error.status = response.status;
-                throw error;
+            const data = await quizApiRequest('/api/quiz/dashboard');
+            if (!Array.isArray(data.quizzes)) {
+                throw new Error('Réponse invalide du service Quiz.');
             }
             quizDashboard = data;
         } catch (error) {
             quizDashboard = null;
+            quizDashboardError = quizServiceErrorMessage(error, 'les résultats des quiz');
             console.warn('Legacy quiz results could not be loaded:', error);
         }
         try {
@@ -821,7 +848,7 @@
                 : [];
         } catch (certificateError) {
             quizCertificates = [];
-            quizCertificatesError = 'Les certificats ne peuvent pas être chargés pour le moment.';
+            quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
             console.warn('Quiz certificates could not be loaded:', certificateError);
         } finally {
             quizCertificatesLoading = false;
@@ -1213,6 +1240,12 @@
         const retryCertificatesButton = event.target.closest('[data-sd-retry-certificates]');
         if (retryCertificatesButton) {
             retryCertificatesButton.disabled = true;
+            await loadQuizDashboard();
+            return;
+        }
+        const retryQuizDashboardButton = event.target.closest('[data-sd-retry-quiz-dashboard]');
+        if (retryQuizDashboardButton) {
+            retryQuizDashboardButton.disabled = true;
             await loadQuizDashboard();
             return;
         }
