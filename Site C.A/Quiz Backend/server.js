@@ -5,8 +5,7 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const { createHmac, timingSafeEqual } = require('crypto');
-const path = require('path');
-const { spawn } = require('child_process');
+const { renderCertificateInMemory } = require('./certificate-renderer');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5100);
@@ -1003,7 +1002,6 @@ async function authenticateStudent(req, res, next) {
   }
 }
 
-const CERTIFICATE_KIT_DIR = path.resolve(__dirname, '..', '..', 'certificate-kit', 'certificate-kit');
 const CERTIFICATE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const certificateSecret = () => {
   const secret = String(process.env.CERT_SECRET || '');
@@ -1042,73 +1040,6 @@ async function nextCertificateValidationNumber(year) {
     if (!counter) throw error;
     return `CA-${year}-${String(counter.sequence).padStart(6, '0')}`;
   }
-}
-function renderCertificateInMemory(payload) {
-  return new Promise((resolve, reject) => {
-    const python = process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
-    let child;
-    try {
-      child = spawn(python, ['generate_certificates.py', '--render-json'], {
-        cwd: CERTIFICATE_KIT_DIR,
-        windowsHide: true,
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-    } catch (error) {
-      return reject(Object.assign(new Error(`Impossible de démarrer le moteur PDF/Pillow : ${error.message}`), { statusCode: 503 }));
-    }
-    const renderTimeout = setTimeout(() => {
-      child.kill();
-      reject(Object.assign(new Error('Le rendu du certificat a dépassé le délai maximal de 60 secondes.'), { statusCode: 503 }));
-    }, 60 * 1000);
-    renderTimeout.unref();
-    const stdout = [];
-    const stderr = [];
-    let outputBytes = 0;
-    child.stdout.on('data', (chunk) => {
-      outputBytes += chunk.length;
-      if (outputBytes > 48 * 1024 * 1024) {
-        child.kill();
-        reject(Object.assign(new Error('Le rendu du certificat dépasse la taille maximale autorisée.'), { statusCode: 503 }));
-        return;
-      }
-      stdout.push(chunk);
-    });
-    child.stderr.on('data', (chunk) => stderr.push(chunk));
-    child.on('error', (error) => {
-      clearTimeout(renderTimeout);
-      reject(Object.assign(
-        new Error(`Moteur Python indisponible (${python}) : ${error.message}. Installez Python et Pillow dans le service Quiz.`),
-        { statusCode: 503 }
-      ));
-    });
-    child.on('close', (code) => {
-      clearTimeout(renderTimeout);
-      if (code !== 0) {
-        const detail = Buffer.concat(stderr).toString('utf8').trim();
-        if (/Python was not found|No module named ['"]PIL['"]|No such file or directory/i.test(detail)) {
-          return reject(Object.assign(
-            new Error(`Moteur Python/Pillow indisponible : ${detail || python}. Installez Python et Pillow dans le service Quiz.`),
-            { statusCode: 503 }
-          ));
-        }
-        return reject(Object.assign(
-          new Error(detail || `Le rendu Python s’est terminé avec le code ${code}.`),
-          { statusCode: 503 }
-        ));
-      }
-      try {
-        const result = JSON.parse(Buffer.concat(stdout).toString('utf8'));
-        if (!result.success || !result.pdf || !result.png) throw new Error(result.message || 'Le moteur n’a pas produit les deux formats.');
-        return resolve(result);
-      } catch (error) {
-        return reject(Object.assign(new Error(`Réponse invalide du moteur de certificats : ${error.message}`), { statusCode: 503 }));
-      }
-    });
-    child.stdin.on('error', (error) => {
-      if (error.code !== 'EPIPE') console.error('Certificate renderer input failed:', error);
-    });
-    child.stdin.end(JSON.stringify(payload));
-  });
 }
 function uploadCertificateBuffer(bucket, filename, contentType, buffer) {
   return new Promise((resolve, reject) => {
@@ -1149,13 +1080,12 @@ async function issueCertificate({ student, course, issuedBy, issuedByEmail, paym
   const durationDays = Math.max(1, Math.ceil((completed.getTime() - started.getTime()) / 86400000));
   const rendered = await renderCertificateInMemory({
     name: student.name,
-    student_id: String(student._id),
     formation: course.title,
-    start_date: started.toISOString().slice(0, 10),
-    end_date: completed.toISOString().slice(0, 10),
+    startDate: started.toISOString().slice(0, 10),
+    endDate: completed.toISOString().slice(0, 10),
     duration: `${durationDays} day${durationDays === 1 ? '' : 's'}`,
-    authentication_code: code,
-    validation_no: validationNo
+    authenticationCode: code,
+    validationNo
   });
   const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'certificates' });
   const safeCourse = course.courseId.replace(/[^a-z0-9-]/gi, '-');
@@ -1167,13 +1097,13 @@ async function issueCertificate({ student, course, issuedBy, issuedByEmail, paym
       bucket,
       `${safeStudent}-${safeCourse}.pdf`,
       'application/pdf',
-      Buffer.from(rendered.pdf, 'base64')
+      rendered.pdf
     );
     pngFileId = await uploadCertificateBuffer(
       bucket,
       `${safeStudent}-${safeCourse}.png`,
       'image/png',
-      Buffer.from(rendered.png, 'base64')
+      rendered.png
     );
     const document = {
       studentId: student._id,
@@ -2409,4 +2339,3 @@ start().catch((error) => {
   console.error('Quiz backend startup failed:', error.message);
   process.exit(1);
 });
-
