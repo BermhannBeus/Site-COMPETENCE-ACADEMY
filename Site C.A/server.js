@@ -751,6 +751,7 @@ const COURSE_SYLLABUS_CATEGORIES = [
     ...COURSE_ACCESS_CATEGORIES,
     ...Object.keys(SYLLABUS_ONLY_COURSES)
 ];
+const COURSE_DOCUMENT_CATEGORIES = COURSE_SYLLABUS_CATEGORIES;
 const getCourseSyllabusTitle = (courseId) => COURSE_TITLES[courseId] || SYLLABUS_ONLY_COURSES[courseId];
 const COURSE_PRICE_DEFAULT_AMOUNT = 5000;
 const COURSE_PAYMENT_CURRENCY = 'HTG';
@@ -1089,7 +1090,7 @@ const serializeLiveSession = (session, now = new Date(), allowedCourseIds = null
     };
 };
 const courseDocumentSchema = new mongoose.Schema({
-    courseId: { type: String, required: true, unique: true, enum: COURSE_ACCESS_CATEGORIES },
+    courseId: { type: String, required: true, unique: true, enum: COURSE_DOCUMENT_CATEGORIES },
     fileName: { type: String, required: true, trim: true, maxlength: 120 },
     storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
     uploadedBy: { type: String, required: true, trim: true, maxlength: 150 }
@@ -5119,7 +5120,7 @@ app.get('/api/admin/course-documents', requireCourseAdmin, async (req, res) => {
             documents: documents.map((document) => ({
                 id: String(document._id),
                 courseId: document.courseId,
-                courseName: COURSE_TITLES[document.courseId],
+                courseName: getCourseSyllabusTitle(document.courseId),
                 fileName: document.fileName,
                 uploadedAt: document.createdAt
             }))
@@ -5131,7 +5132,8 @@ app.get('/api/admin/course-documents', requireCourseAdmin, async (req, res) => {
 });
 
 app.post('/api/admin/course-documents/:courseId', requireCourseAdmin, parseCourseDocument, async (req, res) => {
-    if (!COURSE_ACCESS_CATEGORIES.includes(req.params.courseId)) {
+    const courseId = String(req.params.courseId || '');
+    if (!COURSE_DOCUMENT_CATEGORIES.includes(courseId)) {
         if (req.file) await fs.promises.unlink(req.file.path).catch((error) => console.error('Could not clean invalid course document upload:', error));
         return res.status(400).json({ success: false, message: 'Formation invalide.' });
     }
@@ -5147,26 +5149,33 @@ app.post('/api/admin/course-documents/:courseId', requireCourseAdmin, parseCours
             return res.status(400).json({ success: false, message: 'Le nom du document doit se terminer par .pdf.' });
         }
         const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
-        const uploadStream = bucket.openUploadStream(`${req.params.courseId}-${crypto.randomUUID()}.pdf`, {
+        const uploadStream = bucket.openUploadStream(`${courseId}-${crypto.randomUUID()}.pdf`, {
             contentType: 'application/pdf',
-            metadata: { courseId: req.params.courseId, fileName }
+            metadata: { courseId, fileName }
         });
         storageId = uploadStream.id;
         await pipeline(fs.createReadStream(req.file.path), uploadStream);
         const previous = await CourseDocument.findOneAndUpdate(
-            { courseId: req.params.courseId },
-            { courseId: req.params.courseId, fileName, storageId, uploadedBy: req.admin.email },
+            { courseId },
+            { courseId, fileName, storageId, uploadedBy: req.admin.email },
             { new: false, upsert: true, runValidators: true, setDefaultsOnInsert: true }
         );
-        if (previous?.storageId) {
+        let cleanupPending = false;
+        if (previous?.storageId && String(previous.storageId) !== String(storageId)) {
             await bucket.delete(previous.storageId).catch((error) => {
+                cleanupPending = true;
                 console.error('Could not remove replaced course document from GridFS:', error);
             });
         }
+        const courseName = getCourseSyllabusTitle(courseId);
+        console.info('Admin course document published:', { courseId, admin: req.admin.email, fileName });
         return res.status(201).json({
             success: true,
-            message: `Le document PDF de ${COURSE_TITLES[req.params.courseId]} a été enregistré.`,
-            document: { courseId: req.params.courseId, courseName: COURSE_TITLES[req.params.courseId], fileName }
+            cleanupPending,
+            message: cleanupPending
+                ? `Le document PDF de ${courseName} est remplacé, mais l’ancien fichier n’a pas pu être nettoyé.`
+                : `Le document PDF de ${courseName} a été enregistré.`,
+            document: { courseId, courseName, fileName }
         });
     } catch (error) {
         if (storageId) {
@@ -5179,6 +5188,58 @@ app.post('/api/admin/course-documents/:courseId', requireCourseAdmin, parseCours
         await fs.promises.unlink(req.file.path).catch((error) => {
             console.error('Could not remove temporary course document upload:', error);
         });
+    }
+});
+
+app.delete('/api/admin/course-documents/:courseId', requireCourseAdmin, async (req, res) => {
+    const courseId = String(req.params.courseId || '');
+    if (!COURSE_DOCUMENT_CATEGORIES.includes(courseId)) {
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+
+    try {
+        const document = await CourseDocument.findOneAndDelete({ courseId });
+        if (!document) {
+            return res.status(404).json({
+                success: false,
+                message: `Document introuvable pour la formation ${getCourseSyllabusTitle(courseId)} (${courseId}).`
+            });
+        }
+
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
+        let cleanupPending = false;
+        const fileCursor = bucket.find({ _id: document.storageId });
+        const fileExists = await fileCursor.hasNext();
+        await fileCursor.close();
+        if (fileExists) {
+            await bucket.delete(document.storageId).catch((error) => {
+                cleanupPending = true;
+                console.error('Could not remove deleted course document from GridFS:', {
+                    courseId,
+                    storageId: String(document.storageId),
+                    admin: req.admin.email,
+                    error
+                });
+            });
+        } else {
+            console.warn('Course document metadata referenced a missing GridFS file:', {
+                courseId,
+                storageId: String(document.storageId),
+                admin: req.admin.email
+            });
+        }
+        console.info('Admin course document deleted:', { courseId, admin: req.admin.email });
+        return res.json({
+            success: true,
+            deleted: true,
+            cleanupPending,
+            message: cleanupPending
+                ? `Le document PDF de ${getCourseSyllabusTitle(courseId)} est supprimé, mais son fichier GridFS n’a pas pu être nettoyé.`
+                : `Le document PDF de ${getCourseSyllabusTitle(courseId)} a été supprimé.`
+        });
+    } catch (error) {
+        console.error('Admin course document delete failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de supprimer le document PDF.' });
     }
 });
 
