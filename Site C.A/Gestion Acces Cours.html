@@ -313,6 +313,7 @@
                 <button id="paymentsTab" class="admin-tab" type="button" role="tab" aria-label="Paiements &amp; Tarifs" aria-selected="false" aria-controls="paymentsPanel" tabindex="-1" title="Paiements &amp; Tarifs"><i class="fas fa-credit-card" aria-hidden="true"></i><span class="admin-tab-label">Paiements &amp; Tarifs</span></button>
                 <button id="accountsTab" class="admin-tab" type="button" role="tab" aria-label="Gestion des comptes" aria-selected="false" aria-controls="accountsPanel" tabindex="-1" title="Gestion des comptes"><i class="fas fa-users" aria-hidden="true"></i><span class="admin-tab-label">Gestion des comptes</span></button>
                 <button id="quizTab" class="admin-tab" type="button" role="tab" aria-label="Banque de Quiz" aria-selected="false" aria-controls="quizPanel" tabindex="-1" title="Banque de Quiz"><i class="fas fa-question-circle" aria-hidden="true"></i><span class="admin-tab-label">Banque de Quiz</span></button>
+                <button id="certificatesTab" class="admin-tab" type="button" role="tab" aria-label="Certificats" aria-selected="false" aria-controls="certificatesPanel" tabindex="-1" title="Certificats"><i class="fas fa-certificate" aria-hidden="true"></i><span class="admin-tab-label">Certificats</span></button>
                 <button id="documentsTab" class="admin-tab" type="button" role="tab" aria-label="Documents" aria-selected="false" aria-controls="documentsPanel" tabindex="-1" title="Documents"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="admin-tab-label">Documents</span></button>
                 <button id="homeworkTab" class="admin-tab" type="button" role="tab" aria-label="Planifier les devoirs" aria-selected="false" aria-controls="homeworkPanel" tabindex="-1" title="Planifier les devoirs"><i class="fas fa-calendar-check" aria-hidden="true"></i><span class="admin-tab-label">Planifier les devoirs</span></button>
             </nav>
@@ -778,6 +779,8 @@
                         <option value="montage">Montage Vidéo</option>
                         <option value="quickbooks">QuickBooks</option>
                         <option value="surveillance">Surveillance</option>
+                        <option value="reseaux">Réseaux</option>
+                        <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                     </select>
                 </div>
                 <div class="quiz-control-field">
@@ -904,6 +907,35 @@
         </section>
         </div>
 
+        <div id="certificatesPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="certificatesTab" hidden>
+            <section class="panel" aria-labelledby="certificateAdminTitle">
+                <div class="section-heading"><i class="fa-solid fa-certificate" aria-hidden="true"></i><h2 id="certificateAdminTitle">Certificats en anglais</h2></div>
+                <p class="muted">Délivrez ou régénérez un certificat pour un compte étudiant. L’override admin est audité et publié dans son dashboard, même si le paiement ou les quiz ne sont pas validés.</p>
+                <form id="certificateIssueForm">
+                    <div class="field-grid">
+                        <div><label for="certificateStudentEmail">E-mail du compte étudiant</label><input id="certificateStudentEmail" type="email" maxlength="150" autocomplete="email" required></div>
+                        <div><label for="certificateCourseId">Formation</label>
+                            <select id="certificateCourseId" required>
+                                <option value="bureautique">Informatique Bureautique</option>
+                                <option value="photographie">Photographie</option>
+                                <option value="design">Design Graphique</option>
+                                <option value="videographie">Vidéographie</option>
+                                <option value="montage">Montage Vidéo</option>
+                                <option value="quickbooks">QuickBooks</option>
+                                <option value="surveillance">Surveillance</option>
+                                <option value="reseaux">Réseaux</option>
+                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="actions"><button id="certificateIssueButton" class="primary" type="submit"><i class="fa-solid fa-paper-plane" aria-hidden="true"></i> Délivrer</button></div>
+                </form>
+                <div id="certificateAdminNotice" class="notice" role="status" aria-live="polite" hidden></div>
+                <div class="section-heading" style="margin-top:24px;"><h3>Certificats délivrés</h3><button id="certificateRefreshButton" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button></div>
+                <div id="certificateAdminList" class="access-list" aria-live="polite"></div>
+            </section>
+        </div>
+
         <footer>Competence Academy — Administration réservée à la gestion des formations et de leurs quiz.</footer>
             </main>
         </div>
@@ -958,6 +990,12 @@
         const adminLoginNotice = document.getElementById('adminLoginNotice');
         const adminOtpCountdown = document.getElementById('adminOtpCountdown');
         const requestAdminOtpButton = document.getElementById('requestAdminOtp');
+        const certificateIssueForm = document.getElementById('certificateIssueForm');
+        const certificateStudentEmail = document.getElementById('certificateStudentEmail');
+        const certificateCourseId = document.getElementById('certificateCourseId');
+        const certificateIssueButton = document.getElementById('certificateIssueButton');
+        const certificateAdminNotice = document.getElementById('certificateAdminNotice');
+        const certificateAdminList = document.getElementById('certificateAdminList');
         const verifyAdminOtpButton = document.getElementById('verifyAdminOtp');
         const resendAdminOtpButton = document.getElementById('resendAdminOtp');
         const adminLogoutButton = document.getElementById('adminLogout');
@@ -3631,6 +3669,152 @@
             return data;
         }
 
+        async function quizAdminDownload(path, filename) {
+            let token = await ensureFreshAdminToken();
+            const send = function(accessToken) {
+                return fetch(`${QUIZ_API_BASE_URL}${path}`, {
+                    cache: 'no-store',
+                    credentials: 'omit',
+                    headers: { Authorization: `Bearer ${accessToken}` }
+                });
+            };
+            let response = await send(token);
+            if (response.status === 401) {
+                token = await refreshAdminAccessToken();
+                response = await send(token);
+            }
+            if (!response.ok) {
+                const data = await response.json().catch(() => ({}));
+                throw new Error(data.message || `Erreur HTTP ${response.status} pendant le téléchargement.`);
+            }
+            const blob = await response.blob();
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = objectUrl;
+            link.download = filename;
+            link.hidden = true;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        }
+
+        const certificateCourseLabels = new Map(Array.from(certificateCourseId.options)
+            .map((option) => [option.value, option.textContent]));
+
+        async function loadAdminCertificates() {
+            certificateAdminList.replaceChildren();
+            const loading = document.createElement('p');
+            loading.className = 'muted';
+            loading.textContent = 'Chargement des certificats…';
+            certificateAdminList.appendChild(loading);
+            try {
+                const data = await quizAdminRequest('/api/admin/certificates', { method: 'GET' });
+                certificateAdminList.replaceChildren();
+                if (!data.certificates.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'muted';
+                    empty.textContent = 'Aucun certificat délivré.';
+                    certificateAdminList.appendChild(empty);
+                    return;
+                }
+                data.certificates.forEach((certificate) => {
+                    const card = document.createElement('article');
+                    card.className = 'access-card';
+                    const heading = document.createElement('h3');
+                    heading.textContent = `${certificate.studentName} — ${certificateCourseLabels.get(certificate.courseId) || certificate.courseName}`;
+                    const details = document.createElement('p');
+                    const date = certificate.issuedAt
+                        ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(certificate.issuedAt))
+                        : '';
+                    details.textContent = `${certificate.validationNo} · ${certificate.status === 'issued' ? 'Délivré' : 'Révoqué'}${date ? ` · ${date}` : ''} · ${certificate.issuedBy === 'admin' ? 'Administration' : 'Émission automatique'} · Paiement contourné : ${certificate.paymentBypassed ? 'oui' : 'non'} · Quiz contourné : ${certificate.quizBypassed ? 'oui' : 'non'}`;
+                    const actions = document.createElement('div');
+                    actions.className = 'actions';
+                    ['pdf', 'png'].forEach((format) => {
+                        const download = document.createElement('button');
+                        download.type = 'button';
+                        download.className = 'secondary';
+                        download.textContent = `Télécharger ${format.toUpperCase()}`;
+                        download.addEventListener('click', async () => {
+                            download.disabled = true;
+                            try {
+                                await quizAdminDownload(
+                                    `/api/admin/certificates/${encodeURIComponent(certificate.id)}/${format}`,
+                                    `certificate-${certificate.courseId}.${format}`
+                                );
+                                showNotice(certificateAdminNotice, 'Téléchargement préparé.', false);
+                            } catch (error) {
+                                showNotice(certificateAdminNotice, error.message, true);
+                            } finally {
+                                download.disabled = false;
+                            }
+                        });
+                        actions.appendChild(download);
+                    });
+                    if (certificate.status === 'issued') {
+                        const regenerate = document.createElement('button');
+                        regenerate.type = 'button';
+                        regenerate.className = 'secondary';
+                        regenerate.textContent = 'Régénérer';
+                        regenerate.addEventListener('click', async () => {
+                            const confirmed = await confirmAdminAction({
+                                title: 'Régénérer le certificat ?',
+                                message: 'Le fichier actuel sera remplacé dans GridFS et un nouveau numéro de validation sera attribué.',
+                                confirmLabel: 'Régénérer'
+                            });
+                            if (!confirmed) return;
+                            regenerate.disabled = true;
+                            showNotice(certificateAdminNotice, 'Régénération du certificat en cours…', false);
+                            try {
+                                const result = await quizAdminRequest(
+                                    `/api/admin/certificates/${encodeURIComponent(certificate.id)}/regenerate`,
+                                    { method: 'POST', body: JSON.stringify({}) }
+                                );
+                                showNotice(certificateAdminNotice, `${result.message}${result.authenticationCode ? ` Code : ${result.authenticationCode}` : ''}`, false);
+                                await loadAdminCertificates();
+                            } catch (error) {
+                                showNotice(certificateAdminNotice, error.message, true);
+                            } finally {
+                                regenerate.disabled = false;
+                            }
+                        });
+                        actions.appendChild(regenerate);
+                        const revoke = document.createElement('button');
+                        revoke.type = 'button';
+                        revoke.className = 'danger';
+                        revoke.textContent = 'Révoquer';
+                        revoke.addEventListener('click', async () => {
+                            const confirmed = await confirmAdminAction({
+                                title: 'Révoquer le certificat ?',
+                                message: 'Le certificat ne sera plus visible ni téléchargeable dans le dashboard étudiant.',
+                                confirmLabel: 'Révoquer'
+                            });
+                            if (!confirmed) return;
+                            revoke.disabled = true;
+                            try {
+                                const result = await quizAdminRequest(
+                                    `/api/admin/certificates/${encodeURIComponent(certificate.id)}/revoke`,
+                                    { method: 'POST', body: JSON.stringify({}) }
+                                );
+                                showNotice(certificateAdminNotice, result.message, false);
+                                await loadAdminCertificates();
+                            } catch (error) {
+                                showNotice(certificateAdminNotice, error.message, true);
+                            } finally {
+                                revoke.disabled = false;
+                            }
+                        });
+                        actions.appendChild(revoke);
+                    }
+                    card.append(heading, details, actions);
+                    certificateAdminList.appendChild(card);
+                });
+            } catch (error) {
+                certificateAdminList.replaceChildren();
+                showNotice(certificateAdminNotice, error.message, true);
+            }
+        }
+
         const quizQuestionPageSize = 50;
 
         function getQuestionModuleId(selection) {
@@ -4613,6 +4797,31 @@
         });
         addResultModule();
         document.getElementById('quizBankStatusButton').addEventListener('click', refreshQuizBankStatus);
+        document.getElementById('certificatesTab').addEventListener('click', loadAdminCertificates);
+        document.getElementById('certificateRefreshButton').addEventListener('click', loadAdminCertificates);
+        certificateIssueForm.addEventListener('submit', async function(event) {
+            event.preventDefault();
+            certificateIssueButton.disabled = true;
+            showNotice(certificateAdminNotice, 'Génération et publication du certificat en cours…', false);
+            try {
+                const data = await quizAdminRequest('/api/admin/certificates/issue', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        email: certificateStudentEmail.value.trim(),
+                        courseId: certificateCourseId.value
+                    })
+                });
+                const codeMessage = data.authenticationCode
+                    ? ` Code d’authentification à conserver : ${data.authenticationCode}.`
+                    : '';
+                showNotice(certificateAdminNotice, `${data.message}${codeMessage}`, false);
+                await loadAdminCertificates();
+            } catch (error) {
+                showNotice(certificateAdminNotice, error.message, true);
+            } finally {
+                certificateIssueButton.disabled = false;
+            }
+        });
         quizQuestionForm.addEventListener('submit', saveQuizQuestion);
         document.getElementById('quizQuestionCancelButton').addEventListener('click', resetQuizQuestionForm);
         quizFormationInput.addEventListener('change', function() {
