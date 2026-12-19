@@ -9,6 +9,9 @@
         'montage', 'quickbooks', 'surveillance', 'reseaux',
         'depannage-ordinateur'
     ]);
+    const PDF_CACHE_LIMIT = 4;
+    const PDF_CACHE_MAX_BYTES = 80 * 1024 * 1024;
+    const PDF_CACHE_TTL_MS = 15 * 60 * 1000;
     const ICONS = {
         minus: ['M5 12h14'],
         plus: ['M12 5v14', 'M5 12h14'],
@@ -28,12 +31,16 @@
     let currentPageObserver = null;
     let activeRenderTasks = new Set();
     let currentPageNumber = 1;
+    let totalPageCount = 0;
     let zoom = 1;
     let renderEpoch = 0;
     let resizeTimer = 0;
     let previousFocus = null;
     let isClosing = false;
     let pdfLoadingTask = null;
+    let activeFetchController = null;
+    let mountedCourseWrapper = null;
+    const pdfMemoryCache = new Map();
 
     function accessToken() {
         try {
@@ -42,6 +49,45 @@
         } catch (error) {
             console.warn('Le jeton de session PDF ne peut pas être lu depuis le stockage local.', error);
             return '';
+        }
+    }
+
+    function cacheKey(url) {
+        const token = pdfHeaders(url).Authorization || '';
+        let tokenHash = 2166136261;
+        for (let index = 0; index < token.length; index += 1) {
+            tokenHash ^= token.charCodeAt(index);
+            tokenHash = Math.imul(tokenHash, 16777619);
+        }
+        return `${url.origin}${url.pathname}${tokenHash >>> 0}`;
+    }
+
+    function getCachedPdf(url) {
+        const key = cacheKey(url);
+        const entry = pdfMemoryCache.get(key);
+        if (!entry) return null;
+        if (entry.expiresAt <= Date.now()) {
+            pdfMemoryCache.delete(key);
+            return null;
+        }
+        pdfMemoryCache.delete(key);
+        pdfMemoryCache.set(key, entry);
+        return entry;
+    }
+
+    function cachePdf(url, bytes, fileName) {
+        if (bytes.byteLength > PDF_CACHE_MAX_BYTES) return;
+        const key = cacheKey(url);
+        pdfMemoryCache.delete(key);
+        pdfMemoryCache.set(key, {
+            bytes,
+            fileName,
+            expiresAt: Date.now() + PDF_CACHE_TTL_MS
+        });
+        const cachedBytes = () => Array.from(pdfMemoryCache.values())
+            .reduce((total, entry) => total + entry.bytes.byteLength, 0);
+        while (pdfMemoryCache.size > PDF_CACHE_LIMIT || cachedBytes() > PDF_CACHE_MAX_BYTES) {
+            pdfMemoryCache.delete(pdfMemoryCache.keys().next().value);
         }
     }
 
@@ -67,6 +113,10 @@
             if (token) headers.Authorization = `Bearer ${token}`;
         }
         return headers;
+    }
+
+    function fetchCredentials(url) {
+        return url.pathname.includes('/student/documents/') ? 'include' : 'omit';
     }
 
     function icon(name) {
@@ -106,8 +156,8 @@
         if (viewer) return viewer;
         const root = document.createElement('section');
         root.className = 'pdf-viewer';
-        root.setAttribute('role', 'dialog');
-        root.setAttribute('aria-modal', 'true');
+        root.setAttribute('role', 'region');
+        root.setAttribute('aria-modal', 'false');
         root.setAttribute('aria-label', 'Lecteur PDF');
         root.setAttribute('aria-hidden', 'true');
 
@@ -145,8 +195,6 @@
         pages.className = 'pdf-viewer-pages';
         scroll.appendChild(pages);
         root.append(toolbar, status, scroll);
-        document.body.appendChild(root);
-
         root.addEventListener('click', (event) => {
             const button = event.target.closest('[data-pdf-action]');
             if (button) handleAction(button.dataset.pdfAction);
@@ -239,6 +287,10 @@
         clearTimeout(resizeTimer);
         clearPageObservers();
         cancelRenders();
+        if (activeFetchController) {
+            activeFetchController.abort();
+            activeFetchController = null;
+        }
         if (pdfDocument) {
             const oldDocument = pdfDocument;
             pdfDocument = null;
@@ -257,6 +309,7 @@
         sourceUrl = null;
         sourceTitle = '';
         pageStates = [];
+        totalPageCount = 0;
         viewer.pages.replaceChildren();
         viewer.root.classList.remove('is-open', 'is-fullscreen');
         viewer.root.setAttribute('aria-hidden', 'true');
@@ -266,7 +319,11 @@
         const fullscreenLabel = viewer.fullscreen.querySelector('span');
         if (fullscreenLabel) fullscreenLabel.textContent = 'Plein écran';
         viewer.fullscreen.setAttribute('aria-label', 'Plein écran');
-        document.body.classList.remove('pdf-viewer-open');
+        document.body.classList.remove('pdf-viewer-fullscreen-open');
+        if (mountedCourseWrapper) {
+            mountedCourseWrapper.classList.remove('has-course-document-reader');
+            mountedCourseWrapper = null;
+        }
         if (previousFocus?.isConnected && typeof previousFocus.focus === 'function') {
             previousFocus.focus({ preventScroll: true });
         }
@@ -304,6 +361,7 @@
     function releasePageCanvas(state) {
         const task = state.renderTask;
         if (task) {
+            state.cancelPending = true;
             try { task.cancel(); } catch (error) { console.warn('Le rendu PDF distant ne s’est pas annulé.', error); }
         }
         const finishRelease = () => {
@@ -326,6 +384,11 @@
         const targetScale = state.scale;
         if (state.canvas && Math.abs(state.renderedScale - targetScale) < .001 && !state.renderTask) {
             return Promise.resolve();
+        }
+        if (state.renderTask && !state.cancelPending
+            && state.renderingEpoch === requestedEpoch
+            && Math.abs(state.renderingScale - targetScale) < .001) {
+            return state.renderPromise;
         }
         if (state.renderTask) {
             try { state.renderTask.cancel(); } catch (error) { console.warn('Le rendu précédent ne s’est pas annulé.', error); }
@@ -354,6 +417,9 @@
                 viewport: outputViewport
             });
             state.renderTask = task;
+            state.renderingScale = targetScale;
+            state.renderingEpoch = requestedEpoch;
+            state.cancelPending = false;
             activeRenderTasks.add(task);
             try {
                 await task.promise;
@@ -376,7 +442,11 @@
                 }
             } finally {
                 activeRenderTasks.delete(task);
-                if (state.renderTask === task) state.renderTask = null;
+                if (state.renderTask === task) {
+                    state.renderTask = null;
+                    state.renderingScale = 0;
+                    state.cancelPending = false;
+                }
             }
         }).catch((error) => {
             if (requestedEpoch === renderEpoch) {
@@ -403,7 +473,7 @@
                 .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
             if (!visible) return;
             currentPageNumber = Number(visible.target.dataset.pageIndex) + 1;
-            viewer.pageCount.textContent = `${currentPageNumber} / ${pageStates.length}`;
+            viewer.pageCount.textContent = `${currentPageNumber} / ${totalPageCount}`;
         }, { root: viewer.scroll, rootMargin: '-15% 0px -65% 0px', threshold: [0, .1, .35, .6, .9] });
         pageStates.forEach((state) => {
             pageObserver.observe(state.shell);
@@ -411,45 +481,75 @@
         });
     }
 
+    function createPageState(page, number, total) {
+        const baseViewport = page.getViewport({ scale: 1 });
+        const shell = document.createElement('div');
+        shell.className = 'pdf-viewer-page';
+        shell.dataset.pageIndex = String(number - 1);
+        shell.setAttribute('role', 'group');
+        shell.setAttribute('aria-label', `Page ${number} sur ${total}`);
+        const placeholder = document.createElement('div');
+        placeholder.className = 'pdf-viewer-page-placeholder';
+        shell.appendChild(placeholder);
+        const state = {
+            number,
+            page,
+            baseViewport,
+            shell,
+            placeholder,
+            scale: 1,
+            renderedScale: 0,
+            renderingScale: 0,
+            renderingEpoch: 0,
+            cancelPending: false,
+            canvas: null,
+            renderTask: null,
+            renderPromise: null
+        };
+        setPageGeometry(state);
+        return state;
+    }
+
     async function createPages(documentProxy, requestEpoch) {
-        const pages = document.createDocumentFragment();
         pageStates = [];
-        for (let number = 1; number <= documentProxy.numPages; number += 1) {
-            const page = await documentProxy.getPage(number);
-            if (requestEpoch !== renderEpoch || !viewer.root.classList.contains('is-open')) return;
-            const baseViewport = page.getViewport({ scale: 1 });
-            const shell = document.createElement('div');
-            shell.className = 'pdf-viewer-page';
-            shell.dataset.pageIndex = String(number - 1);
-            shell.setAttribute('role', 'group');
-            shell.setAttribute('aria-label', `Page ${number} sur ${documentProxy.numPages}`);
-            const placeholder = document.createElement('div');
-            placeholder.className = 'pdf-viewer-page-placeholder';
-            shell.appendChild(placeholder);
-            const state = {
-                number,
-                page,
-                baseViewport,
-                shell,
-                placeholder,
-                scale: 1,
-                renderedScale: 0,
-                canvas: null,
-                renderTask: null,
-                renderPromise: null
-            };
-            pageStates.push(state);
-            setPageGeometry(state);
-            pages.appendChild(shell);
-        }
+        viewer.pages.replaceChildren();
+
+        const firstPage = await documentProxy.getPage(1);
         if (requestEpoch !== renderEpoch || !viewer.root.classList.contains('is-open')) return;
-        viewer.pages.replaceChildren(pages);
+        const firstState = createPageState(firstPage, 1, documentProxy.numPages);
+        totalPageCount = documentProxy.numPages;
+        pageStates[0] = firstState;
+        viewer.pages.appendChild(firstState.shell);
         viewer.pageCount.textContent = `1 / ${documentProxy.numPages}`;
-        observePages();
         viewer.root.setAttribute('aria-busy', 'false');
-        setStatus('');
-        const firstPage = pageStates[0];
-        if (firstPage) renderPage(firstPage);
+        setStatus('Affichage de la première page…');
+        observePages();
+        renderPage(firstState).then(() => {
+            if (requestEpoch === renderEpoch && firstState.canvas && firstState.renderedScale > 0) {
+                setStatus('');
+            } else if (requestEpoch === renderEpoch && !viewer.status.textContent) {
+                setStatus('La première page n’a pas pu être affichée. Utilisez Télécharger pour consulter le document.', true);
+            }
+        });
+
+        const remainingPages = [];
+        for (let number = 2; number <= documentProxy.numPages; number += 1) {
+            remainingPages.push(documentProxy.getPage(number).then((page) => {
+                if (requestEpoch !== renderEpoch || !viewer.root.classList.contains('is-open')) return;
+                const state = createPageState(page, number, documentProxy.numPages);
+                pageStates[number - 1] = state;
+                const nextState = pageStates.find((item) => item && item.number > number);
+                viewer.pages.insertBefore(state.shell, nextState?.shell || null);
+                pageObserver?.observe(state.shell);
+                currentPageObserver?.observe(state.shell);
+                if (!pageObserver) renderPage(state);
+            }));
+        }
+        Promise.all(remainingPages).catch((error) => {
+            if (requestEpoch !== renderEpoch || error?.name === 'RenderingCancelledException') return;
+            console.error('Certaines pages PDF n’ont pas pu être préparées.', error);
+            setStatus('Certaines pages du document ne sont pas disponibles. Utilisez Télécharger pour consulter le PDF.', true);
+        });
     }
 
     async function downloadSource() {
@@ -457,30 +557,44 @@
         viewer.download.disabled = true;
         setStatus('Préparation du téléchargement…');
         try {
-            const response = await fetch(sourceUrl.href, {
-                method: 'GET',
-                credentials: 'include',
-                cache: 'no-store',
-                headers: pdfHeaders(sourceUrl)
-            });
-            if (!response.ok) throw new Error(`Le téléchargement a échoué (HTTP ${response.status}).`);
-            const contentType = (response.headers.get('Content-Type') || '').split(';', 1)[0].toLowerCase();
-            if (contentType !== 'application/pdf') throw new Error('Le serveur n’a pas retourné un PDF valide.');
-            const blob = await response.blob();
+            let cachedPdf = getCachedPdf(sourceUrl);
+            if (!cachedPdf) {
+                const controller = new AbortController();
+                activeFetchController = controller;
+                const response = await fetch(sourceUrl.href, {
+                    method: 'GET',
+                    credentials: fetchCredentials(sourceUrl),
+                    cache: 'no-store',
+                    headers: pdfHeaders(sourceUrl),
+                    signal: controller.signal
+                });
+                if (!response.ok) throw new Error(`Le téléchargement a échoué (HTTP ${response.status}).`);
+                const contentType = (response.headers.get('Content-Type') || '').split(';', 1)[0].toLowerCase();
+                if (contentType !== 'application/pdf') throw new Error('Le serveur n’a pas retourné un PDF valide.');
+                const bytes = await response.arrayBuffer();
+                cachedPdf = { bytes, fileName: filenameFromResponse(response) };
+                cachePdf(sourceUrl, bytes, cachedPdf.fileName);
+                if (activeFetchController === controller) activeFetchController = null;
+            }
+            const blob = new Blob([cachedPdf.bytes], { type: 'application/pdf' });
             const objectUrl = URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = objectUrl;
-            link.download = filenameFromResponse(response) || sourceTitle || 'document.pdf';
+            link.download = cachedPdf.fileName || sourceTitle || 'document.pdf';
             document.body.appendChild(link);
             link.click();
             link.remove();
             window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
             setStatus('Téléchargement lancé.');
         } catch (error) {
+            if (activeFetchController?.signal.aborted) {
+                activeFetchController = null;
+                return;
+            }
             console.error('Échec du téléchargement PDF.', error);
             setStatus(error.message || 'Impossible de télécharger le document. Vérifiez votre accès puis réessayez.', true);
         } finally {
-            viewer.download.disabled = false;
+            if (viewer?.root.classList.contains('is-open')) viewer.download.disabled = false;
         }
     }
 
@@ -494,6 +608,22 @@
             }
         }
         return normal?.[1] || '';
+    }
+
+    function showLoadingSkeleton() {
+        const skeletons = document.createDocumentFragment();
+        for (let index = 0; index < 2; index += 1) {
+            const page = document.createElement('div');
+            page.className = 'pdf-viewer-skeleton-page';
+            page.setAttribute('aria-hidden', 'true');
+            const line = document.createElement('span');
+            line.className = 'pdf-viewer-skeleton-line';
+            const block = document.createElement('span');
+            block.className = 'pdf-viewer-skeleton-block';
+            page.append(line, block);
+            skeletons.appendChild(page);
+        }
+        viewer.pages.replaceChildren(skeletons);
     }
 
     function updateZoom(nextZoom) {
@@ -518,6 +648,8 @@
     function leaveFullscreen() {
         if (!viewer) return;
         viewer.root.classList.remove('is-fullscreen');
+        viewer.root.setAttribute('aria-modal', 'false');
+        document.body.classList.remove('pdf-viewer-fullscreen-open');
         viewer.fullscreen.setAttribute('aria-label', 'Plein écran');
         viewer.fullscreen.title = 'Plein écran';
         const label = viewer.fullscreen.querySelector('span');
@@ -528,6 +660,8 @@
 
     function enterFullscreen() {
         viewer.root.classList.add('is-fullscreen');
+        viewer.root.setAttribute('aria-modal', 'true');
+        document.body.classList.add('pdf-viewer-fullscreen-open');
         viewer.fullscreen.setAttribute('aria-label', 'Quitter le plein écran');
         viewer.fullscreen.title = 'Quitter le plein écran';
         const label = viewer.fullscreen.querySelector('span');
@@ -566,10 +700,20 @@
         }, 250);
     }
 
-    async function openPdf(url, title) {
+    async function openPdf(url, title, mountAfter) {
         const target = validatedPdfUrl(url);
         const app = buildViewer();
         if (app.root.classList.contains('is-open')) closePdf();
+        const mountNode = mountAfter instanceof Element
+            ? mountAfter
+            : document.activeElement?.closest?.('.course-card-wrapper, .course-card') || document.activeElement;
+        if (mountNode?.parentElement) {
+            mountNode.insertAdjacentElement('afterend', app.root);
+        } else {
+            document.body.appendChild(app.root);
+        }
+        mountedCourseWrapper = mountNode?.closest?.('.course-card-wrapper') || null;
+        if (mountedCourseWrapper) mountedCourseWrapper.classList.add('has-course-document-reader');
         previousFocus = document.activeElement;
         sourceUrl = target;
         sourceTitle = String(title || 'Document PDF');
@@ -580,7 +724,7 @@
         app.root.setAttribute('aria-hidden', 'false');
         app.root.setAttribute('aria-busy', 'true');
         app.title.textContent = sourceTitle;
-        app.pages.replaceChildren();
+        showLoadingSkeleton();
         app.pageCount.textContent = '0 / 0';
         app.zoomOut.disabled = false;
         app.zoomIn.disabled = false;
@@ -590,7 +734,6 @@
         if (fullLabel) fullLabel.textContent = 'Plein écran';
         setButtonIcon(app.fullscreen, 'fullscreen');
         app.root.classList.remove('is-fullscreen');
-        document.body.classList.add('pdf-viewer-open');
         setStatus('Chargement…');
         app.close.focus({ preventScroll: true });
 
@@ -598,7 +741,31 @@
         try {
             const pdfjsLib = await loadPdfJs();
             if (epoch !== renderEpoch || !app.root.classList.contains('is-open')) return;
-            pdfLoadingTask = pdfjsLib.getDocument(loadingTaskOptions(target));
+            let cachedPdf = getCachedPdf(target);
+            if (!cachedPdf) {
+                const controller = new AbortController();
+                activeFetchController = controller;
+                const response = await fetch(target.href, {
+                    method: 'GET',
+                    credentials: fetchCredentials(target),
+                    cache: 'no-store',
+                    headers: pdfHeaders(target),
+                    signal: controller.signal
+                });
+                if (!response.ok) throw new Error(`Le PDF n’a pas pu être chargé (HTTP ${response.status}).`);
+                const contentType = (response.headers.get('Content-Type') || '').split(';', 1)[0].trim().toLowerCase();
+                if (contentType !== 'application/pdf') throw new Error('Le serveur n’a pas retourné un document PDF valide.');
+                const bytes = await response.arrayBuffer();
+                if (epoch !== renderEpoch || !app.root.classList.contains('is-open')) return;
+                cachedPdf = { bytes, fileName: filenameFromResponse(response) };
+                cachePdf(target, bytes, cachedPdf.fileName);
+                if (activeFetchController === controller) activeFetchController = null;
+            }
+            if (epoch !== renderEpoch || !app.root.classList.contains('is-open')) return;
+            pdfLoadingTask = pdfjsLib.getDocument({
+                data: cachedPdf.bytes.slice(0),
+                isEvalSupported: false
+            });
             const loadedDocument = await pdfLoadingTask.promise;
             if (epoch !== renderEpoch || !app.root.classList.contains('is-open')) {
                 await loadedDocument.destroy();
@@ -609,6 +776,8 @@
             await createPages(pdfDocument, epoch);
         } catch (error) {
             if (epoch !== renderEpoch || !app.root.classList.contains('is-open')) return;
+            if (activeFetchController?.signal.aborted) return;
+            activeFetchController = null;
             if (pdfLoadingTask) {
                 const failedTask = pdfLoadingTask;
                 pdfLoadingTask = null;
@@ -619,7 +788,7 @@
             console.error('Impossible de charger le document PDF.', error);
             app.root.setAttribute('aria-busy', 'false');
             app.pages.replaceChildren();
-            setStatus('Le PDF n’a pas pu être chargé. Vérifiez votre accès ou la connexion, puis utilisez Télécharger pour réessayer.', true);
+            setStatus(error.message || 'Le PDF n’a pas pu être chargé. Vérifiez votre accès ou la connexion, puis utilisez Télécharger pour réessayer.', true);
             app.pageCount.textContent = '— / —';
             app.download.disabled = false;
         }
@@ -640,4 +809,7 @@
 
     window.openPdf = openPdf;
     window.closePdf = closePdf;
+    loadPdfJs().catch((error) => {
+        console.warn('Le chargement anticipé de PDF.js a échoué; il sera réessayé à l’ouverture.', error);
+    });
 })();
