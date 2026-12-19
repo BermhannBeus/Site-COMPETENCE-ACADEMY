@@ -74,6 +74,10 @@ const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const SESSION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
 const STUDENT_PRESENCE_RETENTION_DAYS = 180;
 const MONGODB_URI = process.env.MONGODB_URI;
+const QUIZ_BACKEND_URL = String(process.env.QUIZ_BACKEND_URL
+    || (process.env.NODE_ENV === 'production'
+        ? 'https://competence-academy-quiz.onrender.com'
+        : 'http://localhost:5100')).replace(/\/+$/, '');
 const FRONTEND_URLS = String(process.env.FRONTEND_URLS || process.env.FRONTEND_URL || '')
     .split(',')
     .map((url) => url.trim().replace(/\/$/, ''))
@@ -1677,7 +1681,7 @@ const authenticate = async (req, res, next) => {
             activeSessionExpiresAt: { $gt: now }
         }, {
             $set: { activeSessionExpiresAt: refreshedSessionExpiresAt }
-        }, { new: true }).select('_id');
+        }, { returnDocument: 'after' }).select('_id');
         if (!refreshedSession) {
             clearAuthCookie(res);
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
@@ -1689,6 +1693,71 @@ const authenticate = async (req, res, next) => {
         return res.status(500).json({ success: false, message: 'Impossible de vérifier la session.' });
     }
 };
+
+app.use('/api/quiz-proxy', authenticate, async (req, res) => {
+    const quizPath = req.path;
+    const isAllowedQuizRequest = (
+        req.method === 'GET'
+        && ['/quiz/dashboard', '/quiz/modules', '/student/certificates'].includes(quizPath)
+    ) || (
+        req.method === 'POST'
+        && /^\/quiz\/modules\/[a-f\d]{24}\/(?:start|submit)$/i.test(quizPath)
+    ) || (
+        req.method === 'GET'
+        && /^\/student\/certificates\/[a-f\d]{24}\/png$/i.test(quizPath)
+    );
+    if (!isAllowedQuizRequest) {
+        return res.status(404).json({ success: false, message: 'Route Quiz introuvable.' });
+    }
+
+    const token = req.cookies?.ca_token
+        || String(req.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    if (!token) {
+        return res.status(401).json({ success: false, message: 'Session étudiant requise.' });
+    }
+
+    const relativeUrl = req.originalUrl.slice('/api/quiz-proxy'.length);
+    const upstreamUrl = new URL(`/api${relativeUrl}`, QUIZ_BACKEND_URL);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+        const headers = {
+            Accept: req.get('accept') || 'application/json',
+            Authorization: `Bearer ${token}`
+        };
+        const requestOptions = {
+            method: req.method,
+            headers,
+            signal: controller.signal
+        };
+        if (req.method === 'POST') {
+            headers['Content-Type'] = 'application/json';
+            requestOptions.body = JSON.stringify(req.body || {});
+        }
+
+        const upstreamResponse = await fetch(upstreamUrl, requestOptions);
+        const responseBody = Buffer.from(await upstreamResponse.arrayBuffer());
+        res.status(upstreamResponse.status);
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Content-Type-Options', 'nosniff');
+        for (const headerName of ['Content-Type', 'Content-Disposition']) {
+            const headerValue = upstreamResponse.headers.get(headerName);
+            if (headerValue) res.set(headerName, headerValue);
+        }
+        return res.send(responseBody);
+    } catch (error) {
+        const statusCode = error.name === 'AbortError' ? 504 : 502;
+        console.error('Authenticated student Quiz proxy failed:', error);
+        return res.status(statusCode).json({
+            success: false,
+            message: statusCode === 504
+                ? 'Le service Quiz a dépassé le délai de réponse.'
+                : 'Le service Quiz est temporairement indisponible.'
+        });
+    } finally {
+        clearTimeout(timeout);
+    }
+});
 
 const STUDENT_ASSIGNMENT_MAX_BYTES = 20 * 1024 * 1024;
 const studentAssignmentTypes = {
