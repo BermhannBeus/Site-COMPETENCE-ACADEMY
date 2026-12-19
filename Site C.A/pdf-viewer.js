@@ -13,8 +13,6 @@
     const PDF_CACHE_MAX_BYTES = 80 * 1024 * 1024;
     const PDF_CACHE_TTL_MS = 15 * 60 * 1000;
     const ICONS = {
-        minus: ['M5 12h14'],
-        plus: ['M12 5v14', 'M5 12h14'],
         download: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'm7 10 5 5 5-5', 'M12 15V3'],
         fullscreen: ['M8 3H5a2 2 0 0 0-2 2v3', 'M16 3h3a2 2 0 0 1 2 2v3', 'M8 21H5a2 2 0 0 1-2-2v-3', 'M16 21h3a2 2 0 0 0 2-2v-3'],
         close: ['m18 6-12 12', 'm6 6 12 12'],
@@ -32,7 +30,6 @@
     let activeRenderTasks = new Set();
     let currentPageNumber = 1;
     let totalPageCount = 0;
-    let zoom = 1;
     let renderEpoch = 0;
     let resizeTimer = 0;
     let previousFocus = null;
@@ -175,8 +172,6 @@
         controls.setAttribute('role', 'toolbar');
         controls.setAttribute('aria-label', 'Commandes du lecteur PDF');
         controls.append(
-            createButton('zoom-out', 'Zoom arrière', 'minus'),
-            createButton('zoom-in', 'Zoom avant', 'plus'),
             createButton('download', 'Télécharger', 'download', true),
             createButton('fullscreen', 'Plein écran', 'fullscreen'),
             createButton('close', 'Fermer le PDF', 'close')
@@ -209,8 +204,6 @@
             status,
             scroll,
             pages,
-            zoomOut: controls.querySelector('[data-pdf-action="zoom-out"]'),
-            zoomIn: controls.querySelector('[data-pdf-action="zoom-in"]'),
             download: controls.querySelector('[data-pdf-action="download"]'),
             fullscreen: controls.querySelector('[data-pdf-action="fullscreen"]'),
             close: controls.querySelector('[data-pdf-action="close"]')
@@ -343,9 +336,9 @@
     function setPageGeometry(state) {
         const availableWidth = Math.max(100, viewer.scroll.clientWidth - 26);
         const fitScale = availableWidth / state.baseViewport.width;
-        const width = Math.max(100, state.baseViewport.width * fitScale * zoom);
+        const width = Math.max(100, state.baseViewport.width * fitScale);
         const height = width * state.baseViewport.height / state.baseViewport.width;
-        state.scale = fitScale * zoom;
+        state.scale = fitScale;
         state.shell.style.setProperty('--pdf-page-width', `${width}px`);
         state.shell.style.height = `${height}px`;
         state.placeholder.style.aspectRatio = `${state.baseViewport.width} / ${state.baseViewport.height}`;
@@ -626,25 +619,6 @@
         viewer.pages.replaceChildren(skeletons);
     }
 
-    function updateZoom(nextZoom) {
-        const anchor = currentPageAnchor();
-        zoom = Math.max(.5, Math.min(3, Math.round(nextZoom * 100) / 100));
-        renderEpoch += 1;
-        cancelRenders();
-        pageStates.forEach(setPageGeometry);
-        window.requestAnimationFrame(() => {
-            const state = pageStates[anchor.page - 1];
-            if (state) viewer.scroll.scrollTop += state.shell.getBoundingClientRect().top
-                - viewer.scroll.getBoundingClientRect().top - anchor.offset;
-            pageStates.forEach((page) => {
-                if (isNearViewport(page)) renderPage(page);
-                else releasePageCanvas(page);
-            });
-            viewer.zoomOut.disabled = zoom <= .5;
-            viewer.zoomIn.disabled = zoom >= 3;
-        });
-    }
-
     function leaveFullscreen() {
         if (!viewer) return;
         viewer.root.classList.remove('is-fullscreen');
@@ -672,8 +646,6 @@
 
     function handleAction(action) {
         if (action === 'close') return closePdf();
-        if (action === 'zoom-out') return updateZoom(zoom - .1);
-        if (action === 'zoom-in') return updateZoom(zoom + .1);
         if (action === 'download') return downloadSource();
         if (action === 'fullscreen') {
             return viewer.root.classList.contains('is-fullscreen') ? leaveFullscreen() : enterFullscreen();
@@ -717,7 +689,6 @@
         previousFocus = document.activeElement;
         sourceUrl = target;
         sourceTitle = String(title || 'Document PDF');
-        zoom = 1;
         currentPageNumber = 1;
         isClosing = false;
         app.root.classList.add('is-open');
@@ -726,8 +697,6 @@
         app.title.textContent = sourceTitle;
         showLoadingSkeleton();
         app.pageCount.textContent = '0 / 0';
-        app.zoomOut.disabled = false;
-        app.zoomIn.disabled = false;
         app.download.disabled = false;
         app.fullscreen.setAttribute('aria-label', 'Plein écran');
         const fullLabel = app.fullscreen.querySelector('span');
@@ -800,10 +769,6 @@
             event.preventDefault();
             if (viewer.root.classList.contains('is-fullscreen')) leaveFullscreen();
             else closePdf();
-        } else if (event.key === '+' || event.key === '=') {
-            updateZoom(zoom + .1);
-        } else if (event.key === '-') {
-            updateZoom(zoom - .1);
         }
     });
 
