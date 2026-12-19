@@ -444,6 +444,7 @@
     <meta name="theme-color" content="#f5f5f5">
     <link rel="stylesheet" href="cours-en-ligne.css">
     <link rel="stylesheet" href="student-dashboard.css">
+    <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
 <body>
@@ -1672,234 +1673,17 @@
         window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
     }
 
-    let activeCourseDocumentUrl = '';
-    let activeCourseDocumentWrapper = null;
-    let courseDocumentRequestId = 0;
-    let activePdfDocument = null;
-    let activePdfRenderTasks = [];
-    let pdfJsModulePromise = null;
-
-    function closeCourseDocumentReader(reader) {
-        courseDocumentRequestId += 1;
-        if (reader?._pdfResizeObserver) reader._pdfResizeObserver.disconnect();
-        activePdfRenderTasks.forEach((task) => task.cancel());
-        activePdfRenderTasks = [];
-        if (activePdfDocument) activePdfDocument.destroy().catch((error) => {
-            console.warn('Le lecteur PDF n’a pas pu être libéré proprement.', error);
-        });
-        activePdfDocument = null;
-        if (reader) reader.remove();
-        if (activeCourseDocumentUrl) URL.revokeObjectURL(activeCourseDocumentUrl);
-        if (activeCourseDocumentWrapper) activeCourseDocumentWrapper.classList.remove('has-course-document-reader');
-        activeCourseDocumentUrl = '';
-        activeCourseDocumentWrapper = null;
-    }
-
-    function loadPdfJs() {
-        if (!pdfJsModulePromise) {
-            pdfJsModulePromise = import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.min.mjs')
-                .then((pdfjsLib) => {
-                    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.10.38/pdf.worker.min.mjs';
-                    return pdfjsLib;
-                })
-                .catch((error) => {
-                    pdfJsModulePromise = null;
-                    throw error;
-                });
-        }
-        return pdfJsModulePromise;
-    }
-
-    async function renderCoursePdfPages(pdfDocument, pageContainer, reader) {
-        const requestId = Number(reader.dataset.renderRequest || '0') + 1;
-        reader.dataset.renderRequest = String(requestId);
-        activePdfRenderTasks.forEach((task) => task.cancel());
-        activePdfRenderTasks = [];
-        pageContainer.replaceChildren();
-
-        const width = Math.floor(pageContainer.clientWidth);
-        if (width <= 0) return;
-        reader.dataset.renderWidth = String(width);
-        reader.setAttribute('aria-busy', 'true');
-        const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
-        try {
-            for (let pageNumber = 1; pageNumber <= pdfDocument.numPages; pageNumber += 1) {
-                if (Number(reader.dataset.renderRequest) !== requestId) return;
-                const page = await pdfDocument.getPage(pageNumber);
-                const baseViewport = page.getViewport({ scale: 1 });
-                const scale = width / baseViewport.width;
-                const viewport = page.getViewport({ scale });
-                const outputViewport = page.getViewport({ scale: scale * pixelRatio });
-                const canvas = document.createElement('canvas');
-                canvas.className = 'course-document-reader-page';
-                canvas.width = Math.ceil(outputViewport.width);
-                canvas.height = Math.ceil(outputViewport.height);
-                canvas.style.width = `${Math.floor(viewport.width)}px`;
-                canvas.style.height = `${Math.floor(viewport.height)}px`;
-                canvas.setAttribute('role', 'img');
-                canvas.setAttribute('aria-label', `Page ${pageNumber} sur ${pdfDocument.numPages}`);
-                pageContainer.appendChild(canvas);
-                const renderTask = page.render({
-                    canvas,
-                    canvasContext: canvas.getContext('2d', { alpha: false }),
-                    viewport: outputViewport
-                });
-                activePdfRenderTasks.push(renderTask);
-                await renderTask.promise;
-                if (Number(reader.dataset.renderRequest) !== requestId) return;
-            }
-            reader.setAttribute('aria-busy', 'false');
-        } catch (error) {
-            if (error?.name === 'RenderingCancelledException') return;
-            if (Number(reader.dataset.renderRequest) !== requestId) return;
-            throw error;
-        }
-    }
-
-    function createCourseDocumentReader(wrapper) {
-        const reader = document.createElement('section');
-        reader.className = 'course-document-reader';
-        reader.setAttribute('aria-label', 'Lecteur de document PDF');
-        reader.setAttribute('aria-busy', 'true');
-
-        const header = document.createElement('header');
-        header.className = 'course-document-reader-header';
-        const title = document.createElement('strong');
-        title.className = 'course-document-reader-title';
-        title.textContent = 'Chargement du document PDF…';
-        const controls = document.createElement('div');
-        controls.className = 'course-document-reader-controls';
-        const closeButton = document.createElement('button');
-        closeButton.className = 'course-document-reader-button';
-        closeButton.type = 'button';
-        closeButton.textContent = 'Fermer';
-        closeButton.addEventListener('click', () => closeCourseDocumentReader(reader));
-        const downloadButton = document.createElement('button');
-        downloadButton.className = 'course-document-reader-button is-primary';
-        downloadButton.type = 'button';
-        downloadButton.textContent = 'Télécharger';
-        downloadButton.disabled = true;
-        const fullscreenButton = document.createElement('button');
-        fullscreenButton.className = 'course-document-reader-button';
-        fullscreenButton.type = 'button';
-        fullscreenButton.textContent = 'Ouvrir en plein écran';
-        fullscreenButton.disabled = true;
-        controls.append(closeButton, downloadButton, fullscreenButton);
-        header.append(title, controls);
-
-        const pages = document.createElement('div');
-        pages.className = 'course-document-reader-pages';
-        pages.setAttribute('role', 'region');
-        pages.setAttribute('aria-label', 'Pages du document PDF');
-        const message = document.createElement('p');
-        message.className = 'course-document-reader-message';
-        message.setAttribute('role', 'status');
-        message.textContent = 'Chargement du document PDF…';
-        reader.append(header, message, pages);
-        wrapper.querySelector('.video-container').after(reader);
-
-        fullscreenButton.addEventListener('click', async () => {
-            try {
-                if (typeof reader.requestFullscreen === 'function') await reader.requestFullscreen();
-                else window.open(activeCourseDocumentUrl, '_blank', 'noopener,noreferrer');
-            } catch (error) {
-                window.open(activeCourseDocumentUrl, '_blank', 'noopener,noreferrer');
-            }
-        });
-        downloadButton.addEventListener('click', () => {
-            if (!activeCourseDocumentUrl || !downloadButton.dataset.fileName) return;
-            const link = document.createElement('a');
-            link.href = activeCourseDocumentUrl;
-            link.download = downloadButton.dataset.fileName;
-            document.body.appendChild(link);
-            link.click();
-            link.remove();
-        });
-        return { reader, title, pages, message, downloadButton, fullscreenButton };
-    }
-
-    window.openCourseDocumentReader = async function(courseId) {
+    window.openCourseDocumentReader = function(courseId) {
         const documentItem = Array.from(document.querySelectorAll('.document-item[data-course-document]'))
             .find((item) => item.dataset.courseDocument === courseId);
-        const wrapper = documentItem?.closest('.course-card-wrapper');
-        if (!documentItem || !wrapper || documentItem.getAttribute('aria-disabled') === 'true') {
+        if (!documentItem || documentItem.getAttribute('aria-disabled') === 'true') {
             throw new Error('Vous n’avez pas accès à ce document PDF.');
         }
-        if (wrapper.style.display === 'none') {
-            document.querySelectorAll('.course-card-wrapper').forEach((courseWrapper) => {
-                courseWrapper.style.display = courseWrapper === wrapper ? 'block' : 'none';
-            });
-            document.querySelectorAll('.filter-btn').forEach((button) => {
-                button.classList.toggle('active', button.getAttribute('onclick') === `filtrerCours('${wrapper.dataset.category}')`);
-            });
-        }
-        if (activeCourseDocumentUrl || activeCourseDocumentWrapper) {
-            closeCourseDocumentReader(activeCourseDocumentWrapper?.querySelector('.course-document-reader'));
-        }
-        const requestId = ++courseDocumentRequestId;
-        const { reader, title, pages, message, downloadButton, fullscreenButton } = createCourseDocumentReader(wrapper);
-        wrapper.classList.add('has-course-document-reader');
-        activeCourseDocumentWrapper = wrapper;
-        wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        try {
-            const { response, blob } = await fetchAuthorizedCourseDocument(courseId, 'inline');
-            if (requestId !== courseDocumentRequestId) return;
-            const fileName = getCourseDocumentFileName(response, documentItem.querySelector('.doc-name')?.textContent.trim() || 'document.pdf');
-            activeCourseDocumentUrl = URL.createObjectURL(blob);
-            title.textContent = fileName;
-            downloadButton.dataset.fileName = fileName;
-            downloadButton.disabled = false;
-            fullscreenButton.disabled = false;
-            try {
-                const pdfjsLib = await loadPdfJs();
-                if (requestId !== courseDocumentRequestId) return;
-                const loadedPdfDocument = await pdfjsLib.getDocument({ data: await blob.arrayBuffer() }).promise;
-                if (requestId !== courseDocumentRequestId) {
-                    loadedPdfDocument.destroy().catch((error) => {
-                        console.warn('Le chargement PDF annulé n’a pas pu être libéré.', error);
-                    });
-                    return;
-                }
-                activePdfDocument = loadedPdfDocument;
-                message.textContent = 'Document affiché à la largeur du cadre. Utilisez les commandes du navigateur pour zoomer.';
-                await renderCoursePdfPages(activePdfDocument, pages, reader);
-                reader._pdfResizeObserver = new ResizeObserver(() => {
-                    if (!activePdfDocument || requestId !== courseDocumentRequestId) return;
-                    if (Math.abs(pages.clientWidth - Number(reader.dataset.renderWidth || 0)) < 2) return;
-                    renderCoursePdfPages(activePdfDocument, pages, reader).catch((error) => {
-                        if (error?.name !== 'RenderingCancelledException') {
-                            message.textContent = 'Le document n’a pas pu être redimensionné. Fermez-le puis réessayez.';
-                            console.error('Responsive PDF rendering failed:', error);
-                        }
-                    });
-                });
-                reader._pdfResizeObserver.observe(pages);
-            } catch (error) {
-                if (requestId !== courseDocumentRequestId) return;
-                activePdfRenderTasks.forEach((task) => task.cancel());
-                activePdfRenderTasks = [];
-                if (activePdfDocument) activePdfDocument.destroy().catch((cleanupError) => {
-                    console.warn('Le lecteur PDF en erreur n’a pas pu être libéré.', cleanupError);
-                });
-                activePdfDocument = null;
-                pages.replaceChildren();
-                reader.setAttribute('aria-busy', 'false');
-                message.textContent = 'La visionneuse intégrée n’est pas disponible sur cet appareil. Vous pouvez ouvrir le PDF dans un nouvel onglet ou le télécharger.';
-                const openLink = document.createElement('a');
-                openLink.className = 'course-document-reader-button';
-                openLink.href = activeCourseDocumentUrl;
-                openLink.target = '_blank';
-                openLink.rel = 'noopener noreferrer';
-                openLink.textContent = 'Ouvrir le PDF';
-                pages.appendChild(openLink);
-                console.warn('PDF.js could not render the course document.', error);
-            }
-        } catch (error) {
-            if (requestId !== courseDocumentRequestId) return;
-            closeCourseDocumentReader(reader);
-            showCourseError(wrapper, courseUserErrorMessage(error));
-            throw error;
-        }
+        if (typeof window.openPdf !== 'function') throw new Error('Le lecteur PDF n’est pas disponible.');
+        return window.openPdf(
+            getStudentCourseDocumentUrl(courseId, 'inline').href,
+            documentItem.querySelector('.doc-name')?.textContent.trim() || 'Document PDF'
+        );
     };
 
     document.addEventListener('click', function(event) {
@@ -2238,6 +2022,7 @@
     });
 
 </script>
+<script src="pdf-viewer.js"></script>
 <script src="student-dashboard.js"></script>
 
 </body>
