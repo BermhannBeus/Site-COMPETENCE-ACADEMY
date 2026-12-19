@@ -22,7 +22,7 @@
         ['homework', 'task', 'Devoirs'],
         ['quizzes', 'quiz', 'Quiz'],
         ['certificates', 'certificate', 'Critères'],
-        ['diplomas', 'certificate', 'Diplômes']
+        ['issued-certificates', 'certificate', 'Certificats']
     ];
     const allowedExtensions = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.zip', '.jpg', '.jpeg', '.png', '.mp4']);
     const maxFileSize = 20 * 1024 * 1024;
@@ -49,6 +49,8 @@
     let dashboard = null;
     let quizDashboard = null;
     let quizCertificates = [];
+    let quizCertificatesError = '';
+    let quizCertificatesLoading = false;
     let studentModuleProgress = new Map();
     let moduleQuizAttempts = new Map();
     let moduleQuizStartRequests = new Set();
@@ -400,13 +402,18 @@
         }).join('');
     }
 
-    function renderDiplomas() {
+    function renderIssuedCertificates() {
         const certificates = [
             ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
             ...quizCertificates
         ];
+        const retryButton = quizCertificatesError
+            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p><button class="sd-button sd-secondary" type="button" data-sd-retry-certificates${quizCertificatesLoading ? ' disabled' : ''}>${quizCertificatesLoading ? 'Chargement…' : 'Réessayer'}</button>`
+            : '';
         if (!certificates.length) {
-            return '<p class="sd-empty">Aucun diplôme n’a encore été délivré à votre compte.</p>';
+            return quizCertificatesError
+                ? retryButton
+                : '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>';
         }
         const courseNames = new Map(courses.map((course) => [course.id, course.name]));
         return certificates.map((certificate) => {
@@ -414,12 +421,12 @@
                 ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(certificate.issuedAt))
                 : '';
             const quizCertificate = certificate.source === 'quiz';
-            const certificateName = certificate.courseName || courseNames.get(certificate.courseId) || 'Diplôme';
+            const certificateName = certificate.courseName || courseNames.get(certificate.courseId) || 'Certificat';
             return `<article class="sd-card sd-card-row sd-diploma-card">
                 <span class="sd-card-icon">${icon('certificate')}</span>
                 <div class="sd-card-copy">
                     <h3>${escapeHtml(certificateName)}</h3>
-                    <p>${date ? `Délivré le ${escapeHtml(date)}` : 'Diplôme délivré'}</p>
+                    <p>${date ? `Délivré le ${escapeHtml(date)}` : 'Certificat délivré'}</p>
                     <p>Numéro : ${escapeHtml(certificate.certificateNumber || certificate.validationNo || '—')}</p>
                 </div>
                 ${certificate.id && quizCertificate
@@ -428,7 +435,7 @@
                         ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>`
                         : ''}
             </article>`;
-        }).join('');
+        }).join('') + retryButton;
     }
 
     function renderCourses() {
@@ -773,7 +780,7 @@
             documents: renderDocuments,
             quizzes: renderQuizzes,
             certificates: renderCertificates,
-            diplomas: renderDiplomas
+            'issued-certificates': renderIssuedCertificates
         };
         panel.innerHTML = views[activeTab]();
     }
@@ -783,9 +790,14 @@
         if (!tokenHeaders.Authorization) {
             quizDashboard = null;
             quizCertificates = [];
+            quizCertificatesError = 'Connectez-vous pour charger les certificats.';
+            quizCertificatesLoading = false;
             if (dashboard) render();
             return;
         }
+        quizCertificatesLoading = true;
+        quizCertificatesError = '';
+        if (dashboard && activeTab === 'issued-certificates') render();
         try {
             const response = await fetch(`${quizApiBase}/api/quiz/dashboard`, {
                 credentials: 'omit',
@@ -809,7 +821,10 @@
                 : [];
         } catch (certificateError) {
             quizCertificates = [];
+            quizCertificatesError = 'Les certificats ne peuvent pas être chargés pour le moment.';
             console.warn('Quiz certificates could not be loaded:', certificateError);
+        } finally {
+            quizCertificatesLoading = false;
         }
         if (dashboard) render();
     }
@@ -1195,6 +1210,12 @@
         setStatus('');
     });
     panel.addEventListener('click', async (event) => {
+        const retryCertificatesButton = event.target.closest('[data-sd-retry-certificates]');
+        if (retryCertificatesButton) {
+            retryCertificatesButton.disabled = true;
+            await loadQuizDashboard();
+            return;
+        }
         const documentDownloadButton = event.target.closest('[data-sd-document-download]');
         if (documentDownloadButton) {
             event.preventDefault();
