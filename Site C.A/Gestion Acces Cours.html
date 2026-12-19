@@ -1774,8 +1774,12 @@
                         return adminRequest(path, options);
                     });
                 }
+                const isCourseDocumentDelete = options.method === 'DELETE'
+                    && path.startsWith('/admin/course-documents/');
                 const requestError = new Error(
-                    `${data.message || 'La demande a échoué.'} (HTTP ${response.status})`
+                    `${data.message || (response.status === 404 && isCourseDocumentDelete
+                        ? 'La route de suppression ou le document est introuvable. Vérifiez que le serveur principal est à jour.'
+                        : 'La demande a échoué.')} (HTTP ${response.status})`
                 );
                 requestError.status = response.status;
                 requestError.code = data.code || '';
@@ -2521,14 +2525,16 @@
             try {
                 const data = await adminRequest('/admin/course-documents', { method: 'GET' });
                 renderCourseDocuments(Array.isArray(data.documents) ? data.documents : []);
+                return true;
             } catch (error) {
                 courseDocumentsList.replaceChildren();
                 showNotice(courseDocumentsNotice, error.message, true);
+                return false;
             }
         }
 
         async function uploadCourseDocument(event) {
-            event.preventDefault();
+            if (event) event.preventDefault();
             const file = courseDocumentFileInput.files[0];
             if (!file) {
                 showNotice(courseDocumentsNotice, 'Sélectionnez un document PDF.', true);
@@ -2549,6 +2555,7 @@
             try {
                 const body = new FormData();
                 body.append('file', file, file.name);
+                const isReplacement = Boolean(replacingCourseDocumentId);
                 const courseId = replacingCourseDocumentId || courseDocumentCourseInput.value;
                 const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, {
                     method: 'POST',
@@ -2556,8 +2563,14 @@
                 });
                 courseDocumentForm.reset();
                 replacingCourseDocumentId = '';
-                await loadCourseDocuments();
-                showNotice(courseDocumentsNotice, data.message, false);
+                const refreshed = await loadCourseDocuments();
+                showNotice(
+                    courseDocumentsNotice,
+                    isReplacement
+                        ? `Remplacement effectué.${data.cleanupPending ? ` ${data.message}` : ''}${refreshed ? '' : ' Le document a bien été remplacé, mais la liste n’a pas pu être actualisée.'}`
+                        : (refreshed ? data.message : `${data.message} La liste n’a pas pu être actualisée.`),
+                    !refreshed || Boolean(isReplacement && data.cleanupPending)
+                );
             } catch (error) {
                 showNotice(courseDocumentsNotice, error.message, true);
             } finally {
@@ -2576,8 +2589,16 @@
 
         courseDocumentFileInput.addEventListener('change', function() {
             if (courseDocumentFileInput.files.length && replacingCourseDocumentId) {
-                showNotice(courseDocumentsNotice, 'Nouveau PDF sélectionné. Cliquez sur « Remplacer le document » pour enregistrer.', false);
+                uploadCourseDocument(null);
             }
+        });
+
+        courseDocumentFileInput.addEventListener('cancel', function() {
+            if (!replacingCourseDocumentId) return;
+            replacingCourseDocumentId = '';
+            courseDocumentFileInput.value = '';
+            saveCourseDocumentButton.querySelector('span').textContent = 'Associer le document';
+            showNotice(courseDocumentsNotice, 'Remplacement annulé. Le document publié est conservé.', false);
         });
 
         courseDocumentsList.addEventListener('click', async function(event) {
@@ -2610,9 +2631,16 @@
                 saveCourseDocumentButton.querySelector('span').textContent = 'Associer le document';
             }
             try {
-                const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
-                await loadCourseDocuments();
-                showNotice(courseDocumentsNotice, data.message, false);
+                const data = await adminRequest(`/admin/course-documents/${encodeURIComponent(courseId)}`, {
+                    method: 'DELETE',
+                    headers: { Accept: 'application/json' }
+                });
+                const refreshed = await loadCourseDocuments();
+                showNotice(
+                    courseDocumentsNotice,
+                    refreshed ? data.message : `${data.message} La liste n’a pas pu être actualisée.`,
+                    !refreshed
+                );
             } catch (error) {
                 showNotice(courseDocumentsNotice, error.message, true);
                 removeButton.disabled = false;
