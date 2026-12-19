@@ -3,8 +3,8 @@
     z-index: auto;
     display: none;
     width: 100%;
-    height: clamp(420px, 70vh, 760px);
-    height: clamp(420px, 70dvh, 760px);
+    height: clamp(260px, 42vh, 520px);
+    height: clamp(260px, 42dvh, 520px);
     max-width: 100%;
     grid-template-rows: auto auto minmax(0, 1fr);
     overflow: hidden;
@@ -36,12 +36,14 @@
 .pdf-viewer-toolbar {
     display: flex;
     min-width: 0;
+    max-width: 100%;
     align-items: center;
     gap: 8px;
     padding: 10px 14px;
     border-bottom: 1px solid #d5d9e3;
     background: #fff;
     box-sizing: border-box;
+    overflow-x: hidden;
 }
 
 .pdf-viewer-title {
@@ -68,6 +70,8 @@
     flex: none;
     align-items: center;
     gap: 6px;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .pdf-viewer-button {
@@ -144,6 +148,8 @@
     min-width: 0;
     min-height: 0;
     overflow: auto;
+    overflow-x: hidden;
+    overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-x pan-y pinch-zoom;
@@ -298,16 +304,16 @@ html[data-theme="dark"] .pdf-viewer-button:not(:disabled):hover {
 html[data-theme="dark"] .pdf-viewer-scroll { background: #273244; }
 html[data-theme="dark"] .pdf-viewer-page { border-color: #475569; }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
     .pdf-viewer-toolbar {
-        align-items: stretch;
-        flex-wrap: wrap;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
         gap: 7px;
         padding: 8px;
     }
 
     .pdf-viewer-title {
-        flex: 1 1 calc(100% - 72px);
+        min-width: 0;
         align-self: center;
         font-size: 13px;
     }
@@ -321,7 +327,8 @@ html[data-theme="dark"] .pdf-viewer-page { border-color: #475569; }
     .pdf-viewer-controls {
         display: grid;
         width: 100%;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-column: 1 / -1;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 6px;
     }
 
@@ -330,15 +337,6 @@ html[data-theme="dark"] .pdf-viewer-page { border-color: #475569; }
         min-height: 44px;
         padding: 7px 5px;
         font-size: 11px;
-    }
-
-    .pdf-viewer-button[data-pdf-action="download"] { grid-column: span 2; }
-    .pdf-viewer-button[data-pdf-action="fullscreen"],
-    .pdf-viewer-button[data-pdf-action="close"] { grid-column: span 2; }
-
-    .pdf-viewer {
-        height: clamp(420px, 70vh, 760px);
-        height: clamp(420px, 70dvh, 760px);
     }
 
     .pdf-viewer-pages { gap: 8px; padding: 8px; }
