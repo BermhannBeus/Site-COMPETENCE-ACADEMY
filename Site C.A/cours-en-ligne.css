@@ -1483,6 +1483,12 @@ body { background-color: var(--light-gray); color: var(--text-color); padding: 2
 
 
 
+
+
+/* ==========================================================================
+   ESPACE RÉSULTATS & DASHBOARD (Competence Academy Style)
+   ========================================================================== */
+
 /* 1. Layout Jeneral Seksyon an */
 .results-section {
     max-width: 1100px;
@@ -1897,7 +1903,6 @@ body { background-color: var(--light-gray); color: var(--text-color); padding: 2
 .back-btn:hover {
     color: #F76B00;
 }
-
 
 
 /* Pou Ekran Laptop / Desktop */
@@ -2358,4 +2363,218 @@ html[data-preloader-theme="dark"] .session-conflict-button {
         background: #93c5fd;
         color: #0b1220;
     }
+}
+
+.document-item[data-course-document][aria-disabled="false"] {
+    cursor: pointer;
+}
+
+.document-list { overflow: visible; }
+
+.document-item[data-course-document][aria-disabled="false"]:hover,
+.document-item[data-course-document][aria-disabled="false"]:focus-visible {
+    border-color: var(--academy-orange);
+    background: #fff;
+    outline: none;
+}
+
+.document-item[data-course-document][aria-disabled="false"]:focus-visible {
+    box-shadow: 0 0 0 3px rgba(247, 107, 0, .28);
+}
+
+.doc-download-label {
+    border: 0;
+    font: inherit;
+    font-size: .82rem;
+    cursor: pointer;
+}
+
+.doc-download-label:disabled {
+    cursor: not-allowed;
+}
+
+.course-document-reader {
+    display: grid;
+    width: 100%;
+    height: clamp(420px, 65vh, 760px);
+    height: clamp(420px, 65dvh, 760px);
+    min-width: 0;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    margin-top: 12px;
+    overflow: hidden;
+    border: 1px solid #d5deeb;
+    border-radius: 12px;
+    background: #fff;
+    color: #000641;
+    box-shadow: 0 8px 24px rgba(0, 6, 65, .12);
+}
+
+.course-document-reader-header {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+}
+
+.course-document-reader-title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: clamp(.82rem, 2vw, 1rem);
+    font-weight: 800;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.course-document-reader-controls {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 6px;
+}
+
+.course-document-reader-button {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    padding: 7px 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    background: #f8fafc;
+    color: #000641;
+    font: 700 .78rem/1.2 "Plus Jakarta Sans", sans-serif;
+    cursor: pointer;
+}
+
+.course-document-reader-button:hover:not(:disabled) {
+    border-color: var(--academy-orange);
+    background: #fff7ed;
+}
+
+.course-document-reader-button:focus-visible {
+    outline: 3px solid rgba(247, 107, 0, .45);
+    outline-offset: 2px;
+}
+
+.course-document-reader-button.is-primary {
+    border-color: var(--academy-orange);
+    background: var(--academy-orange);
+    color: #fff;
+}
+
+.course-document-reader-button:disabled {
+    cursor: wait;
+    opacity: .6;
+}
+
+.course-document-reader-message {
+    margin: 0;
+    padding: 7px 12px;
+    border-bottom: 1px solid #e2e8f0;
+    color: #475569;
+    font-size: .75rem;
+    line-height: 1.4;
+}
+
+.course-document-reader-frame {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border: 0;
+    background: #e7e9ef;
+}
+
+.course-card-wrapper.has-course-document-reader .video-wrapper {
+    align-items: stretch;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.course-card-wrapper.has-course-document-reader .video-container {
+    flex: none;
+}
+
+.course-card-wrapper.has-course-document-reader .course-card {
+    height: auto;
+    flex-direction: column;
+}
+
+.course-card-wrapper.has-course-document-reader .video-wrapper,
+.course-card-wrapper.has-course-document-reader .course-info {
+    width: 100%;
+    height: auto;
+}
+
+.course-card-wrapper.has-course-document-reader .course-info {
+    overflow: visible;
+}
+
+.course-document-reader:fullscreen {
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+body[data-course-theme="dark"] .course-document-reader {
+    border-color: #3b4660;
+    background: #141b2d;
+    color: #e2e8f0;
+}
+
+body[data-course-theme="dark"] .course-document-reader-header {
+    border-color: #3b4660;
+    background: #141b2d;
+}
+
+body[data-course-theme="dark"] .course-document-reader-message {
+    border-color: #3b4660;
+    color: #cbd5e1;
+}
+
+body[data-course-theme="dark"] .course-document-reader-button:not(.is-primary) {
+    border-color: #475569;
+    background: #1e293b;
+    color: #e2e8f0;
+}
+
+body[data-course-theme="dark"] .document-item[data-course-document][aria-disabled="false"]:hover,
+body[data-course-theme="dark"] .document-item[data-course-document][aria-disabled="false"]:focus-visible {
+    background: #1e293b;
+}
+
+@media (max-width: 600px) {
+    .document-item[data-course-document] {
+        align-items: flex-start;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 11px;
+    }
+
+    .doc-icon { margin-right: 2px; }
+    .doc-details { flex: 1 1 calc(100% - 38px); }
+    .doc-download-label {
+        width: 100%;
+        min-height: 40px;
+        margin: 2px 0 0;
+    }
+
+    .course-document-reader-header {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
+        padding: 9px;
+    }
+
+    .course-document-reader-title { width: 100%; }
+    .course-document-reader-controls { width: 100%; }
+    .course-document-reader-button { flex: 1 1 105px; }
 }
