@@ -85,28 +85,12 @@ const developmentOrigins = [
     'http://127.0.0.1',
     'http://127.0.0.1:5000'
 ];
-const isDevelopmentHostname = (hostname) => /^(localhost|127(?:\.\d{1,3}){3}|0\.0\.0\.0|\[?::1\]?)$/i.test(hostname)
-    || hostname.endsWith('.localhost')
-    || hostname.endsWith('.local');
+const isDevelopmentHostname = (hostname) => /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(hostname);
 const canonicalFrontendOrigins = ['https://competenceacademy.netlify.app'];
-const configuredFrontendOrigins = [...new Set(FRONTEND_URLS.flatMap((frontendUrl) => {
-    try {
-        const parsedUrl = new URL(frontendUrl);
-        if (!['http:', 'https:'].includes(parsedUrl.protocol)) return [];
-        if (process.env.NODE_ENV === 'production'
-            && (parsedUrl.protocol !== 'https:' || isDevelopmentHostname(parsedUrl.hostname))) return [];
-        return [parsedUrl.origin];
-    } catch (error) {
-        return [];
-    }
-}))];
-const productionOrigins = [...new Set([
-    ...canonicalFrontendOrigins,
-    ...configuredFrontendOrigins.filter((origin) => origin.startsWith('https://'))
-])];
+const productionOrigins = canonicalFrontendOrigins;
 const allowedOrigins = process.env.NODE_ENV === 'production'
     ? productionOrigins
-    : [...new Set([...productionOrigins, ...developmentOrigins, ...configuredFrontendOrigins])];
+    : [...new Set([...productionOrigins, ...developmentOrigins])];
 const isAllowedOrigin = (origin) => {
     if (!origin || allowedOrigins.includes(origin)) return true;
     if (process.env.NODE_ENV === 'production') return false;
@@ -647,7 +631,8 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 const corsOptions = {
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
-    exposedHeaders: ['Content-Disposition'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'Range'],
+    exposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length', 'Content-Disposition'],
     credentials: true
 };
 app.options('*', cors(corsOptions));
@@ -5009,29 +4994,66 @@ app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
             return res.status(404).json({ success: false, message: 'Document introuvable ou accès inactif.' });
         }
         const setDocumentHeaders = (fileName) => {
-            const safeFileName = sanitizeStudentAssignmentName(fileName);
+            const safeFileName = sanitizeStudentAssignmentName(fileName).replace(/["\r\n]/g, '_');
             res.set({
                 'Cache-Control': 'private, no-store',
                 'X-Content-Type-Options': 'nosniff',
                 'Content-Type': 'application/pdf',
+                'Accept-Ranges': 'bytes',
                 'Content-Disposition': `${disposition}; filename="${safeFileName}"`
             });
+        };
+        const parseRange = (rangeHeader, size) => {
+            if (!rangeHeader) return null;
+            const match = /^bytes=(\d*)-(\d*)$/i.exec(rangeHeader.trim());
+            if (!match || (!match[1] && !match[2])) return false;
+            let start;
+            let end;
+            if (!match[1]) {
+                const suffixLength = Number(match[2]);
+                if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) return false;
+                start = Math.max(0, size - suffixLength);
+                end = size - 1;
+            } else {
+                start = Number(match[1]);
+                end = match[2] ? Number(match[2]) : size - 1;
+            }
+            if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)
+                || start < 0 || start >= size || end < start) return false;
+            return { start, end: Math.min(end, size - 1) };
+        };
+        const respondWithStream = (fileName, size, createStream) => {
+            const range = parseRange(req.get('Range'), size);
+            if (range === false) {
+                res.set('Content-Range', `bytes */${size}`);
+                return res.status(416).json({ success: false, message: 'La plage demandée ne correspond pas au document.' });
+            }
+            setDocumentHeaders(fileName);
+            const start = range ? range.start : 0;
+            const end = range ? range.end : size - 1;
+            res.status(range ? 206 : 200);
+            res.set('Content-Length', String(end - start + 1));
+            if (range) res.set('Content-Range', `bytes ${start}-${end}/${size}`);
+            return createStream(start, end).on('error', (error) => {
+                console.error('Course document stream failed:', error);
+                if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
+                else res.destroy(error);
+            }).pipe(res);
         };
         const uploadedDocument = await CourseDocument.findOne({ courseId }).lean();
         if (uploadedDocument) {
             const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
             const fileCursor = bucket.find({ _id: uploadedDocument.storageId });
-            const fileExists = await fileCursor.hasNext();
+            const gridFile = await fileCursor.next();
             await fileCursor.close();
-            if (fileExists) {
-                setDocumentHeaders(uploadedDocument.fileName);
-                return bucket.openDownloadStream(uploadedDocument.storageId)
-                    .on('error', (error) => {
-                        console.error('Course document GridFS stream failed:', error);
-                        if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
-                        else res.destroy(error);
-                    })
-                    .pipe(res);
+            if (gridFile) {
+                return respondWithStream(
+                    uploadedDocument.fileName,
+                    gridFile.length,
+                    (start, end) => req.get('Range')
+                        ? bucket.openDownloadStream(uploadedDocument.storageId, { start, end: end + 1 })
+                        : bucket.openDownloadStream(uploadedDocument.storageId)
+                );
             }
             console.error(`Course document ${courseId} references a missing GridFS file; trying the configured local PDF.`);
         }
@@ -5042,8 +5064,14 @@ app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
         if (path.dirname(filePath) !== courseDocumentsDirectory || !fs.existsSync(filePath)) {
             return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
         }
-        setDocumentHeaders(courseDocumentFiles[courseId]);
-        return res.sendFile(filePath);
+        const fileSize = fs.statSync(filePath).size;
+        return respondWithStream(
+            courseDocumentFiles[courseId],
+            fileSize,
+            (start, end) => req.get('Range')
+                ? fs.createReadStream(filePath, { start, end })
+                : fs.createReadStream(filePath)
+        );
     } catch (error) {
         console.error('Course document download failed:', error);
         return res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
