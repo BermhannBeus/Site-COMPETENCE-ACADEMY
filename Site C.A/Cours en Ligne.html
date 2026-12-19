@@ -1051,10 +1051,7 @@
 
 
     <script>
-    // ==========================================================================
-    // GESTIONNAIRE DES MOTS DE PASS
-    // ==========================================================================
-    const COURSE_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+     const COURSE_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api';
     window.COURSE_API_BASE_URL = COURSE_API_BASE_URL;
@@ -1575,6 +1572,22 @@
         });
     }
 
+    window.addEventListener('course-module-progress-updated', function(event) {
+        courseApiRequest('/course-progress', { method: 'GET' }).then(function(result) {
+            courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
+            courseProgress.completedVideoIds = result.progress.completedVideoIds;
+            syncCourseProgress();
+        }).catch(function(error) {
+            console.error('Course progress could not be refreshed after a quiz:', error);
+            const courseId = event.detail?.courseId;
+            const wrapper = courseId
+                ? Array.from(document.querySelectorAll('.course-card-wrapper'))
+                    .find((item) => item.dataset.category === courseId)
+                : null;
+            if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
+        });
+    });
+
     function showCourseError(wrapper, message) {
         let notice = wrapper.querySelector('.course-video-error');
         if (!notice) {
@@ -1809,6 +1822,9 @@
                     courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
                     courseProgress.completedVideoIds = result.progress.completedVideoIds;
                     syncCourseProgress();
+                    window.dispatchEvent(new CustomEvent('course-progress-updated', {
+                        detail: { videoId }
+                    }));
                 }).catch(function(error) {
                     console.error('Course completion could not be saved:', error);
                     showCourseError(wrapper, courseUserErrorMessage(error));
