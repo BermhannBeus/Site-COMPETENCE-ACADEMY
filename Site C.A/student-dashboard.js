@@ -18,8 +18,8 @@
     ];
     const tabs = [
         ['courses', 'book', 'Mes cours'],
-        ['homework', 'task', 'Devoirs'],
         ['documents', 'file', 'Documents'],
+        ['homework', 'task', 'Devoirs'],
         ['quizzes', 'quiz', 'Quiz'],
         ['certificates', 'certificate', 'Critères'],
         ['diplomas', 'certificate', 'Diplômes']
@@ -56,6 +56,7 @@
     let liveSessionLoadState = 'idle';
     let liveSessionRequestId = 0;
     let previousFocus = null;
+    let activeDocumentObjectUrl = '';
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;',
@@ -108,7 +109,7 @@
         if (options.body) headers['Content-Type'] = 'application/json';
         const response = await fetch(`${quizApiBase}${path}`, {
             ...options,
-            credentials: 'include',
+            credentials: 'omit',
             headers
         });
         const data = await response.json().catch(() => ({}));
@@ -146,6 +147,109 @@
         link.click();
         link.remove();
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function studentDocumentUrl(courseId, disposition) {
+        if (!courses.some((course) => course.id === courseId)
+            || !['inline', 'attachment'].includes(disposition)) {
+            throw new Error('Document de formation invalide.');
+        }
+        const baseUrl = new URL(apiBase, window.location.href);
+        const isLocalApi = ['localhost', '127.0.0.1'].includes(baseUrl.hostname);
+        if ((!isLocalApi && baseUrl.protocol !== 'https:')
+            || (isLocalApi && !['http:', 'https:'].includes(baseUrl.protocol))
+            || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
+            throw new Error('Adresse sécurisée du document invalide.');
+        }
+        const basePath = baseUrl.pathname.replace(/\/+$/, '');
+        const url = new URL(`${basePath}/student/documents/${encodeURIComponent(courseId)}`, baseUrl.origin);
+        url.searchParams.set('disposition', disposition);
+        if (url.origin !== baseUrl.origin || url.pathname !== `${basePath}/student/documents/${encodeURIComponent(courseId)}`) {
+            throw new Error('Adresse du document refusée.');
+        }
+        return url;
+    }
+
+    async function fetchCourseDocument(courseId, disposition) {
+        if (!courseAccessIds().has(courseId)) {
+            throw new Error('Vous n’avez pas accès à cette formation.');
+        }
+        const response = await fetch(studentDocumentUrl(courseId, disposition).href, {
+            credentials: 'include',
+            cache: 'no-store',
+            headers: { ...authHeaders() }
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            const error = new Error(data.message || 'Impossible de charger ce document PDF.');
+            error.status = response.status;
+            throw error;
+        }
+        const contentType = (response.headers.get('Content-Type') || '').split(';', 1)[0].trim().toLowerCase();
+        if (contentType !== 'application/pdf') {
+            throw new Error('Le serveur n’a pas renvoyé un document PDF valide.');
+        }
+        return { response, blob: await response.blob() };
+    }
+
+    function courseDocumentFileName(response, fallbackName) {
+        const contentDisposition = response.headers.get('Content-Disposition') || '';
+        const encodedFileName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
+        const plainFileName = contentDisposition.match(/filename="?([^";]+)"?/i);
+        if (encodedFileName) {
+            try {
+                return decodeURIComponent(encodedFileName[1]);
+            } catch (error) {
+                console.warn('Le nom encodé du document n’est pas valide.');
+            }
+        }
+        return plainFileName?.[1] || fallbackName;
+    }
+
+    async function downloadCourseDocument(courseId, fallbackName) {
+        const { response, blob } = await fetchCourseDocument(courseId, 'attachment');
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = courseDocumentFileName(response, fallbackName);
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function closeDocumentViewer(dialog) {
+        const frame = dialog.querySelector('[data-sd-document-frame]');
+        if (frame) frame.removeAttribute('src');
+        const externalLink = dialog.querySelector('[data-sd-document-external]');
+        if (externalLink) externalLink.removeAttribute('href');
+        if (activeDocumentObjectUrl) {
+            URL.revokeObjectURL(activeDocumentObjectUrl);
+            activeDocumentObjectUrl = '';
+        }
+    }
+
+    async function openDocumentViewer(courseId) {
+        const course = courses.find((item) => item.id === courseId);
+        const dialog = panel.querySelector('[data-sd-document-viewer]');
+        if (!course || !dialog) throw new Error('La visionneuse PDF n’est pas disponible.');
+        if (activeDocumentObjectUrl) closeDocumentViewer(dialog);
+        const { blob } = await fetchCourseDocument(courseId, 'inline');
+        const objectUrl = URL.createObjectURL(blob);
+        const frame = dialog.querySelector('[data-sd-document-frame]');
+        const title = dialog.querySelector('[data-sd-document-title]');
+        const externalLink = dialog.querySelector('[data-sd-document-external]');
+        activeDocumentObjectUrl = objectUrl;
+        title.textContent = `Document PDF — ${course.name}`;
+        frame.src = objectUrl;
+        externalLink.href = objectUrl;
+        externalLink.setAttribute('aria-label', `Ouvrir le PDF de ${course.name} dans un nouvel onglet`);
+        try {
+            dialog.showModal();
+        } catch (error) {
+            closeDocumentViewer(dialog);
+            throw new Error('La visionneuse PDF intégrée n’est pas prise en charge par ce navigateur.');
+        }
     }
 
     function setStatus(message, isError = false) {
@@ -315,6 +419,8 @@
         const authorized = courseAccessIds();
         const unlockedVideos = new Set(dashboard?.progress?.unlockedVideoIds || []);
         const completedVideos = new Set(dashboard?.progress?.completedVideoIds || []);
+        const documents = new Map((Array.isArray(dashboard?.documents) ? dashboard.documents : [])
+            .map((document) => [document.courseId, document]));
         const courseProgress = new Map((Array.isArray(dashboard?.courseProgress) ? dashboard.courseProgress : [])
             .map((item) => [item.courseId, item]));
         const accessibleCourses = courses.filter((course) => authorized.has(course.id));
@@ -352,6 +458,9 @@
                         <p>${escapeHtml(course.description)} · ${completedCount}/${lessonCount} leçon${lessonCount === 1 ? '' : 's'} terminée${lessonCount === 1 ? '' : 's'}</p>
                     </div>
                     <span class="sd-chip sd-active">${hasUnlockedLesson ? 'En cours' : 'Accès actif'}</span>
+                </div>
+                <div class="sd-course-document-highlight">
+                    ${renderCourseDocumentActions(course, documents.get(course.id))}
                 </div>
                 <div class="sd-progress" role="progressbar" aria-label="Progression de ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
                     <span style="width:${progress}%"></span>
@@ -575,17 +684,32 @@
         </form>`;
     }
 
+    function renderCourseDocumentActions(course, documentInfo) {
+        if (!documentInfo?.available) {
+            return '<p class="sd-course-document-unavailable">Document PDF indisponible pour le moment.</p>';
+        }
+        const fileName = documentInfo.fileName || `Document-${course.id}.pdf`;
+        return `<div class="sd-course-document-actions" role="group" aria-label="Document de ${escapeHtml(course.name)}">
+            <span>${icon('file')}Document PDF</span>
+            <button class="sd-button sd-secondary" type="button" data-sd-document-preview="${escapeHtml(course.id)}">${icon('book')}Lire</button>
+            <button class="sd-button sd-secondary" type="button" data-sd-document-download="${escapeHtml(course.id)}" data-sd-filename="${escapeHtml(fileName)}">${icon('download')}Télécharger</button>
+        </div>`;
+    }
+
     function renderDocuments() {
         const authorized = courseAccessIds();
         const documents = new Map((Array.isArray(dashboard.documents) ? dashboard.documents : [])
             .map((document) => [document.courseId, document]));
-        return courses.map((course) => {
+        const cards = courses.map((course) => {
             const document = documents.get(course.id);
-            const canDownload = authorized.has(course.id) && document?.available;
+            const canRead = authorized.has(course.id) && document?.available;
             const status = !authorized.has(course.id)
                 ? `<span class="sd-chip">${icon('lock')}Bloqué</span>`
-                : canDownload
-                    ? `<button class="sd-button sd-secondary" type="button" data-sd-document="${escapeHtml(course.id)}">${icon('download')}Télécharger</button>`
+                : canRead
+                    ? `<div class="sd-actions sd-document-actions">
+                        <button class="sd-button" type="button" data-sd-document-preview="${escapeHtml(course.id)}">${icon('book')}Lire</button>
+                        <button class="sd-button sd-secondary" type="button" data-sd-document-download="${escapeHtml(course.id)}" data-sd-filename="${escapeHtml(document.fileName || `Document-${course.id}.pdf`)}">${icon('download')}Télécharger</button>
+                    </div>`
                     : '<span class="sd-chip">Indisponible</span>';
             const size = document?.size ? ` · ${escapeHtml(formatFileSize(document.size))}` : '';
             return `<article class="sd-card sd-card-row sd-document-card">
@@ -597,6 +721,23 @@
                 ${status}
             </article>`;
         }).join('');
+        return `<section class="sd-documents-highlight">
+            <h3 class="sd-section-title">Documents de vos formations</h3>
+            <p class="sd-documents-intro">Lisez vos PDF dans l’espace étudiant ou téléchargez-les pour les consulter hors ligne.</p>
+            <div class="sd-list">${cards}</div>
+        </section>
+        <dialog class="sd-document-viewer" data-sd-document-viewer aria-labelledby="sdDocumentViewerTitle">
+            <header class="sd-document-viewer-header">
+                <h2 id="sdDocumentViewerTitle" data-sd-document-title>Lecture du document PDF</h2>
+                <button class="sd-icon-button" type="button" data-sd-document-close aria-label="Fermer la visionneuse">${icon('close')}</button>
+            </header>
+            <iframe data-sd-document-frame title="Visionneuse PDF du document de formation"></iframe>
+            <footer class="sd-document-viewer-footer">
+                <p>Si le PDF ne s’affiche pas sur votre appareil, ouvrez-le dans un nouvel onglet ou téléchargez-le.</p>
+                <a class="sd-button sd-secondary" data-sd-document-external target="_blank" rel="noopener noreferrer">${icon('book')}Ouvrir dans un nouvel onglet</a>
+                <button class="sd-button" type="button" data-sd-document-close>${icon('check')}Terminé</button>
+            </footer>
+        </dialog>`;
     }
 
     function renderQuizzes() {
@@ -619,6 +760,11 @@
     }
 
     function render() {
+        if (activeDocumentObjectUrl) {
+            const viewer = panel.querySelector('[data-sd-document-viewer]');
+            if (viewer?.open) viewer.close();
+            else if (viewer) closeDocumentViewer(viewer);
+        }
         renderResume();
         renderStats();
         if (!dashboard) {
@@ -635,6 +781,13 @@
             diplomas: renderDiplomas
         };
         panel.innerHTML = views[activeTab]();
+        const documentViewer = panel.querySelector('[data-sd-document-viewer]');
+        if (documentViewer) {
+            documentViewer.addEventListener('close', () => closeDocumentViewer(documentViewer));
+            documentViewer.addEventListener('click', (event) => {
+                if (event.target === documentViewer) documentViewer.close();
+            });
+        }
     }
 
     async function loadQuizDashboard() {
@@ -646,7 +799,7 @@
         }
         try {
             const response = await fetch(`${quizApiBase}/api/quiz/dashboard`, {
-                credentials: 'include',
+                credentials: 'omit',
                 headers: { Accept: 'application/json', ...tokenHeaders }
             });
             const data = await response.json().catch(() => ({}));
@@ -924,6 +1077,9 @@
     });
 
     function closeDrawer() {
+        const documentViewer = panel.querySelector('[data-sd-document-viewer]');
+        if (documentViewer?.open) documentViewer.close();
+        else if (documentViewer && activeDocumentObjectUrl) closeDocumentViewer(documentViewer);
         document.body.classList.remove('sd-open');
         drawer.setAttribute('aria-hidden', 'true');
         openButton.setAttribute('aria-expanded', 'false');
@@ -1043,6 +1199,43 @@
         setStatus('');
     });
     panel.addEventListener('click', async (event) => {
+        const documentPreviewButton = event.target.closest('[data-sd-document-preview]');
+        if (documentPreviewButton) {
+            if (documentPreviewButton.disabled) return;
+            documentPreviewButton.disabled = true;
+            setStatus('Ouverture du document PDF…');
+            try {
+                await openDocumentViewer(documentPreviewButton.dataset.sdDocumentPreview);
+                setStatus('');
+            } catch (error) {
+                setStatus(userFacingError(error, 'Ce document PDF ne peut pas être ouvert pour le moment.'), true);
+            } finally {
+                documentPreviewButton.disabled = false;
+            }
+            return;
+        }
+        const documentDownloadButton = event.target.closest('[data-sd-document-download]');
+        if (documentDownloadButton) {
+            if (documentDownloadButton.disabled) return;
+            documentDownloadButton.disabled = true;
+            setStatus('Téléchargement du document PDF…');
+            try {
+                const courseId = documentDownloadButton.dataset.sdDocumentDownload;
+                await downloadCourseDocument(courseId, documentDownloadButton.dataset.sdFilename || `Document-${courseId}.pdf`);
+                setStatus('');
+            } catch (error) {
+                setStatus(userFacingError(error, 'Ce document PDF n’est pas disponible pour le moment.'), true);
+            } finally {
+                documentDownloadButton.disabled = false;
+            }
+            return;
+        }
+        const closeDocumentButton = event.target.closest('[data-sd-document-close]');
+        if (closeDocumentButton) {
+            const viewer = closeDocumentButton.closest('[data-sd-document-viewer]');
+            if (viewer?.open) viewer.close();
+            return;
+        }
         const quizStartButton = event.target.closest('[data-sd-quiz-start]');
         if (quizStartButton) {
             await startModuleQuiz(
@@ -1086,23 +1279,6 @@
                 closeDrawer();
                 pageButton.scrollIntoView({ behavior: 'smooth', block: 'center' });
                 window.selectionnerVideo(course.videoIds[0]);
-            }
-            return;
-        }
-        const documentButton = event.target.closest('[data-sd-document]');
-        if (documentButton) {
-            const course = courses.find((item) => item.id === documentButton.dataset.sdDocument);
-            if (!course) return;
-            documentButton.disabled = true;
-            setStatus('Téléchargement du document…');
-            try {
-                const documentInfo = (dashboard?.documents || []).find((item) => item.courseId === course.id);
-                await downloadFile(`/student/documents/${encodeURIComponent(course.id)}`, documentInfo?.fileName || `Document-${course.id}.pdf`);
-                setStatus('');
-            } catch (error) {
-                setStatus(userFacingError(error, 'Ce document n’est pas disponible pour le moment.'), true);
-            } finally {
-                documentButton.disabled = false;
             }
             return;
         }
@@ -1170,6 +1346,7 @@
     document.addEventListener('keydown', (event) => {
         if (!document.body.classList.contains('sd-open')) return;
         if (event.key === 'Escape') {
+            if (panel.querySelector('[data-sd-document-viewer]')?.open) return;
             closeDrawer();
             return;
         }
