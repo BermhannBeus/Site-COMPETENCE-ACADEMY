@@ -13,6 +13,7 @@ const ACCOUNT_API_URL = String(process.env.ACCOUNT_API_URL
   || (process.env.NODE_ENV === 'production'
     ? 'https://site-competence-academy-backend.onrender.com/api'
     : 'http://localhost:5000/api')).replace(/\/+$/, '');
+app.set('trust proxy', 1);
 app.use(express.json({ limit: '512kb' }));
 app.use(cors({
   origin: (origin, callback) => {
