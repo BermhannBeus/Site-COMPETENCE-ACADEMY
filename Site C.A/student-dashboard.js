@@ -48,6 +48,7 @@
     let activeTab = 'courses';
     let dashboard = null;
     let quizDashboard = null;
+    let quizCertificates = [];
     let studentModuleProgress = new Map();
     let moduleQuizAttempts = new Map();
     let moduleQuizStartRequests = new Set();
@@ -142,6 +143,31 @@
         link.download = encodedFileName
             ? decodeURIComponent(encodedFileName[1])
             : plainFileName?.[1] || fileName;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    async function downloadQuizCertificate(certificateId, format) {
+        if (!/^[a-f\d]{24}$/i.test(certificateId) || !['pdf', 'png'].includes(format)) {
+            throw new Error('Certificat ou format invalide.');
+        }
+        const response = await fetch(`${quizApiBase}/api/student/certificates/${encodeURIComponent(certificateId)}/${format}`, {
+            credentials: 'omit',
+            headers: { ...authHeaders() }
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            const error = new Error(data.message || 'Impossible de télécharger le certificat.');
+            error.status = response.status;
+            throw error;
+        }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `certificate.${format}`;
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -375,7 +401,10 @@
     }
 
     function renderDiplomas() {
-        const certificates = Array.isArray(dashboard?.certificates) ? dashboard.certificates : [];
+        const certificates = [
+            ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
+            ...quizCertificates
+        ];
         if (!certificates.length) {
             return '<p class="sd-empty">Aucun diplôme n’a encore été délivré à votre compte.</p>';
         }
@@ -384,14 +413,20 @@
             const date = certificate.issuedAt && Number.isFinite(new Date(certificate.issuedAt).getTime())
                 ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' }).format(new Date(certificate.issuedAt))
                 : '';
+            const quizCertificate = certificate.source === 'quiz';
+            const certificateName = certificate.courseName || courseNames.get(certificate.courseId) || 'Diplôme';
             return `<article class="sd-card sd-card-row sd-diploma-card">
                 <span class="sd-card-icon">${icon('certificate')}</span>
                 <div class="sd-card-copy">
-                    <h3>${escapeHtml(courseNames.get(certificate.courseId) || 'Diplôme')}</h3>
+                    <h3>${escapeHtml(certificateName)}</h3>
                     <p>${date ? `Délivré le ${escapeHtml(date)}` : 'Diplôme délivré'}</p>
-                    <p>Numéro : ${escapeHtml(certificate.certificateNumber || '—')}</p>
+                    <p>Numéro : ${escapeHtml(certificate.certificateNumber || certificate.validationNo || '—')}</p>
                 </div>
-                ${certificate.id ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>` : ''}
+                ${certificate.id && quizCertificate
+                    ? `<button class="sd-button sd-secondary" type="button" data-sd-quiz-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger PDF</button><button class="sd-button sd-secondary" type="button" data-sd-quiz-certificate="${escapeHtml(certificate.id)}" data-sd-certificate-format="png">${icon('download')}Télécharger PNG</button>`
+                    : certificate.id
+                        ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>`
+                        : ''}
             </article>`;
         }).join('');
     }
@@ -747,6 +782,7 @@
         const tokenHeaders = authHeaders();
         if (!tokenHeaders.Authorization) {
             quizDashboard = null;
+            quizCertificates = [];
             if (dashboard) render();
             return;
         }
@@ -765,6 +801,15 @@
         } catch (error) {
             quizDashboard = null;
             console.warn('Legacy quiz results could not be loaded:', error);
+        }
+        try {
+            const certificateData = await quizApiRequest('/api/student/certificates');
+            quizCertificates = Array.isArray(certificateData.certificates)
+                ? certificateData.certificates.map((certificate) => ({ ...certificate, source: 'quiz' }))
+                : [];
+        } catch (certificateError) {
+            quizCertificates = [];
+            console.warn('Quiz certificates could not be loaded:', certificateError);
         }
         if (dashboard) render();
     }
@@ -1004,6 +1049,7 @@
             title.textContent = 'Compte étudiant';
             avatar.textContent = 'É';
             quizDashboard = null;
+            quizCertificates = [];
             render();
             const message = userFacingError(error);
             const emptyMessage = panel.querySelector('.sd-empty');
@@ -1234,6 +1280,22 @@
                 setStatus(userFacingError(error), true);
             } finally {
                 assignmentButton.disabled = false;
+            }
+            return;
+        }
+        const quizCertificateButton = event.target.closest('[data-sd-quiz-certificate]');
+        if (quizCertificateButton) {
+            quizCertificateButton.disabled = true;
+            try {
+                await downloadQuizCertificate(
+                    quizCertificateButton.dataset.sdQuizCertificate,
+                    quizCertificateButton.dataset.sdCertificateFormat || 'pdf'
+                );
+                setStatus('');
+            } catch (error) {
+                setStatus(userFacingError(error), true);
+            } finally {
+                quizCertificateButton.disabled = false;
             }
             return;
         }
