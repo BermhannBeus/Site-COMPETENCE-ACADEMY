@@ -1376,29 +1376,55 @@ body.sd-open .sd-drawer {
 .sd-course-document-actions {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 7px;
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid var(--sd-line);
+    border-radius: 10px;
+    background: var(--sd-surface);
+    cursor: pointer;
+    transition: border-color .16s ease, background-color .16s ease;
+}
+
+.sd-course-document-actions:hover,
+.sd-course-document-actions:focus-visible,
+.sd-document-card[data-sd-document-open]:hover,
+.sd-document-card[data-sd-document-open]:focus-visible {
+    border-color: var(--sd-orange);
+    background: rgba(255, 110, 0, .06);
+}
+
+.sd-course-document-actions:focus-visible,
+.sd-document-card[data-sd-document-open]:focus-visible {
+    outline: 2px solid var(--sd-orange);
+    outline-offset: 2px;
 }
 
 .sd-course-document-actions > span {
     display: inline-flex;
+    min-width: 0;
     align-items: center;
     gap: 6px;
-    flex: 1 1 100%;
+    overflow-wrap: anywhere;
     color: var(--sd-text);
     font-size: 11px;
     font-weight: 800;
 }
 
+.sd-course-document-actions > span > span { min-width: 0; }
+
 .sd-course-document-actions > span .sd-icon {
     width: 16px;
     height: 16px;
+    flex: none;
     color: var(--sd-orange);
 }
 
 .sd-course-document-actions .sd-button {
-    min-height: 32px;
-    padding: 6px 9px;
+    flex: none;
+    min-height: 34px;
+    padding: 6px 10px;
 }
 
 .sd-course-document-unavailable {
@@ -1421,91 +1447,29 @@ body.sd-open .sd-drawer {
     margin-top: 0;
 }
 
-.sd-document-card { align-items: center; }
+.sd-document-card {
+    align-items: center;
+    transition: border-color .16s ease, background-color .16s ease;
+}
+
+.sd-document-card[data-sd-document-open] { cursor: pointer; }
+.sd-document-card[data-sd-document-open]:active { background: rgba(255, 110, 0, .1); }
+.sd-document-card .sd-button { flex: none; }
 .sd-document-card .sd-card-copy { align-self: center; }
 .sd-document-card .sd-actions .sd-button { min-height: 34px; }
 
-.sd-document-viewer[open] {
-    display: grid;
-    width: min(1100px, calc(100vw - 32px));
-    height: min(90vh, 900px);
-    height: min(90dvh, 900px);
-    max-width: none;
-    max-height: none;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 0;
-    margin: auto;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--sd-line);
-    border-radius: 14px;
-    color: var(--sd-text);
-    background: var(--sd-surface);
-    box-shadow: 0 24px 80px rgba(0, 0, 0, .35);
-}
-
-.sd-document-viewer::backdrop { background: rgba(0, 6, 40, .78); }
-
-.sd-document-viewer-header,
-.sd-document-viewer-footer {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-    padding: 12px 14px;
-    background: var(--sd-surface);
-}
-
-.sd-document-viewer-header {
-    justify-content: space-between;
-    border-bottom: 1px solid var(--sd-line);
-}
-
-.sd-document-viewer-header h2 {
-    min-width: 0;
-    margin: 0;
-    color: var(--sd-text);
-    font-size: 14px;
-    overflow-wrap: anywhere;
-}
-
-.sd-document-viewer-header .sd-icon-button { flex: none; }
-.sd-document-viewer > iframe {
-    display: block;
-    width: 100%;
-    height: 100%;
-    min-height: 0;
-    border: 0;
-    background: #e7e9ef;
-}
-
-.sd-document-viewer-footer {
-    border-top: 1px solid var(--sd-line);
-}
-
-.sd-document-viewer-footer p {
-    flex: 1 1 100%;
-    margin: 0;
-    color: var(--sd-muted);
-    font-size: 11px;
-}
-
-.sd-document-viewer-footer .sd-button { text-decoration: none; }
-
 @media (max-width: 720px) {
     .sd-course-document-highlight { padding: 9px; }
-    .sd-document-actions { justify-content: flex-start; }
-    .sd-document-actions .sd-button { flex: 1 1 110px; }
-    .sd-document-viewer[open] {
-        width: 100vw;
-        height: 100vh;
-        height: 100dvh;
-        border-radius: 0;
+    .sd-course-document-actions {
+        align-items: stretch;
+        flex-direction: column;
     }
 
-    .sd-document-viewer-header,
-    .sd-document-viewer-footer { padding: 10px 12px; }
-    .sd-document-viewer-footer .sd-button { flex: 1 1 130px; }
+    .sd-course-document-actions .sd-button {
+        width: 100%;
+    }
+    .sd-document-card { flex-wrap: wrap; }
+    .sd-document-card .sd-button { width: 100%; }
 }
 
 @media (max-width: 720px) {
