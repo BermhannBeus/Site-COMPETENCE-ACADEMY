@@ -2409,3 +2409,4 @@ start().catch((error) => {
   console.error('Quiz backend startup failed:', error.message);
   process.exit(1);
 });
+
