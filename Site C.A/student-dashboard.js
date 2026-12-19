@@ -4,9 +4,7 @@
     const apiBase = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api');
-    const quizApiBase = (window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5100'
-        : 'https://competence-academy-quiz.onrender.com')).replace(/\/+$/, '');
+    const quizApiBase = `${apiBase.replace(/\/+$/, '')}/quiz-proxy`;
     const courses = [
         { id: 'bureautique', name: 'Informatique Bureautique', description: 'Introduction à Microsoft Word Professionnel', videoIds: ['bureautique-word'], quiz: 'informatique' },
         { id: 'photographie', name: 'Photographie', description: 'Exposition, lumière et composition', videoIds: ['photographie-manuel'], quiz: 'photographie' },
@@ -52,6 +50,10 @@
     let quizCertificates = [];
     let quizCertificatesError = '';
     let quizCertificatesLoading = false;
+    let quizCertificatesRequestId = 0;
+    let quizCertificatesPromise = null;
+    let studentSessionState = 'unknown';
+    let lastStudentSessionToken = '';
     let studentModuleProgress = new Map();
     let moduleQuizAttempts = new Map();
     let moduleQuizStartRequests = new Set();
@@ -85,17 +87,58 @@
         }
     }
 
-    function authHeaders() {
-        for (const storage of [localStorage, sessionStorage]) {
+    function getStudentIdentity() {
+        let token = '';
+        let email = String(dashboard?.student?.email || '').trim().toLowerCase();
+        const storages = [localStorage, sessionStorage];
+
+        for (const storage of storages) {
             const storedToken = storage.getItem('ca_token');
-            const token = typeof storedToken === 'string'
+            const candidate = typeof storedToken === 'string'
                 ? storedToken.trim().replace(/^Bearer\s+/i, '')
                 : '';
-            if (token && !/^(?:undefined|null)$/i.test(token)) {
-                return { Authorization: `Bearer ${token}` };
+            if (!token && candidate && !/^(?:undefined|null)$/i.test(candidate)) token = candidate;
+        }
+
+        if (!email) {
+            for (const storage of storages) {
+                for (const key of ['competence_academy_user', 'user']) {
+                    try {
+                        const profile = JSON.parse(storage.getItem(key) || 'null');
+                        if (typeof profile?.email === 'string' && profile.email.trim()) {
+                            email = profile.email.trim().toLowerCase();
+                            break;
+                        }
+                    } catch (error) {
+                        console.warn(`Le profil étudiant ${key} est illisible.`, error);
+                    }
+                }
+                if (email) break;
             }
         }
-        return {};
+
+        if (token && token !== lastStudentSessionToken) {
+            lastStudentSessionToken = token;
+            studentSessionState = 'authenticated';
+        } else if (token) {
+            lastStudentSessionToken = token;
+        } else if (dashboard) {
+            lastStudentSessionToken = '';
+            if (studentSessionState !== 'expired') studentSessionState = 'authenticated';
+        } else {
+            lastStudentSessionToken = '';
+            studentSessionState = 'anonymous';
+        }
+        return {
+            token,
+            email,
+            state: studentSessionState,
+            authenticated: studentSessionState === 'authenticated'
+        };
+    }
+
+    function authHeaders(identity = getStudentIdentity()) {
+        return identity.token ? { Authorization: `Bearer ${identity.token}` } : {};
     }
 
     async function apiRequest(path, options = {}) {
@@ -123,7 +166,8 @@
         try {
             const response = await fetch(`${quizApiBase}${path}`, {
                 ...options,
-                credentials: 'omit',
+                cache: options.cache || 'no-store',
+                credentials: 'include',
                 headers,
                 signal: options.signal || controller.signal
             });
@@ -147,7 +191,7 @@
 
     function quizServiceErrorMessage(error, resourceLabel) {
         if (error?.status === 401) {
-            return `Le service Quiz n’a pas accepté votre session pour ${resourceLabel}. Reconnectez-vous puis réessayez.`;
+            return `Le service Quiz a refusé l’accès à ${resourceLabel}. Réessayez.`;
         }
         if ([502, 503, 504].includes(error?.status) || error?.name === 'AbortError'
             || !Number.isInteger(error?.status)) {
@@ -186,25 +230,27 @@
         window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
-    async function downloadQuizCertificate(certificateId, format) {
-        if (!/^[a-f\d]{24}$/i.test(certificateId) || !['pdf', 'png'].includes(format)) {
+    async function downloadQuizCertificate(certificateId) {
+        if (!/^[a-f\d]{24}$/i.test(certificateId)) {
             throw new Error('Certificat ou format invalide.');
         }
-        const response = await fetch(`${quizApiBase}/api/student/certificates/${encodeURIComponent(certificateId)}/${format}`, {
-            credentials: 'omit',
+        const response = await fetch(`${quizApiBase}/student/certificates/${encodeURIComponent(certificateId)}/png`, {
+            cache: 'no-store',
+            credentials: 'include',
             headers: { ...authHeaders() }
         });
         if (!response.ok) {
             const data = await response.json().catch(() => ({}));
-            const error = new Error(data.message || 'Impossible de télécharger le certificat.');
+            const error = new Error(data.message || 'Impossible de télécharger le certificat PNG.');
             error.status = response.status;
+            if (response.status === 401) studentSessionState = 'expired';
             throw error;
         }
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
         link.href = url;
-        link.download = `certificate.${format}`;
+        link.download = 'certificate.png';
         document.body.appendChild(link);
         link.click();
         link.remove();
@@ -303,7 +349,9 @@
 
     function userFacingError(error, notFoundMessage = 'Ce contenu n’est pas disponible pour le moment.') {
         if (error?.status === 401) {
-            return 'Connectez-vous à votre compte pour accéder à votre espace étudiant.';
+            return studentSessionState === 'expired'
+                ? 'Votre session étudiante a expiré. Reconnectez-vous puis réessayez.'
+                : 'Le service a refusé cette requête; votre espace étudiant reste ouvert.';
         }
         if (error?.status === 404) {
             return notFoundMessage;
@@ -442,13 +490,21 @@
             ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
             ...quizCertificates
         ];
-        const retryButton = quizCertificatesError
-            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p><button class="sd-button sd-secondary" type="button" data-sd-retry-certificates${quizCertificatesLoading ? ' disabled' : ''}>${quizCertificatesLoading ? 'Chargement…' : 'Réessayer'}</button>`
-            : '';
+        const statusMessage = quizCertificatesError
+            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
+            : quizCertificatesLoading && !quizCertificates.length
+                ? '<p class="sd-empty sd-status" role="status">Chargement des certificats…</p>'
+                : '';
+        const refreshButtons = `<div class="sd-certificate-actions">
+            <button class="sd-button sd-secondary" type="button" data-sd-refresh-certificates${quizCertificatesLoading ? ' disabled' : ''}>
+                ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
+            </button>
+            ${quizCertificatesError
+                ? `<button class="sd-button sd-secondary" type="button" data-sd-retry-certificates${quizCertificatesLoading ? ' disabled' : ''}>Réessayer</button>`
+                : ''}
+            </div>`;
         if (!certificates.length) {
-            return quizCertificatesError
-                ? retryButton
-                : '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>';
+            return `${statusMessage || '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'}${refreshButtons}`;
         }
         const courseNames = new Map(courses.map((course) => [course.id, course.name]));
         return certificates.map((certificate) => {
@@ -465,12 +521,12 @@
                     <p>Numéro : ${escapeHtml(certificate.certificateNumber || certificate.validationNo || '—')}</p>
                 </div>
                 ${certificate.id && quizCertificate
-                    ? `<button class="sd-button sd-secondary" type="button" data-sd-quiz-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger PDF</button><button class="sd-button sd-secondary" type="button" data-sd-quiz-certificate="${escapeHtml(certificate.id)}" data-sd-certificate-format="png">${icon('download')}Télécharger PNG</button>`
+                    ? `<button class="sd-button sd-secondary" type="button" data-sd-quiz-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger PNG</button>`
                     : certificate.id
                         ? `<button class="sd-button sd-secondary" type="button" data-sd-certificate="${escapeHtml(certificate.id)}">${icon('download')}Télécharger</button>`
                         : ''}
             </article>`;
-        }).join('') + retryButton;
+        }).join('') + statusMessage + refreshButtons;
     }
 
     function renderCourses() {
@@ -632,7 +688,7 @@
     }
 
     function moduleQuizStateKey(moduleId) {
-        return `${String(dashboard?.student?.email || '').toLowerCase()}:${moduleId}`;
+        return `${getStudentIdentity().email}:${moduleId}`;
     }
 
     function renderLiveCard() {
@@ -824,22 +880,20 @@
     }
 
     async function loadQuizDashboard() {
-        const tokenHeaders = authHeaders();
-        if (!tokenHeaders.Authorization) {
+        const identity = getStudentIdentity();
+        if (!identity.authenticated) {
             quizDashboard = null;
-            quizDashboardError = '';
-            quizCertificates = [];
-            quizCertificatesError = 'Connectez-vous pour charger les certificats.';
-            quizCertificatesLoading = false;
-            if (dashboard) render();
+            quizDashboardError = identity.state === 'expired'
+                ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos résultats de quiz.'
+                : 'Connectez-vous pour charger vos résultats de quiz.';
+            if (dashboard && activeTab === 'quizzes') render();
             return;
         }
-        quizCertificatesLoading = true;
-        quizCertificatesError = '';
-        if (dashboard && activeTab === 'issued-certificates') render();
         quizDashboardError = '';
         try {
-            const data = await quizApiRequest('/api/quiz/dashboard');
+            const data = await quizApiRequest('/quiz/dashboard', {
+                headers: authHeaders(identity)
+            });
             if (!Array.isArray(data.quizzes)) {
                 throw new Error('Réponse invalide du service Quiz.');
             }
@@ -849,22 +903,69 @@
             quizDashboardError = quizServiceErrorMessage(error, 'les résultats des quiz');
             console.warn('Legacy quiz results could not be loaded:', error);
         }
-        try {
-            const certificateData = await quizApiRequest('/api/student/certificates');
-            quizCertificates = Array.isArray(certificateData.certificates)
-                ? certificateData.certificates.map((certificate) => ({ ...certificate, source: 'quiz' }))
-                : [];
-        } catch (certificateError) {
+        if (dashboard && activeTab === 'quizzes') render();
+    }
+
+    async function loadQuizCertificates() {
+        const identity = getStudentIdentity();
+        if (!identity.authenticated) {
+            quizCertificatesRequestId += 1;
+            quizCertificatesPromise = null;
             quizCertificates = [];
-            quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
-            console.error('Échec du chargement des certificats depuis le service Quiz.', {
-                url: `${quizApiBase}/api/student/certificates`,
-                error: certificateError
-            });
-        } finally {
+            quizCertificatesError = identity.state === 'expired'
+                ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.'
+                : 'Connectez-vous pour charger les certificats.';
             quizCertificatesLoading = false;
+            if (dashboard && activeTab === 'issued-certificates') render();
+            return;
         }
-        if (dashboard) render();
+        if (quizCertificatesPromise) return quizCertificatesPromise;
+
+        const requestId = ++quizCertificatesRequestId;
+        quizCertificatesLoading = true;
+        quizCertificatesError = '';
+        if (dashboard && activeTab === 'issued-certificates') render();
+
+        const request = (async () => {
+            try {
+                const certificateData = await quizApiRequest('/student/certificates', {
+                    cache: 'no-store',
+                    headers: authHeaders(identity)
+                });
+                if (requestId !== quizCertificatesRequestId
+                    || getStudentIdentity().token !== identity.token) return;
+                if (!Array.isArray(certificateData.certificates)) {
+                    throw new Error('La réponse de certificats du service Quiz est invalide.');
+                }
+                quizCertificates = certificateData.certificates.map((certificate) => ({
+                    ...certificate,
+                    source: 'quiz'
+                }));
+                studentSessionState = 'authenticated';
+            } catch (certificateError) {
+                if (requestId !== quizCertificatesRequestId
+                    || getStudentIdentity().token !== identity.token) return;
+                if (certificateError?.status === 401) {
+                    studentSessionState = 'expired';
+                    quizCertificatesError = 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.';
+                } else {
+                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
+                }
+                console.error('Échec du chargement des certificats depuis le service Quiz.', {
+                    url: `${quizApiBase}/student/certificates`,
+                    status: certificateError?.status || null,
+                    error: certificateError
+                });
+            } finally {
+                if (requestId === quizCertificatesRequestId) {
+                    quizCertificatesLoading = false;
+                    quizCertificatesPromise = null;
+                    if (dashboard && activeTab === 'issued-certificates') render();
+                }
+            }
+        })();
+        quizCertificatesPromise = request;
+        return request;
     }
 
     function quizAnswerStorageKey(quizId) {
@@ -901,6 +1002,21 @@
         const requestId = ++moduleProgressRequestId;
         const authorized = courseAccessIds();
         const accessibleCourses = courses.filter((course) => authorized.has(course.id));
+        const identity = getStudentIdentity();
+        if (!identity.authenticated) {
+            studentModuleProgress = new Map(accessibleCourses.map((course) => [
+                course.id,
+                {
+                    status: 'error',
+                    modules: [],
+                    message: identity.state === 'expired'
+                        ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger les modules Quiz.'
+                        : 'Connectez-vous pour charger les modules Quiz.'
+                }
+            ]));
+            render();
+            return;
+        }
         studentModuleProgress = new Map(accessibleCourses.map((course) => [
             course.id,
             { status: 'loading', modules: [] }
@@ -909,7 +1025,7 @@
 
         await Promise.all(accessibleCourses.map(async (course) => {
             try {
-                const data = await quizApiRequest(`/api/quiz/modules?formation=${encodeURIComponent(course.quiz)}`);
+                const data = await quizApiRequest(`/quiz/modules?formation=${encodeURIComponent(course.quiz)}`);
                 if (requestId !== moduleProgressRequestId) return;
                 if (!Array.isArray(data.modules)) {
                     throw new Error('La progression reçue du serveur est invalide.');
@@ -923,7 +1039,7 @@
                 studentModuleProgress.set(course.id, {
                     status: 'error',
                     modules: [],
-                    message: userFacingError(error, 'La progression des quiz ne peut pas être chargée pour le moment.')
+                    message: quizServiceErrorMessage(error, `la progression du cours ${course.name}`)
                 });
             }
         }));
@@ -956,7 +1072,7 @@
             startButton.textContent = resumeAutomatically ? 'Reprise en cours…' : 'Chargement du quiz…';
         }
         try {
-            const data = await quizApiRequest(`/api/quiz/modules/${encodeURIComponent(moduleId)}/start`, {
+            const data = await quizApiRequest(`/quiz/modules/${encodeURIComponent(moduleId)}/start`, {
                 method: 'POST',
                 body: JSON.stringify({ resumeOnly: resumeAutomatically })
             });
@@ -1017,7 +1133,7 @@
         if (submitButton) submitButton.disabled = true;
         setStatus('Correction de vos réponses par le serveur…');
         try {
-            const data = await quizApiRequest(`/api/quiz/modules/${encodeURIComponent(moduleId)}/submit`, {
+            const data = await quizApiRequest(`/quiz/modules/${encodeURIComponent(moduleId)}/submit`, {
                 method: 'POST',
                 body: JSON.stringify({ quizId: attempt.quizId, answers: attempt.answers })
             });
@@ -1082,6 +1198,7 @@
         liveSessionLoadState = 'loading';
         try {
             dashboard = await apiRequest('/student/dashboard');
+            studentSessionState = 'authenticated';
             const serverName = dashboard.student?.name;
             const displayName = typeof serverName === 'string' && serverName.trim()
                 ? serverName.trim()
@@ -1093,9 +1210,11 @@
             render();
             setStatus('');
             loadUpcomingLiveSession();
-            loadQuizDashboard();
+            void loadQuizDashboard();
+            void loadQuizCertificates();
             loadStudentModuleProgress();
         } catch (error) {
+            if (error?.status === 401) studentSessionState = 'expired';
             dashboard = null;
             moduleProgressRequestId += 1;
             studentModuleProgress = new Map();
@@ -1103,6 +1222,9 @@
             avatar.textContent = 'É';
             quizDashboard = null;
             quizCertificates = [];
+            quizCertificatesRequestId += 1;
+            quizCertificatesPromise = null;
+            quizCertificatesLoading = false;
             render();
             const message = userFacingError(error);
             const emptyMessage = panel.querySelector('.sd-empty');
@@ -1246,12 +1368,24 @@
         activeTab = tab.dataset.sdTab;
         render();
         setStatus('');
+        if (activeTab === 'issued-certificates') void loadQuizCertificates();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && dashboard && activeTab === 'issued-certificates') {
+            void loadQuizCertificates();
+        }
     });
     panel.addEventListener('click', async (event) => {
         const retryCertificatesButton = event.target.closest('[data-sd-retry-certificates]');
         if (retryCertificatesButton) {
             retryCertificatesButton.disabled = true;
-            await loadQuizDashboard();
+            await loadQuizCertificates();
+            return;
+        }
+        const refreshCertificatesButton = event.target.closest('[data-sd-refresh-certificates]');
+        if (refreshCertificatesButton) {
+            refreshCertificatesButton.disabled = true;
+            await loadQuizCertificates();
             return;
         }
         const retryQuizDashboardButton = event.target.closest('[data-sd-retry-quiz-dashboard]');
@@ -1322,6 +1456,7 @@
             render();
             setStatus('');
             tabsElement.querySelector(`[data-sd-tab="${activeTab}"]`)?.focus();
+            if (activeTab === 'issued-certificates') void loadQuizCertificates();
             return;
         }
         const continueButton = event.target.closest('[data-sd-continue]');
@@ -1352,10 +1487,7 @@
         if (quizCertificateButton) {
             quizCertificateButton.disabled = true;
             try {
-                await downloadQuizCertificate(
-                    quizCertificateButton.dataset.sdQuizCertificate,
-                    quizCertificateButton.dataset.sdCertificateFormat || 'pdf'
-                );
+                await downloadQuizCertificate(quizCertificateButton.dataset.sdQuizCertificate);
                 setStatus('');
             } catch (error) {
                 setStatus(userFacingError(error), true);
