@@ -1,4 +1,4 @@
-const CACHE_NAME = 'competence-academy-v18';
+const CACHE_NAME = 'competence-academy-v19';
 const urlsToCache = [
   '/',
   '/Logo.png',
@@ -69,6 +69,16 @@ self.addEventListener('notificationclick', event => {
 
 self.addEventListener('fetch', event => {
   const requestUrl = new URL(event.request.url);
+  const requestedHeaders = event.request.headers.get('access-control-request-headers') || '';
+  const isAuthenticatedRequest = event.request.headers.has('authorization')
+    || /(?:^|,\s*)authorization(?:\s*,|$)/i.test(requestedHeaders);
+  const isApiRequest = /^\/api\//.test(requestUrl.pathname);
+
+  if (isAuthenticatedRequest || isApiRequest) {
+    event.respondWith(fetch(event.request, { cache: 'no-store' }));
+    return;
+  }
+
   const isCoursePage = requestUrl.pathname.toLowerCase().includes('cours%20en%20ligne')
     || decodeURIComponent(requestUrl.pathname).toLowerCase().includes('cours en ligne');
 
