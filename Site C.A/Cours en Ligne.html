@@ -1679,10 +1679,25 @@
         if (!documentItem || documentItem.getAttribute('aria-disabled') === 'true') {
             throw new Error('Vous n’avez pas accès à ce document PDF.');
         }
+        const wrapper = documentItem.closest('.course-card-wrapper');
+        const videoContainer = wrapper?.querySelector('.video-container');
+        if (!wrapper || !videoContainer) throw new Error('Le lecteur vidéo de cette formation est introuvable.');
+        if (wrapper.style.display === 'none') {
+            document.querySelectorAll('.course-card-wrapper').forEach((courseWrapper) => {
+                courseWrapper.style.display = courseWrapper === wrapper ? 'block' : 'none';
+            });
+            document.querySelectorAll('.filter-btn').forEach((button) => {
+                button.classList.toggle(
+                    'active',
+                    button.getAttribute('onclick') === `filtrerCours('${wrapper.dataset.category}')`
+                );
+            });
+        }
         if (typeof window.openPdf !== 'function') throw new Error('Le lecteur PDF n’est pas disponible.');
         return window.openPdf(
             getStudentCourseDocumentUrl(courseId, 'inline').href,
-            documentItem.querySelector('.doc-name')?.textContent.trim() || 'Document PDF'
+            documentItem.querySelector('.doc-name')?.textContent.trim() || 'Document PDF',
+            videoContainer
         );
     };
 
