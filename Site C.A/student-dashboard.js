@@ -229,6 +229,7 @@
         }
         const opening = window.openCourseDocumentReader(courseId);
         closeDrawer();
+        document.querySelector('.pdf-viewer.is-open')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         await opening;
     }
 
