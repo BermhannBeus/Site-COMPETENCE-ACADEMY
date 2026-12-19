@@ -4999,11 +4999,24 @@ app.get('/api/student/assignments/:id/download', authenticate, async (req, res) 
 
 app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
     try {
+        const disposition = String(req.query.disposition || 'attachment');
+        if (!['inline', 'attachment'].includes(disposition)) {
+            return res.status(400).json({ success: false, message: 'Mode d’affichage du document invalide.' });
+        }
         const courseId = String(req.params.courseId || '');
         if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
             || !await CourseEnrollmentAccess.exists({ userId: req.user.id, courseId })) {
             return res.status(404).json({ success: false, message: 'Document introuvable ou accès inactif.' });
         }
+        const setDocumentHeaders = (fileName) => {
+            const safeFileName = sanitizeStudentAssignmentName(fileName);
+            res.set({
+                'Cache-Control': 'private, no-store',
+                'X-Content-Type-Options': 'nosniff',
+                'Content-Type': 'application/pdf',
+                'Content-Disposition': `${disposition}; filename="${safeFileName}"`
+            });
+        };
         const uploadedDocument = await CourseDocument.findOne({ courseId }).lean();
         if (uploadedDocument) {
             const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'courseDocuments' });
@@ -5011,10 +5024,7 @@ app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
             const fileExists = await fileCursor.hasNext();
             await fileCursor.close();
             if (fileExists) {
-                res.set('Cache-Control', 'private, no-store');
-                res.set('X-Content-Type-Options', 'nosniff');
-                res.type('application/pdf');
-                res.attachment(uploadedDocument.fileName);
+                setDocumentHeaders(uploadedDocument.fileName);
                 return bucket.openDownloadStream(uploadedDocument.storageId)
                     .on('error', (error) => {
                         console.error('Course document GridFS stream failed:', error);
@@ -5032,8 +5042,8 @@ app.get('/api/student/documents/:courseId', authenticate, async (req, res) => {
         if (path.dirname(filePath) !== courseDocumentsDirectory || !fs.existsSync(filePath)) {
             return res.status(404).json({ success: false, message: 'Le document n’est pas encore disponible.' });
         }
-        res.set('Cache-Control', 'private, no-store');
-        return res.download(filePath, courseDocumentFiles[courseId]);
+        setDocumentHeaders(courseDocumentFiles[courseId]);
+        return res.sendFile(filePath);
     } catch (error) {
         console.error('Course document download failed:', error);
         return res.status(500).json({ success: false, message: 'Impossible de télécharger ce document.' });
