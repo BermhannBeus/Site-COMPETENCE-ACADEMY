@@ -4,9 +4,9 @@
     const apiBase = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api');
-    const quizApiBase = window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    const quizApiBase = (window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5100'
-        : 'https://competence-academy-quiz.onrender.com');
+        : 'https://competence-academy-quiz.onrender.com')).replace(/\/+$/, '');
     const courses = [
         { id: 'bureautique', name: 'Informatique Bureautique', description: 'Introduction à Microsoft Word Professionnel', videoIds: ['bureautique-word'], quiz: 'informatique' },
         { id: 'photographie', name: 'Photographie', description: 'Exposition, lumière et composition', videoIds: ['photographie-manuel'], quiz: 'photographie' },
@@ -86,8 +86,16 @@
     }
 
     function authHeaders() {
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
-        return token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {};
+        for (const storage of [localStorage, sessionStorage]) {
+            const storedToken = storage.getItem('ca_token');
+            const token = typeof storedToken === 'string'
+                ? storedToken.trim().replace(/^Bearer\s+/i, '')
+                : '';
+            if (token && !/^(?:undefined|null)$/i.test(token)) {
+                return { Authorization: `Bearer ${token}` };
+            }
+        }
+        return {};
     }
 
     async function apiRequest(path, options = {}) {
@@ -849,7 +857,10 @@
         } catch (certificateError) {
             quizCertificates = [];
             quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
-            console.warn('Quiz certificates could not be loaded:', certificateError);
+            console.error('Échec du chargement des certificats depuis le service Quiz.', {
+                url: `${quizApiBase}/api/student/certificates`,
+                error: certificateError
+            });
         } finally {
             quizCertificatesLoading = false;
         }
@@ -1439,5 +1450,3 @@
     setTheme(theme);
     renderTabs();
 })();
-
-
