@@ -5,6 +5,8 @@ const cors = require('cors');
 const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const { createHmac, timingSafeEqual } = require('crypto');
+const path = require('path');
+const { spawn } = require('child_process');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5100);
@@ -12,18 +14,14 @@ const ACCOUNT_API_URL = String(process.env.ACCOUNT_API_URL
   || (process.env.NODE_ENV === 'production'
     ? 'https://site-competence-academy-backend.onrender.com/api'
     : 'http://localhost:5000/api')).replace(/\/+$/, '');
-const origins = [...new Set([
-  'https://competenceacademy.netlify.app',
-  ...String(process.env.FRONTEND_URLS || '')
-    .split(',')
-    .map((origin) => origin.trim().replace(/\/$/, ''))
-    .filter(Boolean)
-])];
-
 app.use(express.json({ limit: '512kb' }));
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || origins.includes(origin)) return callback(null, true);
+    const localDevelopmentOrigin = process.env.NODE_ENV !== 'production'
+      && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(origin || ''));
+    if (!origin || origin === 'https://competenceacademy.netlify.app' || localDevelopmentOrigin) {
+      return callback(null, true);
+    }
     return callback(new Error('Origin non autorisée.'));
   }
 }));
@@ -34,7 +32,10 @@ app.use('/api/', rateLimit({
   legacyHeaders: false
 }));
 
-const FORMATIONS = ['informatique', 'infographie', 'photographie', 'videographie', 'montage', 'quickbooks', 'surveillance'];
+const FORMATIONS = [
+  'informatique', 'infographie', 'photographie', 'videographie', 'montage',
+  'quickbooks', 'surveillance', 'reseaux', 'depannage-ordinateur'
+];
 const FORMATION_ACCESS_IDS = {
   informatique: 'bureautique',
   infographie: 'design',
@@ -42,8 +43,25 @@ const FORMATION_ACCESS_IDS = {
   videographie: 'videographie',
   montage: 'montage',
   quickbooks: 'quickbooks',
-  surveillance: 'surveillance'
+  surveillance: 'surveillance',
+  reseaux: 'reseaux',
+  'depannage-ordinateur': 'depannage-ordinateur'
 };
+const CERTIFICATE_COURSES = Object.entries(FORMATION_ACCESS_IDS).map(([formation, courseId]) => ({
+  formation,
+  courseId,
+  title: {
+    informatique: 'Computer Literacy',
+    infographie: 'Graphic Design',
+    photographie: 'Photography',
+    videographie: 'Videography',
+    montage: 'Video Editing',
+    quickbooks: 'QuickBooks',
+    surveillance: 'Surveillance',
+    reseaux: 'Networking',
+    'depannage-ordinateur': 'Computer Troubleshooting'
+  }[formation]
+}));
 const MODULE_PROGRESS_STATUSES = ['verrouille', 'en_cours', 'quiz_a_passer', 'reussi'];
 
 const quizModuleSchema = new mongoose.Schema({
@@ -175,6 +193,32 @@ const quizResultSchema = new mongoose.Schema({
 }, { timestamps: true });
 quizResultSchema.index({ userId: 1, formation: 1, completedAt: -1 });
 const QuizResult = mongoose.model('QuizResult', quizResultSchema);
+const certificateSchema = new mongoose.Schema({
+  studentId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+  courseId: { type: String, enum: CERTIFICATE_COURSES.map(({ courseId }) => courseId), required: true },
+  formation: { type: String, enum: FORMATIONS, required: true },
+  courseName: { type: String, required: true, trim: true, maxlength: 120 },
+  studentName: { type: String, required: true, trim: true, maxlength: 120 },
+  validationNo: { type: String, required: true, unique: true },
+  authenticationCodeHash: { type: String, required: true, unique: true, index: true },
+  pdfFileId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  pngFileId: { type: mongoose.Schema.Types.ObjectId, required: true },
+  status: { type: String, enum: ['issued', 'revoked'], default: 'issued', index: true },
+  issuedBy: { type: String, enum: ['admin', 'automatic'], required: true },
+  paymentBypassed: { type: Boolean, default: false },
+  quizBypassed: { type: Boolean, default: false },
+  issuedAt: { type: Date, required: true },
+  issuedByEmail: { type: String, default: '', trim: true, maxlength: 150 },
+  revokedAt: { type: Date, default: null },
+  revokedByEmail: { type: String, default: '', trim: true, maxlength: 150 }
+}, { timestamps: true, collection: 'certificates' });
+certificateSchema.index({ studentId: 1, courseId: 1 }, { unique: true, name: 'uniq_certificate_student_course' });
+const Certificate = mongoose.model('QuizCertificate', certificateSchema);
+const certificateCounterSchema = new mongoose.Schema({
+  _id: { type: Number, required: true },
+  sequence: { type: Number, required: true, min: 0 }
+}, { collection: 'certificatecounters', versionKey: false });
+const CertificateCounter = mongoose.model('CertificateCounter', certificateCounterSchema);
 const moduleProgressSchema = new mongoose.Schema({
   userId: { type: String, required: true },
   formation: { type: String, enum: FORMATIONS, required: true },
@@ -538,7 +582,7 @@ app.put('/api/admin/modules/:id', requireQuizAdmin, async (req, res) => {
         message: `Le module contient ${activeQuestionCount} question(s) active(s); le nombre demandé ne peut pas les dépasser.`
       });
     }
-    const updated = await QuizModule.findByIdAndUpdate(existing._id, document, { new: true, runValidators: true }).lean();
+    const updated = await QuizModule.findByIdAndUpdate(existing._id, document, { returnDocument: 'after', runValidators: true }).lean();
     return res.json({
       success: true,
       module: serializeQuizModule(updated, activeQuestionCount)
@@ -599,7 +643,7 @@ app.post('/api/admin/modules/:id/students/:studentId/unlock', requireQuizAdmin, 
         activeSessionId: null
       },
       $setOnInsert: { attempts: 0, bestScore: null }
-    }, { upsert: true, new: true, runValidators: true });
+    }, { upsert: true, returnDocument: 'after', runValidators: true });
     return res.json({ success: true, status: progress.status, manuallyUnlocked: true });
   } catch (error) {
     console.error('Quiz module manual unlock failed:', error);
@@ -764,7 +808,7 @@ app.put('/api/admin/questions/:id', requireQuizAdmin, async (req, res) => {
     }
     const duplicate = await Question.exists(questionDuplicateFilter(formation, document.question, existing._id));
     if (duplicate) return res.status(409).json({ success: false, message: 'Une autre question identique existe déjà dans cette formation.' });
-    const updated = await Question.findByIdAndUpdate(existing._id, document, { new: true, runValidators: true })
+    const updated = await Question.findByIdAndUpdate(existing._id, document, { returnDocument: 'after', runValidators: true })
       .select('question category options correctAnswer explanation active');
     res.json({ success: true, message: 'Question modifiée.', question: updated });
   } catch (error) {
@@ -958,6 +1002,518 @@ async function authenticateStudent(req, res, next) {
     clearTimeout(timeout);
   }
 }
+
+const CERTIFICATE_KIT_DIR = path.resolve(__dirname, '..', '..', 'certificate-kit', 'certificate-kit');
+const CERTIFICATE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const certificateSecret = () => {
+  const secret = String(process.env.CERT_SECRET || '');
+  if (Buffer.byteLength(secret, 'utf8') < 32) {
+    const error = new Error('Le moteur de certificats n’est pas configuré : CERT_SECRET doit contenir au moins 32 caractères.');
+    error.statusCode = 503;
+    throw error;
+  }
+  return secret;
+};
+const makeAuthenticationCode = (certificateId) => {
+  let value = BigInt(`0x${createHmac('sha256', certificateSecret()).update(String(certificateId)).digest('hex').slice(0, 16)}`);
+  let encoded = '';
+  for (let index = 0; index < 12; index += 1) {
+    encoded += CERTIFICATE_ALPHABET[Number(value % 32n)];
+    value /= 32n;
+  }
+  return `CA-${encoded.slice(0, 4)}-${encoded.slice(4, 8)}-${encoded.slice(8)}`;
+};
+const hashAuthenticationCode = (code) => createHmac('sha256', certificateSecret()).update(code).digest('hex');
+async function nextCertificateValidationNumber(year) {
+  try {
+    const counter = await CertificateCounter.findOneAndUpdate(
+      { _id: year },
+      { $inc: { sequence: 1 } },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    ).lean();
+    return `CA-${year}-${String(counter.sequence).padStart(6, '0')}`;
+  } catch (error) {
+    if (error.code !== 11000) throw error;
+    const counter = await CertificateCounter.findOneAndUpdate(
+      { _id: year },
+      { $inc: { sequence: 1 } },
+      { returnDocument: 'after' }
+    ).lean();
+    if (!counter) throw error;
+    return `CA-${year}-${String(counter.sequence).padStart(6, '0')}`;
+  }
+}
+function renderCertificateInMemory(payload) {
+  return new Promise((resolve, reject) => {
+    const python = process.env.PYTHON_BIN || (process.platform === 'win32' ? 'python' : 'python3');
+    let child;
+    try {
+      child = spawn(python, ['generate_certificates.py', '--render-json'], {
+        cwd: CERTIFICATE_KIT_DIR,
+        windowsHide: true,
+        stdio: ['pipe', 'pipe', 'pipe']
+      });
+    } catch (error) {
+      return reject(Object.assign(new Error(`Impossible de démarrer le moteur PDF/Pillow : ${error.message}`), { statusCode: 503 }));
+    }
+    const renderTimeout = setTimeout(() => {
+      child.kill();
+      reject(Object.assign(new Error('Le rendu du certificat a dépassé le délai maximal de 60 secondes.'), { statusCode: 503 }));
+    }, 60 * 1000);
+    renderTimeout.unref();
+    const stdout = [];
+    const stderr = [];
+    let outputBytes = 0;
+    child.stdout.on('data', (chunk) => {
+      outputBytes += chunk.length;
+      if (outputBytes > 48 * 1024 * 1024) {
+        child.kill();
+        reject(Object.assign(new Error('Le rendu du certificat dépasse la taille maximale autorisée.'), { statusCode: 503 }));
+        return;
+      }
+      stdout.push(chunk);
+    });
+    child.stderr.on('data', (chunk) => stderr.push(chunk));
+    child.on('error', (error) => {
+      clearTimeout(renderTimeout);
+      reject(Object.assign(
+        new Error(`Moteur Python indisponible (${python}) : ${error.message}. Installez Python et Pillow dans le service Quiz.`),
+        { statusCode: 503 }
+      ));
+    });
+    child.on('close', (code) => {
+      clearTimeout(renderTimeout);
+      if (code !== 0) {
+        const detail = Buffer.concat(stderr).toString('utf8').trim();
+        if (/Python was not found|No module named ['"]PIL['"]|No such file or directory/i.test(detail)) {
+          return reject(Object.assign(
+            new Error(`Moteur Python/Pillow indisponible : ${detail || python}. Installez Python et Pillow dans le service Quiz.`),
+            { statusCode: 503 }
+          ));
+        }
+        return reject(Object.assign(
+          new Error(detail || `Le rendu Python s’est terminé avec le code ${code}.`),
+          { statusCode: 503 }
+        ));
+      }
+      try {
+        const result = JSON.parse(Buffer.concat(stdout).toString('utf8'));
+        if (!result.success || !result.pdf || !result.png) throw new Error(result.message || 'Le moteur n’a pas produit les deux formats.');
+        return resolve(result);
+      } catch (error) {
+        return reject(Object.assign(new Error(`Réponse invalide du moteur de certificats : ${error.message}`), { statusCode: 503 }));
+      }
+    });
+    child.stdin.on('error', (error) => {
+      if (error.code !== 'EPIPE') console.error('Certificate renderer input failed:', error);
+    });
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+function uploadCertificateBuffer(bucket, filename, contentType, buffer) {
+  return new Promise((resolve, reject) => {
+    const stream = bucket.openUploadStream(filename, { contentType, metadata: { private: true, kind: 'certificate' } });
+    stream.once('error', (error) => {
+      bucket.delete(stream.id).catch((cleanupError) => {
+        console.error('Partial GridFS certificate cleanup failed:', cleanupError);
+      });
+      reject(error);
+    });
+    stream.once('finish', () => resolve(stream.id));
+    stream.end(buffer);
+  });
+}
+async function deleteCertificateFile(bucket, fileId) {
+  if (!fileId) return;
+  try {
+    await bucket.delete(fileId);
+  } catch (error) {
+    if (error.code !== 'ENOENT' && error.code !== 'FileNotFound') {
+      console.error('Private certificate file cleanup failed:', error);
+    }
+  }
+}
+async function issueCertificate({ student, course, issuedBy, issuedByEmail, paymentConfirmed, quizzesPassed, regenerate = false, endDate }) {
+  const existing = await Certificate.findOne({ studentId: student._id, courseId: course.courseId });
+  if (!regenerate && existing?.status === 'issued') return { certificate: existing, code: null, created: false };
+  if (issuedBy === 'automatic' && existing) return { certificate: existing, code: null, created: false };
+
+  const secret = certificateSecret();
+  const certificateId = existing?._id || new mongoose.Types.ObjectId();
+  const issuedAt = new Date();
+  const validationNo = await nextCertificateValidationNumber(issuedAt.getUTCFullYear());
+  const code = makeAuthenticationCode(certificateId);
+  const codeHash = createHmac('sha256', secret).update(code).digest('hex');
+  const started = new Date(student.createdAt || issuedAt);
+  const completed = endDate && Number.isFinite(new Date(endDate).getTime()) ? new Date(endDate) : issuedAt;
+  const durationDays = Math.max(1, Math.ceil((completed.getTime() - started.getTime()) / 86400000));
+  const rendered = await renderCertificateInMemory({
+    name: student.name,
+    student_id: String(student._id),
+    formation: course.title,
+    start_date: started.toISOString().slice(0, 10),
+    end_date: completed.toISOString().slice(0, 10),
+    duration: `${durationDays} day${durationDays === 1 ? '' : 's'}`,
+    authentication_code: code,
+    validation_no: validationNo
+  });
+  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'certificates' });
+  const safeCourse = course.courseId.replace(/[^a-z0-9-]/gi, '-');
+  const safeStudent = String(student._id);
+  let pdfFileId;
+  let pngFileId;
+  try {
+    pdfFileId = await uploadCertificateBuffer(
+      bucket,
+      `${safeStudent}-${safeCourse}.pdf`,
+      'application/pdf',
+      Buffer.from(rendered.pdf, 'base64')
+    );
+    pngFileId = await uploadCertificateBuffer(
+      bucket,
+      `${safeStudent}-${safeCourse}.png`,
+      'image/png',
+      Buffer.from(rendered.png, 'base64')
+    );
+    const document = {
+      studentId: student._id,
+      courseId: course.courseId,
+      formation: course.formation,
+      courseName: course.title,
+      studentName: student.name,
+      validationNo,
+      authenticationCodeHash: codeHash,
+      pdfFileId,
+      pngFileId,
+      status: 'issued',
+      issuedBy,
+      paymentBypassed: !paymentConfirmed,
+      quizBypassed: !quizzesPassed,
+      issuedAt,
+      issuedByEmail: issuedByEmail || '',
+      revokedAt: null,
+      revokedByEmail: ''
+    };
+    const certificate = existing
+      ? await Certificate.findOneAndUpdate(
+        { _id: existing._id, pdfFileId: existing.pdfFileId, pngFileId: existing.pngFileId },
+        { $set: document },
+        { returnDocument: 'after', runValidators: true }
+      )
+      : await Certificate.create({ _id: certificateId, ...document });
+    if (!certificate) {
+      const error = new Error('Le certificat a changé pendant son renouvellement. Rechargez la liste puis réessayez.');
+      error.statusCode = 409;
+      throw error;
+    }
+    if (existing) {
+      await Promise.all([
+        deleteCertificateFile(bucket, existing.pdfFileId),
+        deleteCertificateFile(bucket, existing.pngFileId)
+      ]);
+    }
+    return { certificate, code, created: !existing };
+  } catch (error) {
+    await Promise.all([
+      deleteCertificateFile(bucket, pdfFileId),
+      deleteCertificateFile(bucket, pngFileId)
+    ]);
+    throw error;
+  }
+}
+async function getCertificateEligibility(studentId, course) {
+  const modules = await QuizModule.find({
+    formation: course.formation,
+    active: true,
+    quizActive: true
+  }).select('_id').lean();
+  const passedResults = modules.length
+    ? await QuizResult.find({
+      userId: String(studentId),
+      formation: course.formation,
+      moduleId: { $in: modules.map((module) => module._id) },
+      passed: true
+    }).sort({ completedAt: -1 }).select('moduleId completedAt').lean()
+    : [];
+  const completionByModule = new Map();
+  passedResults.forEach((result) => {
+    const moduleId = String(result.moduleId);
+    if (!completionByModule.has(moduleId)) completionByModule.set(moduleId, result.completedAt);
+  });
+  const quizzesPassed = modules.length > 0 && modules.every((module) => completionByModule.has(String(module._id)));
+  const completedAt = quizzesPassed
+    ? new Date(Math.max(...Array.from(completionByModule.values(), (date) => new Date(date).getTime())))
+    : null;
+  const hasPaymentCollection = mongoose.connection.db.collection('coursepayments');
+  const paymentConfirmed = await hasPaymentCollection.findOne({
+    userId: new mongoose.Types.ObjectId(studentId),
+    courseId: course.courseId,
+    status: 'SUCCESSFUL'
+  }, { projection: { _id: 1 } });
+  return { quizzesPassed, completedAt, paymentConfirmed: Boolean(paymentConfirmed) };
+}
+async function maybeAutomaticallyIssueCertificate(studentId, formation) {
+  const course = CERTIFICATE_COURSES.find((entry) => entry.formation === formation);
+  if (!course) return;
+  const student = await mongoose.connection.collection('users').findOne(
+    { _id: new mongoose.Types.ObjectId(studentId) },
+    { projection: { _id: 1, name: 1, createdAt: 1 } }
+  );
+  if (!student?.name) return;
+  const eligibility = await getCertificateEligibility(studentId, course);
+  if (!eligibility.quizzesPassed || !eligibility.paymentConfirmed) return;
+  await issueCertificate({
+    student,
+    course,
+    issuedBy: 'automatic',
+    paymentConfirmed: true,
+    quizzesPassed: true,
+    endDate: eligibility.completedAt
+  });
+}
+async function sweepForNewlyEligibleCertificates() {
+  const recentPayments = await mongoose.connection.collection('coursepayments')
+    .find({ status: 'SUCCESSFUL' }, { projection: { userId: 1, courseId: 1 } })
+    .sort({ paidAt: -1 })
+    .limit(500)
+    .toArray();
+  for (const payment of recentPayments) {
+    const course = CERTIFICATE_COURSES.find((entry) => entry.courseId === payment.courseId);
+    if (!course || !payment.userId) continue;
+    if (await Certificate.exists({ studentId: payment.userId, courseId: payment.courseId })) continue;
+    try {
+      await maybeAutomaticallyIssueCertificate(String(payment.userId), course.formation);
+    } catch (error) {
+      console.error('Automatic certificate eligibility sweep failed:', error);
+    }
+  }
+}
+function certificateSummary(certificate) {
+  return {
+    id: String(certificate._id),
+    courseId: certificate.courseId,
+    courseName: certificate.courseName,
+    studentName: certificate.studentName,
+    validationNo: certificate.validationNo,
+    issuedAt: certificate.issuedAt,
+    status: certificate.status,
+    issuedBy: certificate.issuedBy,
+    paymentBypassed: certificate.paymentBypassed,
+    quizBypassed: certificate.quizBypassed
+  };
+}
+function streamCertificateFile(res, fileId, format, disposition) {
+  const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'certificates' });
+  res.set({
+    'Content-Type': format === 'pdf' ? 'application/pdf' : 'image/png',
+    'Content-Disposition': `${disposition}; filename="certificate.${format}"`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff'
+  });
+  const stream = bucket.openDownloadStream(fileId);
+  stream.on('error', (error) => {
+    if (res.headersSent) return res.destroy(error);
+    if (error.code === 'ENOENT' || error.code === 'FileNotFound') {
+      return res.status(404).json({ success: false, message: 'Fichier du certificat introuvable.' });
+    }
+    console.error('Certificate file streaming failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de lire le fichier du certificat.' });
+  });
+  stream.pipe(res);
+}
+
+app.get('/api/student/certificates', authenticateStudent, async (req, res) => {
+  try {
+    const certificates = await Certificate.find({ studentId: req.studentId, status: 'issued' })
+      .sort({ issuedAt: -1 }).lean();
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ success: true, certificates: certificates.map(certificateSummary) });
+  } catch (error) {
+    console.error('Student certificate list failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de charger les certificats.' });
+  }
+});
+app.get('/api/student/certificates/:id/:format', authenticateStudent, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !['pdf', 'png'].includes(req.params.format)) {
+    return res.status(400).json({ success: false, message: 'Certificat ou format invalide.' });
+  }
+  try {
+    const certificate = await Certificate.findOne({
+      _id: req.params.id,
+      studentId: req.studentId,
+      status: 'issued'
+    }).select('pdfFileId pngFileId');
+    if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable ou révoqué.' });
+    return streamCertificateFile(
+      res,
+      req.params.format === 'pdf' ? certificate.pdfFileId : certificate.pngFileId,
+      req.params.format,
+      'attachment'
+    );
+  } catch (error) {
+    console.error('Student certificate download failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de télécharger le certificat.' });
+  }
+});
+app.get('/api/admin/certificates', requireQuizAdmin, async (req, res) => {
+  try {
+    const filter = {};
+    if (req.query.status === 'issued' || req.query.status === 'revoked') filter.status = req.query.status;
+    const certificates = await Certificate.find(filter).sort({ issuedAt: -1 }).limit(100).lean();
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ success: true, certificates: certificates.map(certificateSummary) });
+  } catch (error) {
+    console.error('Admin certificate list failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de charger les certificats.' });
+  }
+});
+app.post('/api/admin/certificates/issue', requireQuizAdmin, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const course = CERTIFICATE_COURSES.find((entry) => entry.courseId === String(req.body?.courseId || ''));
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 150 || !course) {
+    return res.status(400).json({ success: false, message: 'Adresse e-mail ou formation invalide.' });
+  }
+  try {
+    const matches = await mongoose.connection.collection('users').find(
+      { email },
+      { projection: { _id: 1, email: 1, name: 1, createdAt: 1 } }
+    ).collation({ locale: 'en', strength: 2 }).limit(2).toArray();
+    if (!matches.length) return res.status(404).json({ success: false, message: 'Aucun compte étudiant ne correspond à cette adresse.' });
+    if (matches.length > 1) return res.status(409).json({ success: false, message: 'Plusieurs comptes correspondent à cette adresse.' });
+    if (!matches[0].name) return res.status(400).json({ success: false, message: 'Le compte étudiant ne contient pas de nom valide.' });
+    const eligibility = await getCertificateEligibility(String(matches[0]._id), course);
+    const result = await issueCertificate({
+      student: matches[0],
+      course,
+      issuedBy: 'admin',
+      issuedByEmail: req.admin.email,
+      paymentConfirmed: eligibility.paymentConfirmed,
+      quizzesPassed: eligibility.quizzesPassed,
+      regenerate: req.body?.regenerate === true,
+      endDate: eligibility.completedAt
+    });
+    res.set('Cache-Control', 'private, no-store');
+    return res.status(result.created ? 201 : 200).json({
+      success: true,
+      certificate: certificateSummary(result.certificate),
+      authenticationCode: result.code,
+      message: result.code
+        ? 'Certificat délivré et publié dans le dashboard étudiant.'
+        : 'Un certificat existe déjà pour cette formation.'
+    });
+  } catch (error) {
+    console.error('Admin certificate issue failed:', error);
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || 'Impossible de générer le certificat.'
+    });
+  }
+});
+app.post('/api/admin/certificates/:id/regenerate', requireQuizAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Identifiant de certificat invalide.' });
+  try {
+    const existing = await Certificate.findById(req.params.id).lean();
+    if (!existing) return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+    const course = CERTIFICATE_COURSES.find((entry) => entry.courseId === existing.courseId);
+    const student = await mongoose.connection.collection('users').findOne(
+      { _id: existing.studentId },
+      { projection: { _id: 1, name: 1, createdAt: 1 } }
+    );
+    if (!course || !student?.name) return res.status(404).json({ success: false, message: 'Compte étudiant ou formation introuvable.' });
+    const eligibility = await getCertificateEligibility(String(student._id), course);
+    const result = await issueCertificate({
+      student,
+      course,
+      issuedBy: 'admin',
+      issuedByEmail: req.admin.email,
+      paymentConfirmed: eligibility.paymentConfirmed,
+      quizzesPassed: eligibility.quizzesPassed,
+      regenerate: true
+    });
+    return res.json({
+      success: true,
+      certificate: certificateSummary(result.certificate),
+      authenticationCode: result.code,
+      message: 'Certificat régénéré et republié dans le dashboard étudiant.'
+    });
+  } catch (error) {
+    console.error('Admin certificate regeneration failed:', error);
+    return res.status(error.statusCode || 500).json({ success: false, message: error.message || 'Impossible de régénérer le certificat.' });
+  }
+});
+app.post('/api/admin/certificates/:id/revoke', requireQuizAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ success: false, message: 'Identifiant de certificat invalide.' });
+  try {
+    const certificate = await Certificate.findOneAndUpdate(
+      { _id: req.params.id, status: 'issued' },
+      { $set: { status: 'revoked', revokedAt: new Date(), revokedByEmail: req.admin.email } },
+      { returnDocument: 'after' }
+    );
+    if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable ou déjà révoqué.' });
+    return res.json({ success: true, certificate: certificateSummary(certificate), message: 'Certificat révoqué.' });
+  } catch (error) {
+    console.error('Admin certificate revocation failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de révoquer le certificat.' });
+  }
+});
+app.get('/api/admin/certificates/:id/:format', requireQuizAdmin, async (req, res) => {
+  if (!mongoose.isValidObjectId(req.params.id) || !['pdf', 'png'].includes(req.params.format)) {
+    return res.status(400).json({ success: false, message: 'Certificat ou format invalide.' });
+  }
+  try {
+    const certificate = await Certificate.findById(req.params.id).select('pdfFileId pngFileId');
+    if (!certificate) return res.status(404).json({ success: false, message: 'Certificat introuvable.' });
+    return streamCertificateFile(
+      res,
+      req.params.format === 'pdf' ? certificate.pdfFileId : certificate.pngFileId,
+      req.params.format,
+      'attachment'
+    );
+  } catch (error) {
+    console.error('Admin certificate download failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de télécharger le certificat.' });
+  }
+});
+const verifyCertificateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+async function verifyPublicCertificate(req, res) {
+  res.set('Cache-Control', 'no-store');
+  const code = String(req.params.code || '').trim().toUpperCase();
+  if (!/^CA-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(code)) {
+    return res.json({ success: true, status: 'unknown' });
+  }
+  try {
+    const codeHash = hashAuthenticationCode(code);
+    const certificate = await Certificate.findOne({ authenticationCodeHash: codeHash })
+      .select('authenticationCodeHash status courseName studentName validationNo issuedAt revokedAt').lean();
+    const expected = Buffer.from(codeHash, 'hex');
+    const actual = certificate
+      ? Buffer.from(certificate.authenticationCodeHash, 'hex')
+      : Buffer.alloc(expected.length);
+    const matches = actual.length === expected.length && timingSafeEqual(actual, expected);
+    if (!certificate || !matches) return res.json({ success: true, status: 'unknown' });
+    return res.json({
+      success: true,
+      status: certificate.status === 'issued' ? 'valid' : 'revoked',
+      certificate: {
+        courseName: certificate.courseName,
+        studentName: certificate.studentName,
+        validationNo: certificate.validationNo,
+        issuedAt: certificate.issuedAt,
+        revokedAt: certificate.revokedAt
+      }
+    });
+  } catch (error) {
+    console.error('Public certificate verification failed:', error);
+    return res.status(500).json({ success: false, message: 'Impossible de vérifier ce certificat.' });
+  }
+}
+app.get('/verify/:code', verifyCertificateLimiter, verifyPublicCertificate);
+app.get('/api/verify/:code', verifyCertificateLimiter, verifyPublicCertificate);
 
 async function verifyQuizSessionAccess(req, res, next) {
   const isQuizProgressRequest = req.path === '/answer' || req.path === '/next' || req.path === '/finish';
@@ -1299,7 +1855,7 @@ app.post('/api/quiz/modules/:moduleId/start', async (req, res) => {
       claimedProgress = await QuizModuleProgress.findOneAndUpdate(attemptFilter, {
         $inc: { attempts: 1 },
         $set: { activeSessionId: session._id, lastAttemptAt: startedAt }
-      }, { new: true });
+      }, { returnDocument: 'after' });
     } catch (error) {
       await QuizSession.deleteOne({ _id: session._id, userId: req.studentId });
       throw error;
@@ -1450,6 +2006,10 @@ app.post('/api/quiz/modules/:moduleId/submit', async (req, res) => {
       $max: { bestScore: percentage }
     });
     const updatedModules = await synchronizeStudentModuleProgress(req.studentId, module.formation);
+    if (passed) {
+      maybeAutomaticallyIssueCertificate(req.studentId, module.formation)
+        .catch((error) => console.error('Automatic certificate issuance failed:', error));
+    }
     const nextModule = updatedModules.find((entry) => entry.module.sortOrder > module.sortOrder && entry.progress.status !== 'reussi');
     res.set('Cache-Control', 'private, no-store');
     return res.json({
@@ -1791,6 +2351,10 @@ app.post('/api/quiz/finish', async (req, res) => {
         passed: percentage >= LEGACY_PASSING_PERCENTAGE,
         completedAt: new Date()
       });
+      if (result.passed) {
+        maybeAutomaticallyIssueCertificate(req.studentId, result.formation)
+          .catch((error) => console.error('Automatic certificate issuance failed:', error));
+      }
     } catch (error) {
       if (error.code !== 11000) throw error;
       result = await QuizResult.findOne({ quizId, userId: req.studentId });
@@ -1832,6 +2396,13 @@ async function start() {
   console.log('Quiz MongoDB connected');
   console.log('Quiz backend uses the Quiz Backend folder; add the real question bank to the QuizQuestion collection.');
   app.listen(PORT, () => console.log(`Quiz backend running on port ${PORT}`));
+  sweepForNewlyEligibleCertificates()
+    .catch((error) => console.error('Initial certificate eligibility sweep failed:', error));
+  const certificateSweepTimer = setInterval(() => {
+    sweepForNewlyEligibleCertificates()
+      .catch((error) => console.error('Certificate eligibility sweep failed:', error));
+  }, 5 * 60 * 1000);
+  certificateSweepTimer.unref();
 }
 
 start().catch((error) => {
