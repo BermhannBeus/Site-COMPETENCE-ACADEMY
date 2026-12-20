@@ -45,6 +45,7 @@
     const avatar = document.getElementById('sdAvatar');
     let activeTab = 'courses';
     let dashboard = null;
+    let dashboardLoading = false;
     let quizDashboard = null;
     let quizDashboardError = '';
     let quizCertificates = [];
@@ -149,7 +150,7 @@
         const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
         if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+        const timeoutId = window.setTimeout(() => controller.abort(), 25000);
         try {
             const response = await fetch(`${apiBase}${path}`, {
                 ...options,
@@ -173,7 +174,7 @@
         const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
         if (options.body) headers['Content-Type'] = 'application/json';
         const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 12000);
+        const timeout = window.setTimeout(() => controller.abort(), 25000);
         try {
             const response = await fetch(`${quizApiBase}${path}`, {
                 ...options,
@@ -364,6 +365,9 @@
                 ? 'Votre session étudiante a expiré. Reconnectez-vous puis réessayez.'
                 : 'Le service a refusé cette requête; votre espace étudiant reste ouvert.';
         }
+        if (error?.status === 504) {
+            return 'La synchronisation prend un peu plus de temps que prévu. Réessayez dans un instant.';
+        }
         if (error?.status === 404) {
             return notFoundMessage;
         }
@@ -371,7 +375,7 @@
             return 'Le fichier dépasse la limite autorisée de 20 Mo.';
         }
         if (error?.status >= 500 || !Number.isInteger(error?.status)) {
-            return 'Connexion momentanément indisponible. Réessayez.';
+            return 'La synchronisation prend un peu plus de temps que prévu. Réessayez dans un instant.';
         }
         const message = String(error.message || '');
         if (!message || /failed to fetch|https?:\/\/|http\s*\d{3}|stack|trace|route|endpoint|mongodb|render/i.test(message)) {
@@ -1202,12 +1206,27 @@
     }
 
     async function loadDashboard() {
-        setStatus('Chargement de votre espace…');
+        if (dashboardLoading) return;
+        dashboardLoading = true;
+        setStatus(dashboard ? 'Mise à jour de vos données…' : 'Chargement de votre espace…');
         liveSessionRequestId += 1;
         upcomingLiveSession = null;
         liveSessionLoadState = 'loading';
         try {
-            dashboard = await apiRequest('/student/dashboard');
+            let requestError;
+            for (let attempt = 0; attempt < 2; attempt += 1) {
+                try {
+                    dashboard = await apiRequest('/student/dashboard');
+                    requestError = null;
+                    break;
+                } catch (error) {
+                    requestError = error;
+                    const retryable = error?.status >= 500 || !Number.isInteger(error?.status);
+                    if (attempt > 0 || !retryable || window.location.protocol === 'file:') throw error;
+                    await new Promise((resolve) => window.setTimeout(resolve, 800));
+                }
+            }
+            if (requestError) throw requestError;
             studentSessionState = 'authenticated';
             const serverName = dashboard.student?.name;
             const displayName = typeof serverName === 'string' && serverName.trim()
@@ -1225,21 +1244,35 @@
             loadStudentModuleProgress();
         } catch (error) {
             if (error?.status === 401) studentSessionState = 'expired';
-            dashboard = null;
-            moduleProgressRequestId += 1;
-            studentModuleProgress = new Map();
-            title.textContent = 'Compte étudiant';
-            avatar.textContent = 'É';
-            quizDashboard = null;
-            quizCertificates = [];
-            quizCertificatesRequestId += 1;
-            quizCertificatesPromise = null;
-            quizCertificatesLoading = false;
-            render();
-            const message = userFacingError(error);
-            const emptyMessage = panel.querySelector('.sd-empty');
-            if (emptyMessage) emptyMessage.textContent = message;
             setStatus('');
+            const keepCachedDashboard = dashboard
+                && (error?.status >= 500 || !Number.isInteger(error?.status))
+                && error?.status !== 401;
+            if (keepCachedDashboard) {
+                render();
+                panel.insertAdjacentHTML('afterbegin', `<div class="sd-sync-notice" role="status">
+                    <span>Vos données récentes restent affichées. La mise à jour a échoué.</span>
+                    <button class="sd-button sd-secondary" type="button" data-sd-retry-dashboard>Réessayer</button>
+                </div>`);
+            } else {
+                dashboard = null;
+                moduleProgressRequestId += 1;
+                studentModuleProgress = new Map();
+                title.textContent = 'Compte étudiant';
+                avatar.textContent = 'É';
+                quizDashboard = null;
+                quizCertificates = [];
+                quizCertificatesRequestId += 1;
+                quizCertificatesPromise = null;
+                quizCertificatesLoading = false;
+                render();
+                panel.innerHTML = `<div class="sd-load-state" role="status">
+                    <p>${escapeHtml(userFacingError(error))}</p>
+                    <button class="sd-button sd-secondary" type="button" data-sd-retry-dashboard>Réessayer</button>
+                </div>`;
+            }
+        } finally {
+            dashboardLoading = false;
         }
     }
 
@@ -1249,15 +1282,15 @@
         drawer.setAttribute('aria-hidden', 'false');
         openButton.setAttribute('aria-expanded', 'true');
         closeButton.focus({ preventScroll: true });
-        loadDashboard();
+        void loadDashboard();
     }
 
     window.addEventListener('focus', () => {
-        if (document.body.classList.contains('sd-open')) loadDashboard();
+        if (document.body.classList.contains('sd-open') && dashboard) void loadDashboard();
     });
 
     window.addEventListener('course-progress-updated', () => {
-        if (document.body.classList.contains('sd-open') && dashboard) loadDashboard();
+        if (document.body.classList.contains('sd-open') && dashboard) void loadDashboard();
     });
 
     function closeDrawer() {
@@ -1386,6 +1419,13 @@
         }
     });
     panel.addEventListener('click', async (event) => {
+        const retryDashboardButton = event.target.closest('[data-sd-retry-dashboard]');
+        if (retryDashboardButton) {
+            retryDashboardButton.disabled = true;
+            retryDashboardButton.textContent = 'Chargement…';
+            await loadDashboard();
+            return;
+        }
         const retryCertificatesButton = event.target.closest('[data-sd-retry-certificates]');
         if (retryCertificatesButton) {
             retryCertificatesButton.disabled = true;
