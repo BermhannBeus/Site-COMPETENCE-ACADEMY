@@ -101,7 +101,7 @@
                         </div>
                     </div>
                     <div class="forgot-pass">
-                        <a href="#" onclick="switchView('forgot')">Mot de passe oublié ?</a>
+                        <a id="forgotPasswordLink" href="#" onclick="switchView('forgot'); return false;">Mot de passe oublié ?</a>
                     </div>
                     <button type="submit" class="btn-submit">Se connecter</button>
                 </form>
@@ -225,6 +225,10 @@
                             </select>
                         </div>
                     </div>
+                    <div id="signupCaptcha" class="signup-captcha" hidden>
+                        <div id="signupCaptchaWidget"></div>
+                        <p id="signupCaptchaStatus" role="status" aria-live="polite" hidden></p>
+                    </div>
                     <label class="signup-consent">
                         <input type="checkbox" id="signupConsent" required>
                         <span>J'accepte les <a href="conditions.html" target="_blank" rel="noopener noreferrer">Conditions d'utilisation</a> et la <a href="privacy.html" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a>.</span>
@@ -232,6 +236,10 @@
                     <button type="submit" id="signupSubmitButton" class="btn-submit" disabled>S'inscrire</button>
                 </form>
 
+                <div class="signup-google-option">
+                    <span>Ou créer un compte avec Google</span>
+                    <div id="googleSignupSignInButton"></div>
+                </div>
                 <div class="switch-text">
                     Déjà un compte ? <a href="#" onclick="switchView('login'); return false;">Se connecter</a>
                 </div>
@@ -384,6 +392,10 @@
         </div>
     </div>
 
+    <div id="authToast" class="auth-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
+        <span id="authToastMessage"></span>
+        <span id="authToastCountdown" class="auth-toast-countdown" aria-live="off" hidden></span>
+    </div>
 
 <!-- Scripts de la page de connexion -->
     <script>
@@ -393,6 +405,178 @@
          : 'https://site-competence-academy-backend.onrender.com/api';
        const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
        let activeAccessChallengeId = sessionStorage.getItem('ca_access_challenge_id') || '';
+       let signupCaptchaConfig = null;
+       let signupCaptchaWidgetId = null;
+       let signupCaptchaToken = '';
+       let signupCaptchaScriptPromise = null;
+       let signupCaptchaScriptProvider = '';
+       let signupCaptchaLoading = false;
+       let signupRegistrationOpen = true;
+       let authToastHideTimer = null;
+       let authToastCountdownTimer = null;
+
+       function hideAuthToast() {
+           const toast = document.getElementById('authToast');
+           if (!toast) return;
+           window.clearTimeout(authToastHideTimer);
+           window.clearInterval(authToastCountdownTimer);
+           toast.classList.remove('is-visible');
+           toast.hidden = true;
+       }
+
+       function showAuthToast(message, options = {}) {
+           const toast = document.getElementById('authToast');
+           const toastMessage = document.getElementById('authToastMessage');
+           const countdown = document.getElementById('authToastCountdown');
+           if (!toast || !toastMessage || !countdown) return;
+
+           window.clearTimeout(authToastHideTimer);
+           window.clearInterval(authToastCountdownTimer);
+           toast.dataset.tone = options.tone || 'error';
+           toastMessage.textContent = String(message || 'Une erreur est survenue.');
+           countdown.hidden = true;
+           countdown.textContent = '';
+           toast.hidden = false;
+           window.requestAnimationFrame(() => toast.classList.add('is-visible'));
+
+           const retryAfterSeconds = Math.ceil(Number(options.retryAfterSeconds) || 0);
+           if (retryAfterSeconds > 0) {
+               const deadline = Date.now() + retryAfterSeconds * 1000;
+               const updateCountdown = () => {
+                   const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+                   const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+                   const seconds = String(secondsLeft % 60).padStart(2, '0');
+                   countdown.textContent = `${minutes}:${seconds}`;
+                   countdown.hidden = false;
+                   if (!secondsLeft) {
+                       window.clearInterval(authToastCountdownTimer);
+                       authToastHideTimer = window.setTimeout(hideAuthToast, 5000);
+                   }
+               };
+               updateCountdown();
+               authToastCountdownTimer = window.setInterval(updateCountdown, 250);
+               return;
+           }
+           authToastHideTimer = window.setTimeout(hideAuthToast, options.duration || 5500);
+       }
+
+       function showAuthFailure(response, data, fallbackMessage) {
+           const retryAfterSeconds = Number(data?.retryAfterSeconds)
+               || Number(response.headers.get('Retry-After'))
+               || 0;
+           showAuthToast(data?.message || fallbackMessage, {
+               tone: response.status === 423 || response.status === 429 ? 'warning' : 'error',
+               retryAfterSeconds
+           });
+           if (data?.suggestPasswordReset === true) {
+               const forgotLink = document.getElementById('forgotPasswordLink');
+               if (forgotLink) {
+                   forgotLink.classList.add('is-suggested');
+                   forgotLink.focus({ preventScroll: true });
+                   window.setTimeout(() => forgotLink.classList.remove('is-suggested'), 12000);
+               }
+           }
+       }
+
+       function updateSignupSubmitState() {
+           const button = document.getElementById('signupSubmitButton');
+           const consent = document.getElementById('signupConsent');
+           if (button && consent) {
+               button.disabled = !signupRegistrationOpen || !consent.checked || !signupCaptchaToken;
+           }
+       }
+
+       function clearSignupCaptchaToken() {
+           signupCaptchaToken = '';
+           updateSignupSubmitState();
+       }
+
+       function onSignupCaptchaVerified(token) {
+           signupCaptchaToken = String(token || '');
+           const status = document.getElementById('signupCaptchaStatus');
+           if (status) status.hidden = true;
+           updateSignupSubmitState();
+       }
+
+       function resetSignupCaptcha() {
+           clearSignupCaptchaToken();
+           if (signupCaptchaWidgetId === null || !signupCaptchaConfig) return;
+           if (signupCaptchaConfig.provider === 'turnstile' && window.turnstile) {
+               window.turnstile.reset(signupCaptchaWidgetId);
+           } else if (signupCaptchaConfig.provider === 'recaptcha' && window.grecaptcha) {
+               window.grecaptcha.reset(signupCaptchaWidgetId);
+           }
+       }
+
+       async function loadSignupCaptcha() {
+           const captchaContainer = document.getElementById('signupCaptcha');
+           const widget = document.getElementById('signupCaptchaWidget');
+           const status = document.getElementById('signupCaptchaStatus');
+           if (!captchaContainer || !widget || signupCaptchaLoading || signupCaptchaWidgetId !== null) return;
+           captchaContainer.hidden = false;
+           signupCaptchaLoading = true;
+           status.textContent = 'Chargement de la vérification anti-robot…';
+           status.hidden = false;
+
+           try {
+               if (!signupCaptchaConfig) {
+                   const response = await fetch(`${API_BASE_URL}/captcha-config`, { cache: 'no-store' });
+                   const data = await response.json().catch(() => ({}));
+                   if (!response.ok || !data.success || !data.siteKey
+                       || !['turnstile', 'recaptcha'].includes(data.provider)) {
+                       throw new Error(data.message || 'La vérification anti-robot est indisponible.');
+                   }
+                   signupCaptchaConfig = { provider: data.provider, siteKey: data.siteKey };
+               }
+
+               const isTurnstile = signupCaptchaConfig.provider === 'turnstile';
+               const apiReady = () => isTurnstile
+                   ? Boolean(window.turnstile)
+                   : Boolean(window.grecaptcha?.render);
+               if (!apiReady()) {
+                   if (!signupCaptchaScriptPromise || signupCaptchaScriptProvider !== signupCaptchaConfig.provider) {
+                       signupCaptchaScriptProvider = signupCaptchaConfig.provider;
+                       signupCaptchaScriptPromise = new Promise((resolve, reject) => {
+                           const script = document.createElement('script');
+                           script.src = isTurnstile
+                               ? 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+                               : 'https://www.google.com/recaptcha/api.js?render=explicit';
+                           script.async = true;
+                           script.defer = true;
+                           script.onload = resolve;
+                           script.onerror = () => reject(new Error('Impossible de charger la vérification anti-robot.'));
+                           document.head.appendChild(script);
+                       });
+                   }
+                   await signupCaptchaScriptPromise;
+               }
+
+               if (!document.getElementById('signupForm')?.classList.contains('active')) return;
+               const callbacks = {
+                   callback: onSignupCaptchaVerified,
+                   'expired-callback': clearSignupCaptchaToken,
+                   'error-callback': clearSignupCaptchaToken
+               };
+               signupCaptchaWidgetId = isTurnstile
+                   ? window.turnstile.render(widget, { sitekey: signupCaptchaConfig.siteKey, ...callbacks })
+                   : window.grecaptcha.render(widget, { sitekey: signupCaptchaConfig.siteKey, ...callbacks });
+               status.hidden = true;
+           } catch (error) {
+               if (signupCaptchaConfig
+                   && signupCaptchaScriptProvider === signupCaptchaConfig.provider
+                   && (signupCaptchaConfig.provider === 'turnstile'
+                       ? !window.turnstile
+                       : !window.grecaptcha?.render)) {
+                   signupCaptchaScriptPromise = null;
+                   signupCaptchaScriptProvider = '';
+               }
+               status.textContent = error.message || 'La vérification anti-robot est indisponible.';
+               status.hidden = false;
+               showAuthToast(status.textContent);
+           } finally {
+               signupCaptchaLoading = false;
+           }
+       }
 
        function showSingleSessionNotice(data) {
            if (data?.message !== SINGLE_SESSION_MESSAGE) return false;
@@ -826,6 +1010,8 @@
             else if (viewType === 'profile' && profileView) profileView.classList.add('active');
             else if (viewType === 'accessConfirmation' && accessConfirmationForm) accessConfirmationForm.classList.add('active');
             else if (viewType === 'certificateProfile' && certificateProfileForm) certificateProfileForm.classList.add('active');
+            if (viewType === 'signup') loadSignupCaptcha();
+            if (viewType === 'login' || viewType === 'signup') renderGoogleSignInButton();
         }
 
         async function handleLoginOrSignup(event, endpoint) {
@@ -845,6 +1031,11 @@
                 }
                 if (!consent.checked) {
                     consent.reportValidity();
+                    return;
+                }
+                if (!signupCaptchaToken) {
+                    showAuthToast('Validez la vérification anti-robot avant de créer votre compte.');
+                    document.getElementById('signupCaptcha').scrollIntoView({ behavior: 'smooth', block: 'center' });
                     return;
                 }
             }
@@ -869,10 +1060,17 @@
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ name, email, password, ...registrationDetails })
+                    body: JSON.stringify({
+                        name,
+                        email,
+                        password,
+                        ...registrationDetails,
+                        ...(endpoint === 'signup' ? { captchaToken: signupCaptchaToken } : {})
+                    })
                 });
 
                 const data = await response.json();
+                if (endpoint === 'signup') resetSignupCaptcha();
                 if (response.status === 401 && showSingleSessionNotice(data)) return;
 
                 if (response.ok && data.success && data.authenticated) {
@@ -880,27 +1078,42 @@
                 } else if (response.ok && data.success && data.challengeId) {
                     showAccessConfirmation(data.challengeId, data.message);
                 } else {
-                    alert(data.message || 'Une erreur est survenue.');
+                    showAuthFailure(response, data, 'Une erreur est survenue.');
                 }
 
             } catch (error) {
                 console.error('Erreur de connexion:', error);
-                alert('Échec de la connexion au serveur.');
+                if (endpoint === 'signup') resetSignupCaptcha();
+                showAuthToast('Échec de la connexion au serveur.');
             }
         }
 
         // Traitement de la réponse Google OAuth
         async function handleCredentialResponse(response) {
             document.getElementById('loginSessionNotice').hidden = true;
+            const isSignup = document.getElementById('signupForm').classList.contains('active');
+            if (isSignup && !signupRegistrationOpen) {
+                showAuthToast('La création de nouveaux comptes est temporairement fermée.');
+                return;
+            }
+            if (isSignup && !signupCaptchaToken) {
+                showAuthToast('Validez la vérification anti-robot avant de créer votre compte.');
+                document.getElementById('signupCaptcha').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                return;
+            }
             try {
                 const res = await fetch(`${API_BASE_URL}/google-login`, {
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ token: response.credential })
+                    body: JSON.stringify({
+                        token: response.credential,
+                        ...(isSignup ? { captchaToken: signupCaptchaToken } : {})
+                    })
                 });
 
                 const data = await res.json();
+                if (isSignup) resetSignupCaptcha();
                 if (res.status === 401 && showSingleSessionNotice(data)) return;
 
                 if (res.ok && data.success && data.authenticated) {
@@ -908,11 +1121,12 @@
                 } else if (res.ok && data.success && data.challengeId) {
                     showAccessConfirmation(data.challengeId, data.message);
                 } else {
-                    alert(data.message || 'Erreur lors de la connexion Google.');
+                    showAuthFailure(res, data, 'Erreur lors de la connexion Google.');
                 }
             } catch (error) {
                 console.error('Erreur Google Login:', error);
-                alert('Impossible de se connecter avec Google.');
+                if (isSignup) resetSignupCaptcha();
+                showAuthToast('Impossible de se connecter avec Google.');
             }
         }
 
@@ -1008,14 +1222,14 @@
               const data = await response.json();
 
               if (response.ok && data.success) {
-                  alert(data.message || 'Un code à 6 chiffres a été envoyé.');
+                  showAuthToast(data.message || 'Un code à 6 chiffres a été envoyé.', { tone: 'success' });
                   switchView('resetCode');
               } else {
-                  alert('Erreur : ' + (data.message || 'Impossible d\'envoyer l\'email.'));
+                  showAuthFailure(response, data, 'Impossible d’envoyer l’e-mail.');
               }
           } catch (error) {
               console.error('Erreur forgot-password:', error);
-              alert('Erreur réelle : ' + error.message);
+              showAuthToast('Impossible de contacter le serveur. Vérifiez votre connexion.');
           }
       }
       
@@ -1039,14 +1253,14 @@
                 const data = await response.json();
 
                 if (response.ok && data.success) {
-                    alert(data.message || 'Votre mot de passe a été modifié avec succès !');
+                    showAuthToast(data.message || 'Votre mot de passe a été modifié avec succès !', { tone: 'success' });
                     switchView('login');
                 } else {
-                    alert('Erreur : ' + (data.message || 'Impossible de réinitialiser le mot de passe.'));
+                    showAuthFailure(response, data, 'Impossible de réinitialiser le mot de passe.');
                 }
             } catch (error) {
                 console.error('Erreur reset-password-code:', error);
-                alert('Impossible de contacter le serveur. Vérifiez votre connexion.');
+                showAuthToast('Impossible de contacter le serveur. Vérifiez votre connexion.');
             }
         }
 
@@ -1096,20 +1310,26 @@
         }
 
         function renderGoogleSignInButton() {
-            const buttonContainer = document.getElementById('googleSignInButton');
-            if (!buttonContainer || buttonContainer.dataset.rendered === 'true'
-                || !window.google?.accounts?.id) return;
+            const signupContainer = document.getElementById('googleSignupSignInButton');
+            const loginContainer = document.getElementById('googleSignInButton');
+            if (!window.google?.accounts?.id) return;
 
-            window.google.accounts.id.initialize({
-                client_id: '745679796774-7jodshecnt3upfn3g307q24sn8fm91it.apps.googleusercontent.com',
-                callback: handleCredentialResponse,
-                auto_select: false
-            });
+            if (!window.__caGoogleSignInInitialized) {
+                window.google.accounts.id.initialize({
+                    client_id: '745679796774-7jodshecnt3upfn3g307q24sn8fm91it.apps.googleusercontent.com',
+                    callback: handleCredentialResponse,
+                    auto_select: false
+                });
+                window.__caGoogleSignInInitialized = true;
+            }
+            const isSignupActive = document.getElementById('signupForm')?.classList.contains('active');
+            const buttonContainer = isSignupActive ? signupContainer : loginContainer;
+            if (!buttonContainer || buttonContainer.dataset.rendered === 'true') return;
             window.google.accounts.id.renderButton(buttonContainer, {
                 type: 'standard',
                 theme: 'outline',
                 size: 'large',
-                text: 'signin_with',
+                text: isSignupActive ? 'signup_with' : 'signin_with',
                 shape: 'rectangular',
                 logo_alignment: 'left',
                 width: Math.min(buttonContainer.clientWidth || 320, 400)
@@ -1123,9 +1343,6 @@
             const signupPasswordConfirm = document.getElementById('signupPasswordConfirm');
             const signupConsent = document.getElementById('signupConsent');
             const signupSubmitButton = document.getElementById('signupSubmitButton');
-            const updateSignupSubmitState = () => {
-                signupSubmitButton.disabled = !signupConsent.checked;
-            };
             signupPassword.addEventListener('input', validateSignupPasswordConfirmation);
             signupPasswordConfirm.addEventListener('input', validateSignupPasswordConfirmation);
             signupPassword.addEventListener('input', updateSignupPasswordStrength);
@@ -1138,23 +1355,27 @@
             const updateSignupAvailability = async () => {
                 signupRegistrationStatus.hidden = true;
                 signupControls.forEach(control => { control.disabled = false; });
+                signupRegistrationOpen = true;
                 updateSignupSubmitState();
                 try {
                     const response = await fetch(`${API_BASE_URL}/signup/status`, { cache: 'no-store' });
                     const data = await response.json();
                     const statusOpen = data && typeof data.registrationOpen === 'boolean' ? data.registrationOpen : true;
                     if (statusOpen) {
+                        signupRegistrationOpen = true;
                         signupRegistrationStatus.hidden = true;
                         signupControls.forEach(control => { control.disabled = false; });
                         updateSignupSubmitState();
                         return;
                     }
+                    signupRegistrationOpen = false;
                     signupRegistrationStatus.textContent = 'La création de nouveaux comptes est temporairement fermée. Réessayez plus tard.';
                     signupRegistrationStatus.hidden = false;
                     signupControls.forEach(control => { control.disabled = true; });
                     signupSubmitButton.disabled = true;
                 } catch (error) {
                     console.warn('Impossible de vérifier si les inscriptions sont ouvertes, on laisse l’accès ouvert par défaut:', error);
+                    signupRegistrationOpen = true;
                     signupRegistrationStatus.hidden = true;
                     signupControls.forEach(control => { control.disabled = false; });
                     updateSignupSubmitState();
@@ -1198,7 +1419,7 @@
                 if (!response.ok) throw new Error('Le serveur n’a pas pu fermer la session.');
             } catch (error) {
                 console.error('Logout failed:', error);
-                alert('Impossible de fermer la session avec le serveur. Réessayez.');
+                showAuthToast('Impossible de fermer la session avec le serveur. Réessayez.');
                 return;
             }
 
