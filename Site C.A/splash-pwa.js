@@ -87,9 +87,11 @@
       removingBanner.style.paddingBlock = '0px';
       removingBanner.style.borderWidth = '0px';
     });
-    window.setTimeout(() => {
+    const finishRemoval = () => {
       removingBanner.remove();
-    }, duration + 20);
+      document.body.classList.remove('ca-pwa-banner-visible');
+    };
+    removingBanner.addEventListener('transitionend', finishRemoval, { once: true });
   }
 
   function dismissBanner() {
@@ -132,7 +134,7 @@
 
     const logo = document.createElement('img');
     logo.className = 'ca-install-logo';
-    logo.src = '/icons/apple-touch-icon.png?v=4';
+    logo.src = './ico/apple-touch-icon.png?v=5';
     logo.alt = '';
     logo.setAttribute('aria-hidden', 'true');
 
@@ -215,15 +217,12 @@
     bannerLabel = label;
     bannerInstallButton = installButton;
     guideShown = false;
+    document.body.classList.add('ca-pwa-banner-visible');
     debug('bannière d’installation affichée');
     return true;
   }
 
   function scheduleBanner() {
-    if (!splashClosed) {
-      debug('bannière en attente de la fermeture du splash');
-      return;
-    }
     if (detectInstalled()) {
       installed = true;
       debug('affichage ignoré : application déjà installée');
@@ -236,7 +235,7 @@
     }
 
     createBanner();
-    debug('bannière affichée sans délai dès que le splash est fermé');
+    debug('bannière affichée immédiatement');
   }
 
   function finishSplash() {
