@@ -1,6 +1,6 @@
-const VERSION = 'v10';
+const VERSION = 'v11';
 const CACHE_NAME = `competence-academy-${VERSION}`;
-const NAVIGATION_TIMEOUT_MS = 1800;
+const NETWORK_TIMEOUT_MS = 15000;
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -67,24 +67,40 @@ function canCache(response, requestUrl) {
 }
 
 async function navigationFallback(request) {
-  const cachedPage = await caches.match(request);
-  if (cachedPage) return cachedPage;
+  try {
+    const cachedPage = await caches.match(request);
+    if (cachedPage && cachedPage.status === 200) return cachedPage;
 
-  const shell = await caches.match('/');
-  if (shell) return shell;
+    const shell = await caches.match('/');
+    if (shell && shell.status === 200) return shell;
 
-  const offlinePage = await caches.match('/offline.html');
-  if (offlinePage) return offlinePage;
+    const offlinePage = await caches.match('/offline.html');
+    if (offlinePage && offlinePage.status === 200) return offlinePage;
+  } catch (error) {
+    return new Response('Connexion momentanément indisponible.', {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
+  return new Response('Connexion momentanément indisponible.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+  });
+}
 
-  return Response.error();
+async function fetchWithTimeout(request) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
+  try {
+    return await fetch(request, { cache: 'no-store', signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function networkFirstNavigation(request) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
-
   try {
-    const response = await fetch(request, { cache: 'no-store', signal: controller.signal });
+    const response = await fetchWithTimeout(request);
     const requestUrl = new URL(request.url);
     const isHtml = (response.headers.get('content-type') || '').toLowerCase().includes('text/html');
 
@@ -95,21 +111,25 @@ async function networkFirstNavigation(request) {
     }
     return response;
   } catch (error) {
-    const fallback = await navigationFallback(request);
-    if (fallback.type !== 'error') return fallback;
-    throw error;
-  } finally {
-    clearTimeout(timeoutId);
+    return await navigationFallback(request);
   }
 }
 
 async function fetchAndCache(request) {
-  const response = await fetch(request);
+  const response = await fetchWithTimeout(request);
   if (canCache(response, new URL(request.url))) {
     const cache = await caches.open(CACHE_NAME);
     await cache.put(request, response.clone());
   }
   return response;
+}
+
+async function networkOnly(request) {
+  try {
+    return await fetchWithTimeout(request);
+  } catch (error) {
+    return new Response('', { status: 504, statusText: 'Gateway Timeout' });
+  }
 }
 
 self.addEventListener('fetch', event => {
@@ -128,15 +148,19 @@ self.addEventListener('fetch', event => {
   const isStaticAsset = ['style', 'script', 'image', 'font', 'audio', 'video'].includes(request.destination)
     || /\.(?:css|mjs?|png|jpe?g|webp|gif|svg|ico|woff2?|ttf|webmanifest)$/i.test(requestUrl.pathname);
   if (!isStaticAsset) {
-    event.respondWith(fetch(request, { cache: 'no-store' }));
+    event.respondWith(networkOnly(request));
     return;
   }
 
-  const update = fetchAndCache(request);
-  event.waitUntil(update.catch(error => {
-    console.warn('La mise à jour de la ressource PWA a échoué.', error);
-  }));
+  const update = fetchAndCache(request).catch(async () => {
+    const cachedResponse = await caches.match(request);
+    if (cachedResponse && cachedResponse.status === 200) return cachedResponse;
+    return new Response('', { status: 504, statusText: 'Gateway Timeout' });
+  });
+  event.waitUntil(update.then(() => undefined));
   event.respondWith(
-    caches.match(request).then(cachedResponse => cachedResponse || update)
+    caches.match(request).then(cachedResponse => (
+      cachedResponse && cachedResponse.status === 200 ? cachedResponse : update
+    ))
   );
 });
