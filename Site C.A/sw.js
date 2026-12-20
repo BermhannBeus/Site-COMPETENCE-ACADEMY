@@ -1,24 +1,24 @@
-const VERSION = 'v9';
+const VERSION = 'v10';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NAVIGATION_TIMEOUT_MS = 1800;
 const APP_SHELL = [
   '/',
   '/index.html',
   '/offline.html',
-  '/manifest.webmanifest?v=4',
+  '/manifest.webmanifest?v=5',
   '/style.css',
-  '/pwa-ui.css?v=4',
+  '/pwa-ui.css?v=5',
   '/splash-pwa.js',
   '/pwa-register.js',
   '/Logo.png',
-  '/icons/favicon-16x16.png?v=4',
-  '/icons/favicon-32x32.png?v=4',
-  '/icons/favicon-48x48.png?v=4',
-  '/icons/apple-touch-icon.png?v=4',
-  '/favicon.ico?v=4',
-  '/icons/icon-192.png?v=4',
-  '/icons/icon-512.png?v=4',
-  '/icons/maskable-512.png?v=4'
+  '/ico/favicon-16x16.png?v=5',
+  '/ico/favicon-32x32.png?v=5',
+  '/ico/favicon-48x48.png?v=5',
+  '/ico/apple-touch-icon.png?v=5',
+  '/ico/favicon.ico?v=5',
+  '/ico/icon-192.png?v=5',
+  '/ico/icon-512.png?v=5',
+  '/ico/maskable-512.png?v=5'
 ];
 
 self.addEventListener('install', event => {
