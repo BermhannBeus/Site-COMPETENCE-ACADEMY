@@ -1,6 +1,15 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        window.__deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstall = event;
+            window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
+        });
+    </script>
 <meta charset="utf-8">
 <title>Competence Academy – Espace étudiant</title>
 <meta name="claude:search" content="Tableau de bord étudiant d’une académie de formation en ligne, ouvert dans un panneau latéral. On y suit ses cours, dépose ses devoirs, télécharge des documents, passe des quiz et débloque de nouvelles formations avec un code d’accès. Bleu marine, orange et vert, mode clair et sombre. Ressemble à un LMS ou un portail d’élève.">
@@ -97,6 +106,11 @@ h5{font-size:12.5px;font-weight:700;color:var(--muted);margin:6px 0 -2px}
 @container (min-width:520px){.stats{grid-template-columns:repeat(4,1fr)}}
 @container (max-width:380px){.resume{grid-template-columns:1fr}.ring{display:none}}
 </style>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="stylesheet" href="/pwa-ui.css">
+    <script defer src="/splash-pwa.js"></script>
+    <script defer src="/pwa-register.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
