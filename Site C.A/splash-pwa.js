@@ -6,14 +6,15 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const debugEnabled = new URLSearchParams(window.location.search).get('pwa-debug') === '1';
   const dismissedKey = 'ca-install-dismissed-until';
-  const sessionShownKey = 'ca-install-session-shown';
-  let deferredPrompt = window.__deferredInstall || null;
+  let deferredInstall = window.__deferredInstall || null;
   let splashClosed = !splash || document.documentElement.classList.contains('ca-splash-seen');
   let installed = false;
-  let promptTimer = 0;
   let splashTimer = 0;
   let transitionTimer = 0;
-  let card = null;
+  let banner = null;
+  let bannerLabel = null;
+  let bannerInstallButton = null;
+  let guideShown = false;
 
   function debug(message, details) {
     if (debugEnabled) console.info(`[PWA] ${message}`, details || '');
@@ -47,145 +48,180 @@
       || readStorage('local', 'pwa_installed') === '1';
   }
 
-  function isInAppBrowser(userAgent) {
-    return /;\s*wv\)|WebView|Electron|FBAN|FBAV|Instagram|Line\/|TikTok/i.test(userAgent);
-  }
-
-  function getBrowserSupport() {
+  function getInstallGuide() {
     const userAgent = window.navigator.userAgent || '';
-    if (isInAppBrowser(userAgent) || window.navigator.brave) return 'unsupported';
-
-    const isEdge = /Edg(e|A|iOS)?\//i.test(userAgent);
-    const isChrome = /Chrome\//i.test(userAgent) && !isEdge
-      && !/OPR\/|Opera|SamsungBrowser/i.test(userAgent);
-    if (isEdge || isChrome) return 'chromium';
-
     const isIos = /iPhone|iPad|iPod/i.test(userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const isIosSafari = isIos && /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent);
-    return isIosSafari ? 'ios-safari' : 'unsupported';
+    if (isIos && /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent)) {
+      return 'Touchez Partager, puis « Sur l’écran d’accueil ».';
+    }
+    return 'Ouvrez le menu du navigateur, puis choisissez « Installer » ou « Ajouter à l’écran d’accueil ».';
   }
 
-  function removeCard() {
-    if (!card) return;
-    const removingCard = card;
-    card = null;
-    removingCard.classList.add('is-closing');
-    window.setTimeout(() => removingCard.remove(), reducedMotion ? 1 : 260);
+  function getBannerText() {
+    return window.matchMedia('(max-width: 480px)').matches
+      ? 'Competence Academy'
+      : 'Competence Academy — Vos cours en un clic.';
   }
 
-  function dismissCard() {
+  function setBannerMessage(message) {
+    if (!bannerLabel) return;
+    bannerLabel.textContent = message;
+  }
+
+  function removeBanner() {
+    if (!banner) return;
+    const removingBanner = banner;
+    const duration = reducedMotion ? 1 : 240;
+    banner = null;
+    bannerLabel = null;
+    bannerInstallButton = null;
+    guideShown = false;
+    removingBanner.style.height = `${removingBanner.getBoundingClientRect().height}px`;
+    removingBanner.style.overflow = 'hidden';
+    removingBanner.style.transition = `height ${duration}ms ease, opacity ${duration}ms ease, padding ${duration}ms ease, border-width ${duration}ms ease`;
+    removingBanner.getBoundingClientRect();
+    window.requestAnimationFrame(() => {
+      removingBanner.classList.add('is-closing');
+      removingBanner.style.height = '0px';
+      removingBanner.style.paddingBlock = '0px';
+      removingBanner.style.borderWidth = '0px';
+    });
+    window.setTimeout(() => {
+      removingBanner.remove();
+    }, duration + 20);
+  }
+
+  function dismissBanner() {
     writeStorage('local', dismissedKey, String(Date.now() + 7 * 24 * 60 * 60 * 1000));
-    removeCard();
-    debug('bannière masquée pour 7 jours');
+    document.documentElement.classList.add('pwa-banner-hidden');
+    removeBanner();
+    debug('bannière fermée : délai de 7 jours enregistré');
   }
 
-  function createCard(browserSupport) {
-    if (card || installed || detectInstalled()) {
+  function accountFormIsVisible(element) {
+    const rect = element.getBoundingClientRect();
+    const controls = document.querySelectorAll('input, select, textarea, form button');
+    return [...controls].some(control => {
+      const controlRect = control.getBoundingClientRect();
+      return controlRect.width > 0 && controlRect.height > 0
+        && controlRect.bottom > rect.top && controlRect.top < rect.bottom
+        && controlRect.right > rect.left && controlRect.left < rect.right;
+    });
+  }
+
+  function createBanner() {
+    if (document.documentElement.classList.contains('pwa-banner-hidden')) {
+      debug('affichage ignoré : bannière masquée par le mode installé ou le délai de fermeture');
+      return false;
+    }
+    if (banner || document.querySelector('.ca-install-card')) {
+      debug('affichage ignoré : bannière déjà affichée ou en cours de fermeture');
+      return false;
+    }
+    if (installed || detectInstalled()) {
       debug('affichage ignoré : application déjà installée');
       return false;
     }
 
-    const installCard = document.createElement('div');
-    installCard.className = 'ca-install-card';
-    installCard.setAttribute('role', 'dialog');
-    installCard.setAttribute('aria-modal', 'false');
-    installCard.setAttribute('aria-labelledby', 'ca-install-title');
-    installCard.setAttribute('aria-describedby', 'ca-install-description');
+    const installBanner = document.createElement('div');
+    installBanner.className = 'ca-install-card';
+    installBanner.setAttribute('role', 'dialog');
+    installBanner.setAttribute('aria-modal', 'false');
+    installBanner.setAttribute('aria-labelledby', 'ca-install-label');
 
     const logo = document.createElement('img');
     logo.className = 'ca-install-logo';
-    logo.src = '/icons/icon-192.png';
+    logo.src = '/icons/apple-touch-icon.png?v=4';
     logo.alt = '';
     logo.setAttribute('aria-hidden', 'true');
 
-    const copy = document.createElement('div');
-    copy.className = 'ca-install-copy';
-    const title = document.createElement('strong');
-    title.className = 'ca-install-title';
-    title.id = 'ca-install-title';
-    title.textContent = "Installez Competence Academy";
-    const description = document.createElement('p');
-    description.className = 'ca-install-description';
-    description.id = 'ca-install-description';
-    description.textContent = browserSupport === 'ios-safari'
-      ? 'Touchez Partager, puis « Sur l’écran d’accueil ».'
-      : 'Accédez à vos cours en un clic, même avec une connexion lente.';
-    copy.append(title, description);
+    const label = document.createElement('span');
+    label.className = 'ca-install-copy';
+    label.id = 'ca-install-label';
+    label.textContent = getBannerText();
 
-    const actions = document.createElement('div');
-    actions.className = 'ca-install-actions';
-    const primaryButton = document.createElement('button');
-    primaryButton.className = 'ca-install-button';
-    primaryButton.type = 'button';
-    primaryButton.textContent = browserSupport === 'ios-safari' ? 'Compris' : "Installer l'app";
+    const installButton = document.createElement('button');
+    installButton.className = 'ca-install-button';
+    installButton.type = 'button';
+    installButton.textContent = 'Installer';
+    installButton.addEventListener('click', async () => {
+      if (guideShown) {
+        removeBanner();
+        return;
+      }
+      if (detectInstalled()) {
+        installed = true;
+        setBannerMessage("L'application est déjà installée sur votre appareil.");
+        installButton.textContent = 'Déjà installée';
+        installButton.disabled = true;
+        debug('installation ignorée au clic : application déjà installée');
+        return;
+      }
 
-    if (browserSupport === 'chromium') {
-      primaryButton.addEventListener('click', async () => {
-        if (!deferredPrompt) {
-          debug('installation ignorée : invite du navigateur indisponible');
-          removeCard();
+      if (!deferredInstall) {
+        setBannerMessage(getInstallGuide());
+        installButton.textContent = 'Compris';
+        guideShown = true;
+        debug('aucune invite native : guide d’installation affiché');
+        return;
+      }
+
+      installButton.disabled = true;
+      try {
+        const installEvent = deferredInstall;
+        deferredInstall = null;
+        await installEvent.prompt();
+        const choice = await installEvent.userChoice;
+        debug('résultat de la demande d’installation', choice);
+        if (choice?.outcome === 'accepted') {
+          writeStorage('local', 'pwa_installed', '1');
+          installed = true;
+        } else {
+          setBannerMessage(getInstallGuide());
+          installButton.textContent = 'Compris';
+          installButton.disabled = false;
+          guideShown = true;
           return;
         }
-
-        primaryButton.disabled = true;
-        try {
-          const installEvent = deferredPrompt;
-          deferredPrompt = null;
-          await installEvent.prompt();
-          const choice = await installEvent.userChoice;
-          debug('résultat de la demande d’installation', choice);
-          removeCard();
-        } catch (error) {
-          console.error('Échec de la demande d’installation PWA.', error);
-          primaryButton.disabled = false;
-        }
-      });
-    } else {
-      primaryButton.addEventListener('click', dismissCard);
-    }
-
-    const laterButton = document.createElement('button');
-    laterButton.className = 'ca-install-later';
-    laterButton.type = 'button';
-    laterButton.textContent = 'Plus tard';
-    laterButton.addEventListener('click', dismissCard);
+        removeBanner();
+      } catch (error) {
+        console.error('Échec de la demande d’installation PWA.', error);
+        setBannerMessage(getInstallGuide());
+        installButton.textContent = 'Compris';
+        installButton.disabled = false;
+        guideShown = true;
+      }
+    });
 
     const closeButton = document.createElement('button');
     closeButton.className = 'ca-install-close';
     closeButton.type = 'button';
     closeButton.textContent = '×';
-    closeButton.setAttribute('aria-label', 'Fermer la notification d’installation');
-    closeButton.addEventListener('click', dismissCard);
+    closeButton.setAttribute('aria-label', 'Fermer la bannière d’installation');
+    closeButton.addEventListener('click', dismissBanner);
 
-    actions.append(primaryButton, laterButton, closeButton);
-    installCard.append(logo, copy, actions);
-    document.body.appendChild(installCard);
-    const cardRect = installCard.getBoundingClientRect();
-    const overlapsFormControl = [...document.querySelectorAll('input, select, textarea, form button')]
-      .some(element => {
-        const rect = element.getBoundingClientRect();
-        return rect.width > 0 && rect.height > 0
-          && rect.bottom > cardRect.top && rect.top < cardRect.bottom
-          && rect.right > cardRect.left && rect.left < cardRect.right;
-      });
-    const isAccountFormPage = /\/(?:login|inscription)\.html$/i.test(window.location.pathname);
+    installBanner.append(logo, label, installButton, closeButton);
+    document.body.insertBefore(installBanner, document.body.firstChild);
 
-    if (overlapsFormControl || isAccountFormPage) {
-      installCard.remove();
-      debug('affichage ignoré : formulaire de connexion ou inscription à l’écran');
+    if (accountFormIsVisible(installBanner)
+      || /\/(?:login|inscription)\.html$/i.test(window.location.pathname)) {
+      installBanner.remove();
+      debug('affichage ignoré : un champ de connexion ou inscription serait recouvert');
       return false;
     }
 
-    card = installCard;
-    debug('bannière affichée', browserSupport);
+    banner = installBanner;
+    bannerLabel = label;
+    bannerInstallButton = installButton;
+    guideShown = false;
+    debug('bannière d’installation affichée');
     return true;
   }
 
-  function scheduleCard() {
-    window.clearTimeout(promptTimer);
+  function scheduleBanner() {
     if (!splashClosed) {
-      debug('affichage différé : écran de démarrage encore visible');
+      debug('bannière en attente de la fermeture du splash');
       return;
     }
     if (detectInstalled()) {
@@ -193,36 +229,14 @@
       debug('affichage ignoré : application déjà installée');
       return;
     }
-    if (readStorage('session', sessionShownKey) === '1') {
-      debug('affichage ignoré : déjà affiché pendant cette session');
-      return;
-    }
     if (Number(readStorage('local', dismissedKey) || 0) > Date.now()) {
-      debug('affichage ignoré : délai de masquage de 7 jours actif');
+      document.documentElement.classList.add('pwa-banner-hidden');
+      debug('affichage ignoré : délai de fermeture de 7 jours actif');
       return;
     }
 
-    const browserSupport = getBrowserSupport();
-    if (browserSupport === 'unsupported') {
-      debug('affichage ignoré : navigateur non pris en charge ou navigateur intégré');
-      return;
-    }
-    if (browserSupport === 'chromium' && !deferredPrompt) {
-      debug('affichage ignoré : invitation beforeinstallprompt indisponible');
-      return;
-    }
-
-    promptTimer = window.setTimeout(() => {
-      if (detectInstalled()) {
-        installed = true;
-        debug('affichage annulé : application installée avant le délai');
-        return;
-      }
-      if (createCard(browserSupport)) {
-        writeStorage('session', sessionShownKey, '1');
-      }
-    }, 2000);
-    debug('bannière programmée dans 2000 ms après la fin du splash');
+    createBanner();
+    debug('bannière affichée sans délai dès que le splash est fermé');
   }
 
   function finishSplash() {
@@ -235,7 +249,7 @@
       window.clearTimeout(transitionTimer);
       splash.hidden = true;
       window.dispatchEvent(new CustomEvent('ca:splash-hidden'));
-      scheduleCard();
+      scheduleBanner();
     };
 
     if (reducedMotion) {
@@ -252,13 +266,13 @@
     splash.classList.add('hide');
     splash.hidden = true;
     window.dispatchEvent(new CustomEvent('ca:splash-hidden'));
-    scheduleCard();
+    scheduleBanner();
   }
 
   function initializeSplash() {
     if (splashClosed) {
       window.dispatchEvent(new CustomEvent('ca:splash-hidden'));
-      scheduleCard();
+      scheduleBanner();
       return;
     }
 
@@ -277,30 +291,37 @@
   }
 
   function onInstallReady(event) {
-    deferredPrompt = event?.detail || window.__deferredInstall || deferredPrompt;
-    scheduleCard();
+    deferredInstall = event?.detail || window.__deferredInstall || deferredInstall;
+    if (banner && bannerLabel && bannerInstallButton) {
+      bannerLabel.textContent = getBannerText();
+      bannerInstallButton.textContent = 'Installer';
+      bannerInstallButton.disabled = false;
+      guideShown = false;
+    }
+    scheduleBanner();
   }
 
   function onAppInstalled() {
     installed = true;
-    deferredPrompt = null;
+    deferredInstall = null;
     writeStorage('local', 'pwa_installed', '1');
-    window.clearTimeout(promptTimer);
-    removeCard();
-    debug('affichage masqué : événement appinstalled reçu');
+    removeBanner();
+    debug('bannière masquée : événement appinstalled reçu');
   }
 
   window.addEventListener('ca:install-ready', onInstallReady);
   window.addEventListener('beforeinstallprompt', event => {
-    if (event.defaultPrevented) {
-      deferredPrompt = window.__deferredInstall || event;
-      scheduleCard();
-    }
+    if (!event.defaultPrevented) return;
+    deferredInstall = window.__deferredInstall || event;
+    scheduleBanner();
   });
   window.addEventListener('appinstalled', onAppInstalled);
+  window.addEventListener('resize', () => {
+    if (banner && bannerLabel) bannerLabel.textContent = getBannerText();
+  });
   window.addEventListener('ca:splash-hidden', () => {
     splashClosed = true;
-    scheduleCard();
+    scheduleBanner();
   });
 
   installed = detectInstalled();
@@ -321,10 +342,11 @@
 
   window.addEventListener('DOMContentLoaded', initializeSplash, { once: true });
   if (document.readyState !== 'loading') initializeSplash();
+  scheduleBanner();
   window.setTimeout(hideSplashImmediately, Math.max(0, 3200 - (performance.now() - startedAt) - 280));
 
   if (window.__deferredInstall) {
-    deferredPrompt = window.__deferredInstall;
-    scheduleCard();
+    deferredInstall = window.__deferredInstall;
+    scheduleBanner();
   }
 })();
