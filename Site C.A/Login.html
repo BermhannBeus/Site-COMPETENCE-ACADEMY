@@ -1,7 +1,25 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#00033f">
+    <link rel="manifest" href="/manifest.webmanifest?v=4">
+    <script>
+        (() => {
+            try {
+                const installed = ['standalone', 'fullscreen', 'window-controls-overlay']
+                    .some(mode => window.matchMedia(`(display-mode: ${mode})`).matches)
+                    || navigator.standalone === true
+                    || document.referrer.startsWith('android-app://')
+                    || localStorage.getItem('pwa_installed') === '1';
+                const dismissedUntil = Number(localStorage.getItem('ca-install-dismissed-until') || 0);
+                if (installed || dismissedUntil > Date.now()) {
+                    document.documentElement.classList.add('pwa-banner-hidden');
+                }
+            } catch (error) {
+                console.warn('Impossible de vérifier les préférences PWA locales.', error);
+            }
+        })();
+    </script>
     <script>
         window.__deferredInstall = null;
         window.addEventListener('beforeinstallprompt', function (event) {
@@ -12,15 +30,18 @@
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COMPETENCE ACADEMY</title>
+    <title>COMPETENCE ACADEMY | Connexion</title>
     <link rel="stylesheet" href="Login.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
-    <link rel="stylesheet" href="/pwa-ui.css">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=4">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48x48.png?v=4">
+    <link rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4">
+    <link rel="stylesheet" href="/pwa-ui.css?v=4">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
