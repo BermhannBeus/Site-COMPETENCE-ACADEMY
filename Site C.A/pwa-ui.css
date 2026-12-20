@@ -1,3 +1,19 @@
+.course-pwa-banner-flow .navbar {
+    top: var(--pwa-banner-height, 0px);
+}
+
+.course-pwa-banner-flow .ca-install-card {
+    margin-top: -20px;
+    margin-bottom: 20px;
+}
+
+@media (min-width: 768px) {
+    .course-pwa-banner-flow .ca-install-card {
+        margin-top: -40px;
+        margin-bottom: 40px;
+    }
+}
+
 .ca-install-card {
     position: relative;
     z-index: 100000;
