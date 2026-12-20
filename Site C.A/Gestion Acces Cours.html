@@ -346,6 +346,7 @@
                 <button id="accessTab" class="admin-tab" type="button" role="tab" aria-label="Gestion des Accès" aria-selected="false" aria-controls="accessPanel" tabindex="-1" title="Gestion des Accès"><i class="fas fa-key" aria-hidden="true"></i><span class="admin-tab-label">Gestion des Accès</span></button>
                 <button id="paymentsTab" class="admin-tab" type="button" role="tab" aria-label="Paiements &amp; Tarifs" aria-selected="false" aria-controls="paymentsPanel" tabindex="-1" title="Paiements &amp; Tarifs"><i class="fas fa-credit-card" aria-hidden="true"></i><span class="admin-tab-label">Paiements &amp; Tarifs</span></button>
                 <button id="accountsTab" class="admin-tab" type="button" role="tab" aria-label="Gestion des comptes" aria-selected="false" aria-controls="accountsPanel" tabindex="-1" title="Gestion des comptes"><i class="fas fa-users" aria-hidden="true"></i><span class="admin-tab-label">Gestion des comptes</span></button>
+                <button id="blockedAccountsTab" class="admin-tab" type="button" role="tab" aria-label="Comptes bloqués" aria-selected="false" aria-controls="blockedAccountsPanel" tabindex="-1" title="Comptes bloqués"><i class="fas fa-user-lock" aria-hidden="true"></i><span class="admin-tab-label">Comptes bloqués</span></button>
                 <button id="quizTab" class="admin-tab" type="button" role="tab" aria-label="Banque de Quiz" aria-selected="false" aria-controls="quizPanel" tabindex="-1" title="Banque de Quiz"><i class="fas fa-question-circle" aria-hidden="true"></i><span class="admin-tab-label">Banque de Quiz</span></button>
                 <button id="certificatesTab" class="admin-tab" type="button" role="tab" aria-label="Certificats" aria-selected="false" aria-controls="certificatesPanel" tabindex="-1" title="Certificats"><i class="fas fa-certificate" aria-hidden="true"></i><span class="admin-tab-label">Certificats</span></button>
                 <button id="documentsTab" class="admin-tab" type="button" role="tab" aria-label="Documents" aria-selected="false" aria-controls="documentsPanel" tabindex="-1" title="Documents"><i class="fas fa-file-pdf" aria-hidden="true"></i><span class="admin-tab-label">Documents</span></button>
@@ -709,6 +710,16 @@
             </section>
         </div>
 
+        <div id="blockedAccountsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="blockedAccountsTab" hidden>
+            <section class="panel" aria-labelledby="blockedAccountsTitle">
+                <div class="section-heading"><i class="fa-solid fa-user-lock" aria-hidden="true"></i><h2 id="blockedAccountsTitle">Comptes bloqués</h2></div>
+                <p class="muted">Les comptes sont bloqués après des tentatives de connexion ou de réinitialisation répétées. Seul un administrateur peut les débloquer.</p>
+                <div id="blockedAccountsNotice" class="notice" role="status" aria-live="polite" hidden></div>
+                <p id="blockedAccountsStatus" class="student-summary" role="status" aria-live="polite">La liste sera chargée depuis le serveur.</p>
+                <div id="blockedAccountsList" class="access-list" aria-live="polite"></div>
+            </section>
+        </div>
+
         <div id="resultsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="resultsTab" hidden>
         <section class="panel" aria-labelledby="studentResultsTitle">
             <div class="section-heading"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2 id="studentResultsTitle">Résultats des étudiants</h2></div>
@@ -1017,6 +1028,9 @@
         const ADMIN_EMAIL_STORAGE_KEY = 'competence_academy_admin_email';
         const LEGACY_ADMIN_KEY_STORAGE_KEY = 'competence_academy_course_admin_key';
         const adminLoginPanel = document.getElementById('adminLoginPanel');
+        const blockedAccountsList = document.getElementById('blockedAccountsList');
+        const blockedAccountsStatus = document.getElementById('blockedAccountsStatus');
+        const blockedAccountsNotice = document.getElementById('blockedAccountsNotice');
         const adminEmailForm = document.getElementById('adminEmailForm');
         const adminOtpForm = document.getElementById('adminOtpForm');
         const adminEmailInput = document.getElementById('adminEmail');
@@ -1347,6 +1361,7 @@
                 loadRegistrationPrice();
             }
             if (selectedTab.id === 'accountsTab') loadAccounts();
+            if (selectedTab.id === 'blockedAccountsTab') loadBlockedAccounts();
             if (selectedTab.id === 'documentsTab') {
                 loadCourseDocuments();
                 loadCourseSyllabi();
@@ -1860,6 +1875,77 @@
             clearAdminSessionNotice();
             return data;
         }
+
+        function renderBlockedAccounts(accounts) {
+            blockedAccountsList.replaceChildren();
+            accounts.forEach(function(account) {
+                const row = document.createElement('article');
+                row.className = 'access-row';
+
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const name = document.createElement('strong');
+                name.textContent = account.name || 'Nom indisponible';
+                const email = document.createElement('span');
+                email.textContent = account.email || 'E-mail indisponible';
+                const reason = document.createElement('span');
+                reason.textContent = `Motif : ${account.blockedReason || 'Non précisé'}`;
+                const blockedAt = document.createElement('span');
+                blockedAt.textContent = `Bloqué le : ${formatAdminDate(account.blockedAt)}`;
+                details.append(name, email, reason, blockedAt);
+
+                const actions = document.createElement('div');
+                actions.className = 'access-actions';
+                const unblockButton = document.createElement('button');
+                unblockButton.type = 'button';
+                unblockButton.className = 'primary';
+                unblockButton.dataset.unblockAccount = String(account._id || '');
+                unblockButton.textContent = 'Débloquer';
+                unblockButton.disabled = !account._id;
+                actions.appendChild(unblockButton);
+                row.append(details, actions);
+                blockedAccountsList.appendChild(row);
+            });
+        }
+
+        async function loadBlockedAccounts() {
+            blockedAccountsNotice.hidden = true;
+            blockedAccountsList.replaceChildren();
+            blockedAccountsStatus.textContent = 'Chargement des comptes bloqués…';
+            try {
+                const data = await adminRequest('/admin/blocked-accounts', { method: 'GET' });
+                if (!Array.isArray(data.accounts)) throw new Error('La liste reçue est invalide.');
+                renderBlockedAccounts(data.accounts);
+                blockedAccountsStatus.textContent = data.accounts.length
+                    ? `${data.accounts.length} compte(s) bloqué(s).`
+                    : 'Aucun compte bloqué.';
+            } catch (error) {
+                blockedAccountsStatus.textContent = 'La liste des comptes bloqués est indisponible.';
+                showNotice(blockedAccountsNotice, error.message || 'Impossible de charger les comptes bloqués.', true);
+            }
+        }
+
+        blockedAccountsList.addEventListener('click', async function(event) {
+            const button = event.target.closest('[data-unblock-account]');
+            if (!button || !button.dataset.unblockAccount) return;
+            button.disabled = true;
+            button.textContent = 'Déblocage…';
+            try {
+                await adminRequest(
+                    `/admin/blocked-accounts/${encodeURIComponent(button.dataset.unblockAccount)}/unblock`,
+                    { method: 'POST' }
+                );
+                await loadBlockedAccounts();
+                showNotice(blockedAccountsNotice, 'Le compte a été débloqué.', false);
+            } catch (error) {
+                showNotice(blockedAccountsNotice, error.message || 'Impossible de débloquer ce compte.', true);
+            } finally {
+                if (button.isConnected) {
+                    button.disabled = false;
+                    button.textContent = 'Débloquer';
+                }
+            }
+        });
 
         function formatCoursePrice(amount) {
             return `${new Intl.NumberFormat('fr-HT').format(amount)} HTG`;
