@@ -2070,121 +2070,23 @@ ul li img {
         width: 100% !important;
     }
 }
-/* PWA installation and update controls */
-#pwa-message,
-#install-app-button,
+/* Push notification control */
 #enable-notifications-button {
   position: fixed;
   right: 18px;
   z-index: 2000;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(8, 19, 51, 0.24);
-  font-family: inherit;
-}
-
-#pwa-message {
-  bottom: 120px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  max-width: min(420px, calc(100vw - 36px));
-  padding: 14px 14px 14px 16px;
-  color: #fff;
-  background: linear-gradient(135deg, #000641, #000641);
-  font-size: 0.85rem;
-  line-height: 1.35;
-  animation: pwa-slide-in 0.35s ease-out;
-}
-
-.pwa-message-icon {
-  display: grid;
-  flex: 0 0 38px;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  color: #000641;
-  background: #fff;
-  border-radius: 12px;
-  font-size: 1rem;
-}
-
-.pwa-message-content {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-  line-height: 1.35;
-}
-
-.pwa-message-content strong {
-  font-size: 0.84rem;
-}
-
-.pwa-message-content > span {
-  color: #dbeafe;
-  font-size: 0.73rem;
-}
-
-#pwa-message button,
-#install-app-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 10px 13px;
-  color: #fff;
-  background: #ff6e00;
-  cursor: pointer;
-  border: 0;
-  border-radius: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-#pwa-message button:not(.pwa-message-close) {
-  min-height: 38px;
-  box-shadow: 0 6px 14px rgba(255, 110, 0, 0.25);
-}
-
-#pwa-message button:hover,
-#install-app-button:hover {
-  background: #ff6e00;
-  transform: translateY(-1px);
-}
-
-#pwa-message .pwa-message-close {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  color: #dbeafe;
-  background: transparent;
-  font-size: 1.25rem;
-  font-weight: 400;
-}
-
-#pwa-message .pwa-message-close:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.12);
-  transform: none;
-}
-
-#install-app-button,
-#enable-notifications-button {
-  bottom: 20px;
+  bottom: 68px;
   display: inline-flex;
   align-items: center;
   gap: 9px;
   padding: 12px 17px;
+  border: 1px solid #dbe3f0;
+  border-radius: 16px;
+  box-shadow: 0 16px 40px rgba(8, 19, 51, 0.24);
+  font-family: inherit;
   font-size: 0.85rem;
-}
-
-#enable-notifications-button {
-  bottom: 68px;
   color: #000641;
   background: #ffffff;
-  border: 1px solid #dbe3f0;
   cursor: pointer;
   font-weight: 700;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
@@ -2217,49 +2119,9 @@ ul li img {
   }
 }
 
-@keyframes pwa-slide-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @media (max-width: 600px) {
-  #pwa-message {
-    right: 12px;
-    bottom: 148px;
-    left: 12px;
-    max-width: none;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    padding: 14px;
-  }
-
-  .pwa-message-content {
-    flex: 1 1 calc(100% - 54px);
-  }
-
-  #pwa-message button:not(.pwa-message-close) {
-    flex: 1 1 auto;
-    margin-left: 50px;
-    padding: 9px 10px;
-    font-size: 0.73rem;
-  }
-
-  #install-app-button,
   #enable-notifications-button {
     right: 12px;
-    left: 12px;
-    justify-content: center;
-    width: auto;
-  }
-
-  #enable-notifications-button {
-    bottom: 74px;
   }
 }
 
@@ -6904,9 +6766,7 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .about-academy-link,
 .faq-question,
 .historique .history-more summary,
-#install-app-button,
-#enable-notifications-button,
-#pwa-message button:not(.pwa-message-close) {
+#enable-notifications-button {
   border-color: #000641 !important;
   background-color: #000641 !important;
   color: #ffffff !important;
@@ -6930,12 +6790,8 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .faq-question:focus-visible,
 .historique .history-more summary:hover,
 .historique .history-more summary:focus-visible,
-#install-app-button:hover,
-#install-app-button:focus-visible,
 #enable-notifications-button:hover,
-#enable-notifications-button:focus-visible,
-#pwa-message button:not(.pwa-message-close):hover,
-#pwa-message button:not(.pwa-message-close):focus-visible {
+#enable-notifications-button:focus-visible {
   border-color: #ff6e00 !important;
   background-color: #ff6e00 !important;
   color: #000641 !important;
@@ -6952,9 +6808,7 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .about-academy-link:focus-visible,
 .faq-question:focus-visible,
 .historique .history-more summary:focus-visible,
-#install-app-button:focus-visible,
-#enable-notifications-button:focus-visible,
-#pwa-message button:not(.pwa-message-close):focus-visible {
+#enable-notifications-button:focus-visible {
   outline: 3px solid #ff6e00 !important;
   outline-offset: 3px;
 }
@@ -7064,12 +6918,8 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
 .faq-question:focus-visible,
 .historique .history-more summary:hover,
 .historique .history-more summary:focus-visible,
-#install-app-button:hover,
-#install-app-button:focus-visible,
 #enable-notifications-button:hover,
-#enable-notifications-button:focus-visible,
-#pwa-message button:not(.pwa-message-close):hover,
-#pwa-message button:not(.pwa-message-close):focus-visible {
+#enable-notifications-button:focus-visible {
   border-color: #ff6e00 !important;
   background-color: #ff6e00 !important;
   color: #000641 !important;
@@ -7086,9 +6936,7 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
 .about-academy-link:focus-visible,
 .faq-question:focus-visible,
 .historique .history-more summary:focus-visible,
-#install-app-button:focus-visible,
-#enable-notifications-button:focus-visible,
-#pwa-message button:not(.pwa-message-close):focus-visible {
+#enable-notifications-button:focus-visible {
   outline: 3px solid #ff6e00 !important;
   outline-offset: 3px;
 }
