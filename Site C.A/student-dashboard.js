@@ -142,20 +142,31 @@
     }
 
     async function apiRequest(path, options = {}) {
+        if (window.location.protocol === 'file:') {
+            throw new Error('Connexion momentanément indisponible. Réessayez.');
+        }
+
         const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
         if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
-        const response = await fetch(`${apiBase}${path}`, {
-            ...options,
-            credentials: 'include',
-            headers
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || data.success === false) {
-            const error = new Error(data.message || '');
-            error.status = response.status;
-            throw error;
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 12000);
+        try {
+            const response = await fetch(`${apiBase}${path}`, {
+                ...options,
+                credentials: 'include',
+                headers,
+                signal: controller.signal
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || data.success === false) {
+                const error = new Error(data.message || '');
+                error.status = response.status;
+                throw error;
+            }
+            return data;
+        } finally {
+            window.clearTimeout(timeoutId);
         }
-        return data;
     }
 
     async function quizApiRequest(path, options = {}) {
@@ -1183,7 +1194,6 @@
             upcomingLiveSession = data.liveSession || null;
             liveSessionLoadState = 'ready';
         } catch (error) {
-            console.error('Student live session request failed:', error);
             if (requestId !== liveSessionRequestId) return;
             upcomingLiveSession = null;
             liveSessionLoadState = 'error';
@@ -1264,7 +1274,7 @@
         const isDark = normalizedTheme === 'dark';
         themeButton.innerHTML = icon(isDark ? 'sun' : 'moon');
         themeButton.setAttribute('aria-label', isDark ? 'Activer le mode clair' : 'Activer le mode sombre');
-        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#000641' : '#f5f5f5');
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#00033f');
         try {
             localStorage.setItem('ca_student_dashboard_theme', normalizedTheme);
         } catch (error) {
@@ -1404,7 +1414,11 @@
             try {
                 const courseId = documentDownloadButton.dataset.sdDocumentDownload;
                 await downloadCourseDocument(courseId, documentDownloadButton.dataset.sdFilename || `Document-${courseId}.pdf`);
-                setStatus('');
+                const successMessage = 'Téléchargement lancé.';
+                setStatus(successMessage);
+                window.setTimeout(() => {
+                    if (status.textContent === successMessage) setStatus('');
+                }, 3000);
             } catch (error) {
                 setStatus(userFacingError(error, 'Ce document PDF n’est pas disponible pour le moment.'), true);
             } finally {
