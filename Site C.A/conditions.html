@@ -1,11 +1,19 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        window.__deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstall = event;
+            window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
+        });
+    </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="description" content="Conditions d'utilisation du site et des services de Competence Academy.">
-  <title>Conditions d'utilisation - Competence Academy</title>
-  <link rel="icon" type="image/png" href="icon-192.png">
+  <title>COMPETENCE ACADEMY</title>
   <link rel="stylesheet" href="style.css?v=20261012-footer-official-palette">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <style>
@@ -90,6 +98,11 @@
       }
     }
   </style>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="stylesheet" href="/pwa-ui.css">
+    <script defer src="/splash-pwa.js"></script>
+    <script defer src="/pwa-register.js"></script>
 </head>
 <body>
   <main class="terms-container">
