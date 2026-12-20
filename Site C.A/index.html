@@ -2,7 +2,25 @@
 <html lang="fr">
 
 <head>
-    <link rel="manifest" href="/manifest.webmanifest">
+    <meta name="theme-color" content="#00033f">
+    <link rel="manifest" href="/manifest.webmanifest?v=4">
+    <script>
+        (() => {
+            try {
+                const installed = ['standalone', 'fullscreen', 'window-controls-overlay']
+                    .some(mode => window.matchMedia(`(display-mode: ${mode})`).matches)
+                    || navigator.standalone === true
+                    || document.referrer.startsWith('android-app://')
+                    || localStorage.getItem('pwa_installed') === '1';
+                const dismissedUntil = Number(localStorage.getItem('ca-install-dismissed-until') || 0);
+                if (installed || dismissedUntil > Date.now()) {
+                    document.documentElement.classList.add('pwa-banner-hidden');
+                }
+            } catch (error) {
+                console.warn('Impossible de vérifier les préférences PWA locales.', error);
+            }
+        })();
+    </script>
     <script>
         window.__deferredInstall = null;
         window.addEventListener('beforeinstallprompt', function (event) {
@@ -13,7 +31,7 @@
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>COMPETENCE ACADEMY</title>
+    <title>COMPETENCE ACADEMY | Accueil</title>
     <meta name="description"
         content="Competence Academy propose des formations professionnelles pratiques en informatique, graphisme, photographie, vidéographie et réseaux à Arcahaie, Haïti.">
     <meta name="keywords"
@@ -71,7 +89,6 @@
     <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <meta name="theme-color" content="#0056b3">
     <script>
         try {
             const savedHomeTheme = localStorage.getItem('ca-home-theme');
@@ -81,72 +98,6 @@
             console.warn('Impossible de restaurer le thème enregistré.', error);
         }
     </script>
-    <script>
-        const PUSH_API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-            ? 'http://localhost:5000/api'
-            : 'https://site-competence-academy-backend.onrender.com/api';
-
-        async function setupPushNotifications(registration) {
-            if (!('PushManager' in window) || !('Notification' in window)) return;
-            if (Notification.permission === 'denied') return;
-            const notificationPromptKey = 'competence_academy_notification_prompt_seen';
-            if (Notification.permission === 'granted') {
-                localStorage.setItem(notificationPromptKey, '1');
-                return;
-            }
-            if (localStorage.getItem(notificationPromptKey) === '1') return;
-
-            const button = document.createElement('button');
-            button.id = 'enable-notifications-button';
-            button.type = 'button';
-            localStorage.setItem(notificationPromptKey, '1');
-            button.innerHTML = '<i class="fa-regular fa-bell" aria-hidden="true"></i><span>Activer les notifications</span>';
-            button.addEventListener('click', async () => {
-                button.disabled = true;
-                try {
-                    const permission = await Notification.requestPermission();
-                    if (permission !== 'granted') {
-                        button.remove();
-                        return;
-                    }
-
-                    const keyResponse = await fetch(`${PUSH_API_URL}/push/public-key`);
-                    if (!keyResponse.ok) throw new Error('Clé de notification indisponible');
-                    const { publicKey } = await keyResponse.json();
-                    const subscription = await registration.pushManager.subscribe({
-                        userVisibleOnly: true,
-                        applicationServerKey: urlBase64ToUint8Array(publicKey)
-                    });
-
-                    const response = await fetch(`${PUSH_API_URL}/push/subscribe`, {
-                        method: 'POST',
-                        credentials: 'include',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ subscription })
-                    });
-                    if (!response.ok) throw new Error('Abonnement refusé');
-                    button.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><span>Notifications activées</span>';
-                    setTimeout(() => button.remove(), 2500);
-                } catch (error) {
-                    console.error('Erreur notifications:', error);
-                    button.disabled = false;
-                    button.innerHTML = '<i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>Réessayer les notifications</span>';
-                }
-            });
-            document.body.appendChild(button);
-        }
-
-        function urlBase64ToUint8Array(value) {
-            const padding = '='.repeat((4 - value.length % 4) % 4);
-            const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
-            const rawData = window.atob(base64);
-            return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
-        }
-
-    </script>
-
-
-
     <script>
         function applyHomeTheme(theme, persist) {
             const nextTheme = theme === "dark" ? "dark" : "light";
@@ -410,9 +361,12 @@
 
 
     </script>
-    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
-    <link rel="stylesheet" href="/pwa-ui.css">
+    <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=4">
+    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=4">
+    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48x48.png?v=4">
+    <link rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4">
+    <link rel="stylesheet" href="/pwa-ui.css?v=4">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
@@ -422,7 +376,7 @@
         aria-label="Passer l’écran de chargement">
         <div class="splash-content">
             <div class="splash-card">
-                <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
+                <img src="/icons/icon-192.png?v=4" alt="Logo Competence Academy" class="splash-logo">
             </div>
             <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
             <div class="splash-loader-bar">
@@ -1191,6 +1145,10 @@
     </footer>
     <script src="pdf-viewer.js"></script>
     <script>
+        const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000/api'
+            : 'https://site-competence-academy-backend.onrender.com/api';
+
         (function() {
             const allowedCourseIds = new Set([
                 'bureautique', 'design', 'photographie', 'videographie',
@@ -1199,7 +1157,7 @@
             const buttons = Array.from(document.querySelectorAll('[data-course-syllabus]'));
             let apiBase;
             try {
-                apiBase = new URL(PUSH_API_URL);
+                apiBase = new URL(API_BASE_URL);
                 if (!['https:', 'http:'].includes(apiBase.protocol)
                     || (apiBase.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(apiBase.hostname))) {
                     throw new Error('URL API non sécurisée.');
