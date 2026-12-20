@@ -1,10 +1,12 @@
-const CACHE_NAME = 'competence-academy-v20';
+const CACHE_NAME = 'competence-academy-v21';
 const NAVIGATION_TIMEOUT_MS = 1500;
 const urlsToCache = [
   '/',
   '/Logo.png',
-  '/icon-192.png',
-  '/icon-512.png',
+  '/icon-192.png?v=20261219',
+  '/icon-512.png?v=20261219',
+  '/icon-192-maskable.png?v=20261219',
+  '/icon-512-maskable.png?v=20261219',
   '/privacy.html',
   '/conditions.html',
   '/style.css',
@@ -91,8 +93,8 @@ self.addEventListener('push', event => {
   const title = data.title || 'Competence Academy';
   const options = {
     body: data.body || 'Une nouvelle mise à jour est disponible.',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.png?v=20261219',
+    badge: '/icon-192.png?v=20261219',
     data: { url: data.url || '/' }
   };
   event.waitUntil(self.registration.showNotification(title, options));
