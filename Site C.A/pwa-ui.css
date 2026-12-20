@@ -1,169 +1,146 @@
-.ca-splash-seen #splash-screen {
-    display: none;
-}
-
 .ca-install-card {
-    position: fixed;
-    z-index: 100001;
-    right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: max(16px, env(safe-area-inset-bottom, 0px));
-    left: max(16px, env(safe-area-inset-left, 0px));
+    position: relative;
     display: flex;
-    width: min(420px, calc(100% - 32px));
+    width: 100%;
     box-sizing: border-box;
     align-items: center;
-    gap: 12px;
-    margin-inline: auto;
-    padding: 14px;
-    border: 1px solid rgba(0, 61, 130, .16);
-    border-radius: 16px;
-    background: #fff;
-    box-shadow: 0 16px 48px rgba(0, 24, 64, .22);
-    color: #050505;
+    gap: 8px;
+    min-height: 48px;
+    padding: 6px 12px;
+    border: 0;
+    border-bottom: 1px solid #dfe4ea;
+    background: #f8f9fa;
+    color: #00033f;
     opacity: 1;
-    transform: translateY(0);
-    transition: opacity 220ms ease, transform 220ms ease;
-    will-change: transform, opacity;
+    animation: ca-install-enter 180ms ease-out both;
 }
 
 .ca-install-card.is-closing {
     opacity: 0;
-    transform: translateY(12px);
     pointer-events: none;
+}
+
+.ca-install-logo {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    object-fit: contain;
 }
 
 .ca-install-copy {
     flex: 1 1 auto;
     min-width: 0;
-}
-
-.ca-install-logo {
-    flex: 0 0 42px;
-    width: 42px;
-    height: 42px;
-    border-radius: 50%;
-    background: #fff;
-    object-fit: contain;
-}
-
-.ca-install-title {
-    display: block;
-    color: #003d82;
-    font-size: 15px;
-    line-height: 1.35;
-}
-
-.ca-install-description {
-    margin: 5px 0 0;
-    color: #30343b;
+    overflow: hidden;
+    color: #00033f;
     font-size: 13px;
-    line-height: 1.45;
-}
-
-.ca-install-actions {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    gap: 8px;
+    font-weight: 600;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .ca-install-button,
 .ca-install-close {
-    min-height: 42px;
-    border: 0;
-    border-radius: 10px;
+    display: inline-flex;
+    min-height: 32px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 9px;
     font: inherit;
     cursor: pointer;
+    flex-shrink: 0;
+    white-space: nowrap;
 }
 
 .ca-install-button {
-    padding: 0 15px;
+    flex: 0 0 auto;
+    padding: 5px 10px;
+    border-color: #0056b3;
     background: #0056b3;
     color: #fff;
+    font-size: 12px;
     font-weight: 700;
+    white-space: nowrap;
 }
 
 .ca-install-button:hover {
+    border-color: #003d82;
     background: #003d82;
+}
+
+.ca-install-close {
+    flex: 0 0 30px;
+    width: 30px;
+    padding: 0;
+    background: transparent;
+    color: #334155;
+    font-size: 22px;
+    line-height: 1;
+}
+
+.ca-install-close:hover {
+    background: #e9edf2;
 }
 
 .ca-install-button:focus-visible,
 .ca-install-close:focus-visible {
     outline: 3px solid #0056b3;
-    outline-offset: 3px;
+    outline-offset: 2px;
 }
 
 .ca-install-button:disabled {
-    cursor: wait;
-    opacity: .7;
+    cursor: default;
+    opacity: .8;
 }
 
-.ca-install-close {
-    width: 42px;
-    padding: 0;
-    background: #f8f9fa;
-    color: #050505;
-    font-size: 25px;
-    line-height: 1;
+@keyframes ca-install-enter {
+    from {
+        opacity: 0;
+    }
+
+    to {
+        opacity: 1;
+    }
 }
 
-html[data-theme="dark"] .ca-install-card {
-    border-color: rgba(255, 255, 255, .16);
-    background: #050505;
-    color: #fff;
-}
-
-html[data-theme="dark"] .ca-install-title {
-    color: #fff;
-}
-
-html[data-theme="dark"] .ca-install-description {
-    color: #e4e6eb;
-}
-
-html[data-theme="dark"] .ca-install-close {
-    background: #202124;
-    color: #fff;
-}
-
-@media (max-width: 480px) {
+@media (max-width: 600px) {
     .ca-install-card {
-        gap: 8px;
-        padding: 12px;
+        gap: 7px;
+        padding: 6px 10px;
     }
 
     .ca-install-logo {
-        flex-basis: 36px;
-        width: 36px;
-        height: 36px;
+        flex-basis: 28px;
+        width: 28px;
+        height: 28px;
     }
 
-    .ca-install-title {
-        font-size: 14px;
-    }
-
-    .ca-install-description {
+    .ca-install-copy {
         font-size: 12px;
     }
 
-    .ca-install-actions {
-        gap: 5px;
-    }
-
     .ca-install-button {
-        min-height: 40px;
-        padding: 0 10px;
-        font-size: 13px;
+        min-height: 30px;
+        padding: 5px 10px;
     }
 
     .ca-install-close {
-        width: 38px;
-        min-height: 40px;
+        min-height: 30px;
     }
+}
+
+.pwa-banner-hidden .ca-install-card {
+    display: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
     .ca-install-card {
-        transition-duration: 1ms;
+        animation-duration: 1ms;
     }
 }
