@@ -4,14 +4,33 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>COMPETENCE ACADEMY</title>
-    <link rel="icon" type="image/png" sizes="any" href="Logo.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=20261219">
     <link rel="stylesheet" href="Login.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 </head>
 <body>
 
     <div class="auth-wrapper">
         <div class="auth-container">
+            <aside class="auth-aside" aria-label="Competence Academy">
+                <div class="auth-aside-copy">
+                    <h1>Votre avenir commence par une compétence.</h1>
+                    <p>Développez des compétences utiles grâce à des formations conçues pour votre réussite.</p>
+                </div>
+                <figure class="auth-student-visual">
+                    <img src="/Logo/Login%20photo.png" alt="Apprenant utilisant un ordinateur pendant une formation en ligne" fetchpriority="high">
+                </figure>
+            </aside>
+            <main class="auth-panel">
+                <nav class="auth-tabs" aria-label="Accès au compte">
+                    <button class="auth-tab is-active" type="button" data-auth-tab="login"
+                        aria-controls="loginForm" aria-selected="true" onclick="switchView('login')">Connexion</button>
+                    <button class="auth-tab" type="button" data-auth-tab="signup"
+                        aria-controls="signupForm" aria-selected="false" onclick="switchView('signup')">Créer un compte</button>
+                </nav>
 
             <!-- 1. LOGIN FORM -->
             <div id="loginForm" class="form-box active">
@@ -31,18 +50,18 @@
                 </div>
                 <form onsubmit="handleLoginOrSignup(event, 'login')">
                     <div class="input-group">
-                        <label>Email</label>
+                        <label for="loginEmail">E-mail</label>
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
                             <input type="email" id="loginEmail" placeholder="votre.email@academy.com" required>
                         </div>
                     </div>
                     <div class="input-group">
-                        <label>Mot de passe</label>
+                        <label for="loginPassword">Mot de passe</label>
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
                             <input type="password" id="loginPassword" placeholder="••••••••" required>
-                            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('loginPassword', this)">
+                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('loginPassword', this)">
                                 <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
                             </button>
                         </div>
@@ -63,7 +82,7 @@
                 </p>
 
                 <div class="switch-text">
-                    Vous n'avez pas de compte ? <a href="#" onclick="switchView('signup')">Créer un compte</a>
+                Vous n'avez pas de compte ? <a href="#" onclick="switchView('signup'); return false;">Créer un compte</a>
                 </div>
                 <div class="login-home-link">
                     <a href="/index.html">← Retour à l’accueil</a>
@@ -99,7 +118,7 @@
                         </div>
                     </div>
                     <div class="input-group">
-                        <label for="signupEmail">Email</label>
+                        <label for="signupEmail">E-mail</label>
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
                             <input type="email" id="signupEmail" placeholder="votre.email@academy.com" required>
@@ -107,18 +126,41 @@
                     </div>
                     <div class="input-group">
                         <label for="signupPhone">Numéro de téléphone</label>
-                        <div class="input-field-wrapper">
-                            <input type="tel" id="signupPhone" placeholder="+509 0000 0000" maxlength="30" autocomplete="tel" required>
+                        <div class="signup-phone-control">
+                            <span id="signupPhoneFlag" class="signup-phone-flag" aria-hidden="true">🇭🇹</span>
+                            <div class="signup-phone-country-picker">
+                                <button id="signupPhoneCountryToggle" class="signup-phone-country-toggle" type="button"
+                                    aria-label="Pays et indicatif" aria-haspopup="listbox" aria-expanded="false"
+                                    aria-controls="signupPhoneCountryOptions">
+                                    <span id="signupPhoneCountryLabel">HT +509</span>
+                                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                                </button>
+                                <div id="signupPhoneCountryMenu" class="signup-phone-country-menu" hidden>
+                                    <label class="signup-phone-sr-only" for="signupPhoneCountrySearch">Rechercher un pays ou un indicatif</label>
+                                    <input id="signupPhoneCountrySearch" class="signup-phone-country-search" type="search"
+                                        placeholder="Pays, code ISO ou indicatif" autocomplete="off" spellcheck="false">
+                                    <div id="signupPhoneCountryOptions" class="signup-phone-country-options" role="listbox"
+                                        aria-label="Pays et indicatifs internationaux"></div>
+                                    <p id="signupPhoneCountryEmpty" class="signup-phone-country-empty" hidden>Aucun pays trouvé.</p>
+                                </div>
+                            </div>
+                            <span class="signup-phone-divider" aria-hidden="true"></span>
+                            <input type="tel" id="signupPhone" placeholder="3XXX XXXX" maxlength="8" inputmode="numeric" autocomplete="tel-national" aria-describedby="signupPhoneError" required>
                         </div>
+                        <p id="signupPhoneError" class="signup-phone-error" role="alert" aria-live="polite" hidden></p>
                     </div>
                     <div class="input-group">
                         <label for="signupPassword">Mot de passe</label>
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
                             <input type="password" id="signupPassword" placeholder="Créer un mot de passe" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre." autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('signupPassword', this)">
+                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('signupPassword', this)">
                                 <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
                             </button>
+                        </div>
+                        <div class="password-strength" aria-live="polite">
+                            <div class="password-strength-track" aria-hidden="true"><span id="signupPasswordStrengthBar"></span></div>
+                            <p id="signupPasswordStrengthText">Utilisez au moins 8 caractères, une lettre et un chiffre.</p>
                         </div>
                     </div>
                     <div class="input-group">
@@ -126,7 +168,7 @@
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
                             <input type="password" id="signupPasswordConfirm" placeholder="Confirmer le mot de passe" autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('signupPasswordConfirm', this)">
+                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('signupPasswordConfirm', this)">
                                 <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
                             </button>
                         </div>
@@ -144,6 +186,8 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
+                                <option value="reseaux">Réseaux informatiques</option>
+                                <option value="depannage-ordinateur">Dépannage d'ordinateur</option>
                             </select>
                         </div>
                     </div>
@@ -155,7 +199,7 @@
                 </form>
 
                 <div class="switch-text">
-                    Déjà un compte ? <a href="#" onclick="switchView('login')">Se connecter</a>
+                    Déjà un compte ? <a href="#" onclick="switchView('login'); return false;">Se connecter</a>
                 </div>
             </div>
 
@@ -277,7 +321,7 @@
                         <div class="input-field-wrapper">
                             <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
                             <input type="password" id="newPassword" placeholder="Nouveau mot de passe" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre." autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" onclick="togglePasswordVisibility('newPassword', this)">
+                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('newPassword', this)">
                                 <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
                             </button>
                         </div>
@@ -302,6 +346,7 @@
                 </div>
             </div>
 
+            </main>
         </div>
     </div>
 
@@ -346,6 +391,298 @@
            confirmation.setCustomValidity(passwordsMatch || !hasConfirmation ? '' : 'Les mots de passe ne correspondent pas.');
            error.hidden = passwordsMatch || !hasConfirmation;
            return passwordsMatch && hasConfirmation;
+       }
+
+       const signupPhoneCountryData = 'AC:247:5:6,AD:376:6:9,AE:971:5:12,AF:93:9:9,AG:1:10:10,AI:1:10:10,AL:355:6:9,AM:374:8:8,AO:244:9:9,AR:54:10:11,AS:1:10:10,AT:43:4:13,AU:61:5:12,AW:297:7:7,AX:358:5:12,AZ:994:9:9,BA:387:8:9,BB:1:10:10,BD:880:6:10,BE:32:8:9,BF:226:8:8,BG:359:6:12,BH:973:8:8,BI:257:8:8,BJ:229:8:10,BL:590:9:9,BM:1:10:10,BN:673:7:7,BO:591:8:9,BQ:599:7:7,BR:55:8:11,BS:1:10:10,BT:975:7:8,BW:267:7:10,BY:375:6:11,BZ:501:7:11,CA:1:10:10,CC:61:6:12,CD:243:7:10,CF:236:8:8,CG:242:9:9,CH:41:9:12,CI:225:10:10,CK:682:5:5,CL:56:9:11,CM:237:8:9,CN:86:7:12,CO:57:8:11,CR:506:8:10,CU:53:6:10,CV:238:7:7,CW:599:7:8,CX:61:6:12,CY:357:8:8,CZ:420:9:12,DE:49:4:13,DJ:253:8:8,DK:45:8:8,DM:1:10:10,DO:1:10:10,DZ:213:8:9,EC:593:8:11,EE:372:7:10,EG:20:8:10,EH:212:9:9,ER:291:7:7,ES:34:9:9,ET:251:9:9,FI:358:5:12,FJ:679:7:11,FK:500:5:5,FM:691:7:7,FO:298:6:6,FR:33:9:9,GA:241:7:8,GB:44:7:10,GD:1:10:10,GE:995:9:9,GF:594:9:9,GG:44:7:10,GH:233:8:9,GI:350:8:8,GL:299:6:6,GM:220:7:9,GN:224:8:9,GP:590:9:9,GQ:240:9:9,GR:30:10:12,GT:502:8:11,GU:1:10:10,GW:245:7:9,GY:592:7:7,HK:852:5:11,HN:504:8:11,HR:385:7:9,HT:509:8:8,HU:36:8:9,ID:62:7:13,IE:353:7:10,IL:972:7:12,IM:44:10:10,IN:91:8:13,IO:246:7:7,IQ:964:8:10,IR:98:4:10,IS:354:7:9,IT:39:6:12,JE:44:10:10,JM:1:10:10,JO:962:8:9,JP:81:8:13,KE:254:7:10,KG:996:9:10,KH:855:8:10,KI:686:5:8,KM:269:7:7,KN:1:10:10,KP:850:8:10,KR:82:5:13,KW:965:7:8,KY:1:10:10,KZ:7:10:14,LA:856:8:10,LB:961:7:8,LC:1:10:10,LI:423:7:9,LK:94:9:9,LR:231:7:9,LS:266:8:8,LT:370:8:8,LU:352:4:11,LV:371:8:8,LY:218:9:9,MA:212:9:9,MC:377:8:9,MD:373:8:8,ME:382:8:9,MF:590:9:9,MG:261:9:9,MH:692:7:7,MK:389:8:8,ML:223:8:8,MM:95:6:10,MN:976:8:10,MO:853:7:8,MP:1:10:10,MQ:596:9:9,MR:222:8:8,MS:1:10:10,MT:356:8:8,MU:230:7:10,MV:960:7:10,MW:265:7:9,MX:52:10:10,MY:60:8:10,MZ:258:8:9,NA:264:8:9,NC:687:6:6,NE:227:8:8,NF:672:6:6,NG:234:10:13,NI:505:8:8,NL:31:5:11,NO:47:5:8,NP:977:8:11,NR:674:7:7,NU:683:4:7,NZ:64:5:10,OM:968:7:9,PA:507:7:11,PE:51:8:9,PF:689:6:9,PG:675:7:8,PH:63:6:13,PK:92:8:12,PL:48:6:10,PM:508:6:9,PR:1:10:10,PS:970:8:10,PT:351:9:9,PW:680:7:7,PY:595:6:11,QA:974:7:11,RE:262:9:9,RO:40:6:9,RS:381:6:12,RU:7:10:14,RW:250:8:9,SA:966:9:10,SB:677:5:7,SC:248:7:7,SD:249:9:9,SE:46:6:12,SG:65:8:11,SH:290:4:5,SI:386:5:8,SJ:47:5:8,SK:421:6:9,SL:232:8:8,SM:378:8:10,SN:221:9:9,SO:252:6:9,SR:597:6:7,SS:211:9:9,ST:239:7:7,SV:503:7:11,SX:1:10:10,SY:963:8:9,SZ:268:8:9,TA:290:4:4,TC:1:10:10,TD:235:8:8,TG:228:8:8,TH:66:8:13,TJ:992:9:9,TK:690:4:7,TL:670:7:8,TM:993:8:8,TN:216:8:8,TO:676:5:7,TR:90:7:13,TT:1:10:10,TV:688:5:7,TW:886:7:11,TZ:255:9:9,UA:380:9:10,UG:256:9:9,US:1:10:10,UY:598:4:13,UZ:998:9:9,VA:39:6:12,VC:1:10:10,VE:58:10:10,VG:1:10:10,VI:1:10:10,VN:84:7:10,VU:678:5:7,WF:681:6:9,WS:685:5:10,XK:383:8:12,YE:967:7:9,YT:262:9:9,ZA:27:5:10,ZM:260:9:9,ZW:263:7:10';
+       const signupPhoneRegionNames = typeof Intl.DisplayNames === 'function'
+           ? new Intl.DisplayNames(['fr'], { type: 'region' })
+           : null;
+       const signupPhoneRegionOverrides = {
+           AC: 'Île de l’Ascension',
+           TA: 'Tristan da Cunha',
+           XK: 'Kosovo'
+       };
+       const signupPhoneCountries = signupPhoneCountryData.split(',').map((entry) => {
+           const [iso, callingCode, minDigits, metadataMaxDigits] = entry.split(':');
+           const localizedName = signupPhoneRegionNames?.of(iso);
+           return {
+               iso,
+               callingCode: `+${callingCode}`,
+               name: signupPhoneRegionOverrides[iso] || (localizedName && localizedName !== iso ? localizedName : iso),
+               minDigits: Number(minDigits),
+               maxDigits: iso === 'FR'
+                   ? 10
+                   : Math.min(Number(metadataMaxDigits), 15 - callingCode.length)
+           };
+       });
+       const signupPhoneCountryCollator = new Intl.Collator('fr', { sensitivity: 'base' });
+       const sortedSignupPhoneCountries = signupPhoneCountries.sort((a, b) => (
+           a.iso === 'HT' ? -1 : b.iso === 'HT' ? 1 : signupPhoneCountryCollator.compare(a.name, b.name)
+       ));
+       const signupPhoneRegionFlag = (iso) => Array.from(iso.toUpperCase(), (letter) => (
+           String.fromCodePoint(127397 + letter.charCodeAt(0))
+       )).join('');
+       let selectedSignupPhoneCountry = signupPhoneCountries.find((country) => country.iso === 'HT');
+       let filteredSignupPhoneCountries = sortedSignupPhoneCountries;
+       let activeSignupPhoneCountryIndex = 0;
+       let signupPhoneValidationRequested = false;
+
+       function getSignupPhoneCountry() {
+           return selectedSignupPhoneCountry;
+       }
+
+       function getSignupPhoneError(country) {
+           if (country.iso === 'FR') {
+               return 'Numéro invalide : la France exige 9 chiffres sans 0 initial, ou 10 chiffres avec un 0 initial.';
+           }
+           if (country.minDigits === country.maxDigits) {
+               return `Numéro invalide : ${country.name} exige exactement ${country.maxDigits} chiffres.`;
+           }
+           return `Numéro invalide : ${country.name} exige de ${country.minDigits} à ${country.maxDigits} chiffres.`;
+       }
+
+       function updateSignupPhoneValidation(showError) {
+           const phone = document.getElementById('signupPhone');
+           const error = document.getElementById('signupPhoneError');
+           const control = document.querySelector('.signup-phone-control');
+           const country = getSignupPhoneCountry();
+           const digits = phone.value;
+           const isFrenchNationalFormat = country.iso === 'FR'
+               && digits.length === 10 && digits.startsWith('0');
+           const isValid = digits.length >= country.minDigits && digits.length <= country.maxDigits
+               && (country.iso !== 'FR' || digits.length === 9 || isFrenchNationalFormat);
+           const message = !digits
+               ? 'Numéro invalide : veuillez saisir un numéro de téléphone.'
+               : getSignupPhoneError(country);
+           const showInvalid = showError && !isValid;
+
+           phone.setCustomValidity(showInvalid ? message : '');
+           phone.setAttribute('aria-invalid', String(showInvalid));
+           control.dataset.invalid = String(showInvalid);
+           error.textContent = showInvalid ? message : '';
+           error.hidden = !showInvalid;
+           return isValid;
+       }
+
+       function initializeSignupPhoneField() {
+           const phone = document.getElementById('signupPhone');
+           const flag = document.getElementById('signupPhoneFlag');
+           const countryLabel = document.getElementById('signupPhoneCountryLabel');
+           const countryPicker = document.querySelector('.signup-phone-country-picker');
+           const countryToggle = document.getElementById('signupPhoneCountryToggle');
+           const countryMenu = document.getElementById('signupPhoneCountryMenu');
+           const countrySearch = document.getElementById('signupPhoneCountrySearch');
+           const countryOptions = document.getElementById('signupPhoneCountryOptions');
+           const countryEmpty = document.getElementById('signupPhoneCountryEmpty');
+
+           const updateSelectedCountry = () => {
+               const country = getSignupPhoneCountry();
+               flag.textContent = signupPhoneRegionFlag(country.iso);
+               countryLabel.textContent = `${country.iso} ${country.callingCode}`;
+               countryToggle.setAttribute('aria-label', `${country.name}, ${country.iso}, indicatif ${country.callingCode}`);
+               phone.maxLength = country.maxDigits;
+               phone.value = phone.value.replace(/\D/g, '').slice(0, country.maxDigits);
+               updateSignupPhoneValidation(signupPhoneValidationRequested);
+           };
+
+           const renderCountryOptions = () => {
+               countryOptions.replaceChildren();
+               filteredSignupPhoneCountries.forEach((country, index) => {
+                   const option = document.createElement('button');
+                   option.type = 'button';
+                   option.className = 'signup-phone-country-option';
+                   option.id = `signup-phone-country-${country.iso}`;
+                   option.setAttribute('role', 'option');
+                   option.setAttribute('aria-selected', String(country.iso === selectedSignupPhoneCountry.iso));
+                   option.tabIndex = -1;
+                   if (index === activeSignupPhoneCountryIndex) option.classList.add('is-active');
+
+                   const optionFlag = document.createElement('span');
+                   optionFlag.className = 'signup-phone-option-flag';
+                   optionFlag.setAttribute('aria-hidden', 'true');
+                   optionFlag.textContent = signupPhoneRegionFlag(country.iso);
+
+                   const optionDetails = document.createElement('span');
+                   optionDetails.className = 'signup-phone-option-details';
+                   const optionName = document.createElement('span');
+                   optionName.className = 'signup-phone-option-name';
+                   optionName.textContent = country.name;
+                   const optionIso = document.createElement('span');
+                   optionIso.className = 'signup-phone-option-iso';
+                   optionIso.textContent = country.iso;
+                   optionDetails.append(optionName, optionIso);
+
+                   const optionCallingCode = document.createElement('span');
+                   optionCallingCode.className = 'signup-phone-option-code';
+                   optionCallingCode.textContent = country.callingCode;
+                   option.append(optionFlag, optionDetails, optionCallingCode);
+                   option.addEventListener('click', () => selectSignupPhoneCountry(country));
+                   countryOptions.appendChild(option);
+               });
+               countryEmpty.hidden = filteredSignupPhoneCountries.length > 0;
+               const activeOption = filteredSignupPhoneCountries[activeSignupPhoneCountryIndex];
+               countrySearch.setAttribute('aria-activedescendant', activeOption ? `signup-phone-country-${activeOption.iso}` : '');
+           };
+
+           const normalizeCountrySearch = (value) => value.trim().normalize('NFD')
+               .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
+
+           const filterCountryOptions = () => {
+               const query = normalizeCountrySearch(countrySearch.value);
+               const digits = query.replace(/\D/g, '');
+               const isDialCodeQuery = /^\+?[\d\s-]+$/.test(query) && digits.length > 0;
+               filteredSignupPhoneCountries = query
+                   ? sortedSignupPhoneCountries.filter((country) => (
+                       isDialCodeQuery
+                           ? country.callingCode.slice(1).startsWith(digits)
+                           : normalizeCountrySearch(country.name).includes(query)
+                               || country.iso.toLowerCase().includes(query)
+                               || country.callingCode.includes(query)
+                   ))
+                   : sortedSignupPhoneCountries;
+               activeSignupPhoneCountryIndex = 0;
+               renderCountryOptions();
+
+               const exactIso = signupPhoneCountries.find((country) => country.iso.toLowerCase() === query);
+               const exactNameMatches = signupPhoneCountries.filter(
+                   (country) => normalizeCountrySearch(country.name) === query
+               );
+               const exactDialCodeMatches = isDialCodeQuery
+                   ? signupPhoneCountries.filter((country) => country.callingCode.slice(1) === digits)
+                   : [];
+               const exactMatch = exactIso
+                   || (exactNameMatches.length === 1 ? exactNameMatches[0] : null)
+                   || (exactDialCodeMatches.length === 1 ? exactDialCodeMatches[0] : null);
+               if (exactMatch) selectSignupPhoneCountry(exactMatch);
+           };
+
+           const closeCountryMenu = (returnFocus) => {
+               countryMenu.hidden = true;
+               countryToggle.setAttribute('aria-expanded', 'false');
+               countryToggle.removeAttribute('aria-activedescendant');
+               countryPicker.appendChild(countryMenu);
+               if (returnFocus) countryToggle.focus();
+           };
+
+           const positionCountryMenu = () => {
+               const pickerRect = countryPicker.getBoundingClientRect();
+               const menuWidth = Math.min(340, window.innerWidth - 32);
+               const menuHeight = Math.min(260, window.innerHeight - 32);
+               const left = Math.max(16, Math.min(pickerRect.left, window.innerWidth - menuWidth - 16));
+               let top = pickerRect.bottom + 8;
+               if (top + menuHeight > window.innerHeight - 16) {
+                   top = Math.max(16, pickerRect.top - menuHeight - 8);
+               }
+               countryMenu.style.left = `${left}px`;
+               countryMenu.style.top = `${top}px`;
+               countryMenu.style.maxHeight = `${menuHeight}px`;
+               countryOptions.style.maxHeight = `${Math.max(80, menuHeight - 72)}px`;
+           };
+
+           const openCountryMenu = () => {
+               document.body.appendChild(countryMenu);
+               countryMenu.hidden = false;
+               countryToggle.setAttribute('aria-expanded', 'true');
+               positionCountryMenu();
+               countrySearch.value = '';
+               filteredSignupPhoneCountries = sortedSignupPhoneCountries;
+               activeSignupPhoneCountryIndex = 0;
+               renderCountryOptions();
+               countrySearch.focus();
+           };
+
+           function selectSignupPhoneCountry(country) {
+               selectedSignupPhoneCountry = country;
+               updateSelectedCountry();
+               closeCountryMenu(true);
+           }
+
+           const moveActiveCountry = (direction) => {
+               if (!filteredSignupPhoneCountries.length) return;
+               activeSignupPhoneCountryIndex = (
+                   activeSignupPhoneCountryIndex + direction + filteredSignupPhoneCountries.length
+               ) % filteredSignupPhoneCountries.length;
+               renderCountryOptions();
+               countryOptions.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
+           };
+
+           countryToggle.addEventListener('click', () => {
+               if (countryMenu.hidden) openCountryMenu();
+               else closeCountryMenu(false);
+           });
+           countryToggle.addEventListener('keydown', (event) => {
+               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                   event.preventDefault();
+                   openCountryMenu();
+               } else if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
+                   event.preventDefault();
+                   openCountryMenu();
+                   countrySearch.value = event.key;
+                   filterCountryOptions();
+                   countrySearch.focus();
+               }
+           });
+           countrySearch.addEventListener('input', filterCountryOptions);
+           countrySearch.addEventListener('keydown', (event) => {
+               if (event.key === 'ArrowDown') {
+                   event.preventDefault();
+                   moveActiveCountry(1);
+               } else if (event.key === 'ArrowUp') {
+                   event.preventDefault();
+                   moveActiveCountry(-1);
+               } else if (event.key === 'Enter') {
+                   event.preventDefault();
+                   const country = filteredSignupPhoneCountries[activeSignupPhoneCountryIndex];
+                   if (country) selectSignupPhoneCountry(country);
+               } else if (event.key === 'Escape') {
+                   event.preventDefault();
+                   closeCountryMenu(true);
+               } else if (event.key === 'Tab') {
+                   closeCountryMenu(false);
+               }
+           });
+           document.addEventListener('pointerdown', (event) => {
+               if (!countryPicker.contains(event.target) && !countryMenu.contains(event.target)
+                   && !countryMenu.hidden) closeCountryMenu(false);
+           });
+
+           phone.addEventListener('input', () => {
+               const digits = phone.value.replace(/\D/g, '').slice(0, phone.maxLength);
+               if (phone.value !== digits) phone.value = digits;
+               if (signupPhoneValidationRequested) updateSignupPhoneValidation(true);
+           });
+           phone.addEventListener('paste', (event) => {
+               event.preventDefault();
+               const pastedDigits = (event.clipboardData?.getData('text') || '').replace(/\D/g, '');
+               const start = phone.selectionStart ?? phone.value.length;
+               const end = phone.selectionEnd ?? start;
+               const before = phone.value.slice(0, start).replace(/\D/g, '');
+               const after = phone.value.slice(end).replace(/\D/g, '');
+               const availableDigits = Math.max(0, phone.maxLength - before.length - after.length);
+               if (pastedDigits.length > availableDigits) {
+                   const country = getSignupPhoneCountry();
+                   const message = `${getSignupPhoneError(country)} Le collage a été refusé car il dépasse la longueur autorisée.`;
+                   signupPhoneValidationRequested = true;
+                   phone.setCustomValidity(message);
+                   phone.setAttribute('aria-invalid', 'true');
+                   document.querySelector('.signup-phone-control').dataset.invalid = 'true';
+                   document.getElementById('signupPhoneError').textContent = message;
+                   document.getElementById('signupPhoneError').hidden = false;
+                   return;
+               }
+               const inserted = pastedDigits.slice(0, availableDigits);
+               phone.value = `${before}${inserted}${after}`.slice(0, phone.maxLength);
+               const cursor = before.length + inserted.length;
+               phone.setSelectionRange(cursor, cursor);
+               phone.dispatchEvent(new Event('input', { bubbles: true }));
+           });
+           phone.addEventListener('blur', () => {
+               signupPhoneValidationRequested = true;
+               updateSignupPhoneValidation(true);
+           });
+           phone.addEventListener('invalid', () => updateSignupPhoneValidation(true));
+           updateSelectedCountry();
+           renderCountryOptions();
        }
 
        ['loginEmail', 'loginPassword'].forEach((inputId) => {
@@ -431,6 +768,14 @@
             const loginSessionNotice = document.getElementById('loginSessionNotice');
             if (viewType !== 'login' && loginSessionNotice) loginSessionNotice.hidden = true;
             if (authWrapper) authWrapper.classList.toggle('signup-layout', viewType === 'signup');
+            const authPanel = document.querySelector('.auth-panel');
+            if (authPanel) authPanel.dataset.view = viewType;
+            document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
+                const isActive = tab.dataset.authTab === viewType;
+                tab.classList.toggle('is-active', isActive);
+                tab.setAttribute('aria-selected', String(isActive));
+                tab.tabIndex = isActive ? 0 : -1;
+            });
 
             if (loginForm) loginForm.classList.remove('active');
             if (signupForm) signupForm.classList.remove('active');
@@ -453,6 +798,12 @@
             event.preventDefault();
             if (endpoint === 'login') document.getElementById('loginSessionNotice').hidden = true;
             if (endpoint === 'signup') {
+                signupPhoneValidationRequested = true;
+                const phone = document.getElementById('signupPhone');
+                if (!updateSignupPhoneValidation(true)) {
+                    phone.reportValidity();
+                    return;
+                }
                 const consent = document.getElementById('signupConsent');
                 if (!validateSignupPasswordConfirmation()) {
                     document.getElementById('signupPasswordConfirm').reportValidity();
@@ -468,7 +819,13 @@
             const email = document.getElementById(endpoint === 'signup' ? 'signupEmail' : 'loginEmail').value;
             const password = document.getElementById(endpoint === 'signup' ? 'signupPassword' : 'loginPassword').value;
             const registrationDetails = endpoint === 'signup' ? {
-                phone: document.getElementById('signupPhone').value.trim(),
+                phone: (() => {
+                    const country = getSignupPhoneCountry();
+                    const digits = document.getElementById('signupPhone').value;
+                    const normalizedDigits = country.iso === 'FR'
+                        && digits.length === 10 ? digits.slice(1) : digits;
+                    return `${country.callingCode}${normalizedDigits}`;
+                })(),
                 location: document.getElementById('signupLocation').value.trim(),
                 registeredCourse: document.getElementById('signupCourse').value
             } : {};
@@ -678,10 +1035,30 @@
             if (passwordField.type === 'password') {
                 passwordField.type = 'text';
                 button.classList.add('show');
+                button.setAttribute('aria-label', 'Masquer le mot de passe');
             } else {
                 passwordField.type = 'password';
                 button.classList.remove('show');
+                button.setAttribute('aria-label', 'Afficher le mot de passe');
             }
+        }
+
+        function updateSignupPasswordStrength() {
+            const password = document.getElementById('signupPassword').value;
+            const bar = document.getElementById('signupPasswordStrengthBar');
+            const text = document.getElementById('signupPasswordStrengthText');
+            const checks = [
+                password.length >= 8,
+                /[A-Za-z]/.test(password),
+                /\d/.test(password),
+                password.length >= 12,
+                /[^A-Za-z0-9]/.test(password)
+            ];
+            const score = checks.filter(Boolean).length;
+            const labels = ['Utilisez au moins 8 caractères, une lettre et un chiffre.', 'Faible', 'Moyen', 'Correct', 'Bon', 'Très bon'];
+            bar.style.width = `${score * 20}%`;
+            bar.dataset.strength = score < 2 ? 'weak' : score < 4 ? 'medium' : 'strong';
+            text.textContent = password ? labels[score] : labels[0];
         }
 
         function renderGoogleSignInButton() {
@@ -717,6 +1094,8 @@
             };
             signupPassword.addEventListener('input', validateSignupPasswordConfirmation);
             signupPasswordConfirm.addEventListener('input', validateSignupPasswordConfirmation);
+            signupPassword.addEventListener('input', updateSignupPasswordStrength);
+            updateSignupPasswordStrength();
             signupConsent.addEventListener('change', updateSignupSubmitState);
             updateSignupSubmitState();
             const signupForm = document.querySelector('.signup-grid');
@@ -798,6 +1177,7 @@
             switchView('login');
         }
 
+        initializeSignupPhoneField();
         applyEmailCodeLink();
     </script>
 </body>
