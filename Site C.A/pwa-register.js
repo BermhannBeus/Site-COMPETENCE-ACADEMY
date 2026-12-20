@@ -42,13 +42,6 @@
       await checkForUpdate();
       window.setInterval(checkForUpdate, 5 * 60 * 1000);
 
-      if (typeof window.setupPushNotifications === 'function') {
-        try {
-          await window.setupPushNotifications(registration);
-        } catch (error) {
-          console.error('Échec de la configuration des notifications.', error);
-        }
-      }
     } catch (error) {
       console.error('Échec de l’enregistrement du Service Worker.', error);
     }
