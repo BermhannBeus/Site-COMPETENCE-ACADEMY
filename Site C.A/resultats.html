@@ -1,11 +1,20 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        window.__deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstall = event;
+            window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
+        });
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#0056b3">
-    <title>Résultats des étudiants | Competence Academy</title>
+    <title>COMPETENCE ACADEMY</title>
     <link rel="stylesheet" href="cours-en-ligne.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
@@ -155,6 +164,11 @@
             }
         }
     </style>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="stylesheet" href="/pwa-ui.css">
+    <script defer src="/splash-pwa.js"></script>
+    <script defer src="/pwa-register.js"></script>
 </head>
 <body>
     <nav class="navbar">
