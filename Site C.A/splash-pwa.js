@@ -14,6 +14,7 @@
   let banner = null;
   let bannerLabel = null;
   let bannerInstallButton = null;
+  let bannerResizeObserver = null;
   let guideShown = false;
 
   function debug(message, details) {
@@ -69,6 +70,19 @@
     bannerLabel.textContent = message;
   }
 
+  function syncBannerHeight(element) {
+    if (!document.body.classList.contains('course-pwa-banner-flow')) return;
+    document.documentElement.style.setProperty(
+      '--pwa-banner-height',
+      `${element.getBoundingClientRect().height}px`
+    );
+  }
+
+  function resetBannerHeight() {
+    if (!document.body.classList.contains('course-pwa-banner-flow')) return;
+    document.documentElement.style.setProperty('--pwa-banner-height', '0px');
+  }
+
   function removeBanner() {
     if (!banner) return;
     const removingBanner = banner;
@@ -87,11 +101,24 @@
       removingBanner.style.paddingBlock = '0px';
       removingBanner.style.borderWidth = '0px';
     });
+    let removalTimer = 0;
     const finishRemoval = () => {
+      if (!removingBanner.isConnected) return;
+      window.clearTimeout(removalTimer);
+      if (bannerResizeObserver) {
+        bannerResizeObserver.disconnect();
+        bannerResizeObserver = null;
+      }
       removingBanner.remove();
       document.body.classList.remove('ca-pwa-banner-visible');
+      resetBannerHeight();
     };
-    removingBanner.addEventListener('transitionend', finishRemoval, { once: true });
+    if (window.getComputedStyle(removingBanner).display === 'none') {
+      finishRemoval();
+    } else {
+      removingBanner.addEventListener('transitionend', finishRemoval, { once: true });
+      removalTimer = window.setTimeout(finishRemoval, duration + 80);
+    }
   }
 
   function dismissBanner() {
@@ -209,6 +236,7 @@
     if (accountFormIsVisible(installBanner)
       || /\/(?:login|inscription)\.html$/i.test(window.location.pathname)) {
       installBanner.remove();
+      resetBannerHeight();
       debug('affichage ignoré : un champ de connexion ou inscription serait recouvert');
       return false;
     }
@@ -218,6 +246,11 @@
     bannerInstallButton = installButton;
     guideShown = false;
     document.body.classList.add('ca-pwa-banner-visible');
+    syncBannerHeight(installBanner);
+    if (typeof ResizeObserver === 'function') {
+      bannerResizeObserver = new ResizeObserver(() => syncBannerHeight(installBanner));
+      bannerResizeObserver.observe(installBanner);
+    }
     debug('bannière d’installation affichée');
     return true;
   }
