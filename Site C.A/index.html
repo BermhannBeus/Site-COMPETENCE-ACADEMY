@@ -47,62 +47,19 @@
   }
   </script>
     <script>
-        (() => {
-            const maxWaitMs = 2200;
-            let hidden = false;
-            let timeoutId;
-
-            function hideSplash() {
-                let splash;
-                try {
-                    splash = document.getElementById('splash-screen');
-                    if (!splash || hidden) return;
-                    hidden = true;
-                    window.clearTimeout(timeoutId);
-                    splash.classList.add('hide');
-                } catch (error) {
-                    console.error('Impossible de fermer normalement l’écran de chargement.', error);
-                    if (splash) {
-                        splash.style.opacity = '0';
-                        splash.style.pointerEvents = 'none';
-                        splash.style.visibility = 'hidden';
-                    }
-                }
+        window.caSplashStartedAt = performance.now();
+        try {
+            if (sessionStorage.getItem('ca-splash-shown') === '1') {
+                document.documentElement.classList.add('ca-splash-seen');
+            } else {
+                sessionStorage.setItem('ca-splash-shown', '1');
             }
-
-            function dismissFromInteraction(event) {
-                if (event.target instanceof Element && event.target.closest('#splash-screen')) {
-                    event.preventDefault();
-                    hideSplash();
-                }
-            }
-
-            try {
-                timeoutId = window.setTimeout(hideSplash, maxWaitMs);
-                document.addEventListener('DOMContentLoaded', hideSplash, { once: true });
-                window.addEventListener('load', hideSplash, { once: true });
-                window.addEventListener('error', hideSplash);
-                window.addEventListener('unhandledrejection', hideSplash);
-                document.addEventListener('pointerdown', dismissFromInteraction, { capture: true });
-                document.addEventListener('click', dismissFromInteraction, true);
-                document.addEventListener('keydown', (event) => {
-                    if ((event.key === 'Enter' || event.key === ' ') && event.target instanceof Element
-                        && event.target.closest('#splash-screen')) {
-                        event.preventDefault();
-                        hideSplash();
-                    }
-                }, true);
-
-                if (document.readyState !== 'loading') {
-                    window.setTimeout(hideSplash, 0);
-                }
-            } catch (error) {
-                console.error('Impossible d’initialiser les contrôles de l’écran de chargement.', error);
-                window.setTimeout(hideSplash, maxWaitMs);
-            }
-        })();
+        } catch (error) {
+            console.warn('Le statut temporaire du splash n’a pas pu être mémorisé.', error);
+        }
     </script>
-    <link rel="stylesheet" href="style.css?v=20261218-splash-contained">
+    <link rel="stylesheet" href="style.css?v=20261219-splash-pwa">
+    <link rel="stylesheet" href="pwa-ui.css">
     <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -229,49 +186,10 @@
             return Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
         }
 
-        let deferredInstallPrompt;
-
-        window.addEventListener('beforeinstallprompt', event => {
-            const installPromptKey = 'competence_academy_install_prompt_seen';
-            if (localStorage.getItem(installPromptKey) === '1') return;
-            event.preventDefault();
-            localStorage.setItem(installPromptKey, '1');
-            deferredInstallPrompt = event;
-
-            const installButton = document.createElement('button');
-            installButton.id = 'install-app-button';
-            installButton.type = 'button';
-            installButton.innerHTML = '<i class="fa-solid fa-download" aria-hidden="true"></i><span>Installer l’application</span>';
-            installButton.addEventListener('click', async () => {
-                if (!deferredInstallPrompt) return;
-                deferredInstallPrompt.prompt();
-                await deferredInstallPrompt.userChoice;
-                deferredInstallPrompt = null;
-                installButton.remove();
-            });
-            document.body.appendChild(installButton);
-        });
-
-        window.addEventListener('appinstalled', () => {
-            const installButton = document.getElementById('install-app-button');
-            if (installButton) installButton.remove();
-        });
     </script>
 
+    <script src="splash-pwa.js" defer></script>
 
-    <!-- Ekran Chajman / Splash Screen Style Samsung Good Lock -->
-    <div id="splash-screen" class="goodlock-splash" role="button" tabindex="0"
-        aria-label="Passer l’écran de chargement">
-        <div class="splash-content">
-            <div class="splash-card">
-                <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
-            </div>
-            <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
-            <div class="splash-loader-bar">
-                <div class="splash-loader-progress"></div>
-            </div>
-        </div>
-    </div>
 
     <script>
         function applyHomeTheme(theme, persist) {
@@ -539,6 +457,18 @@
 </head>
 
 <body>
+    <div id="splash-screen" class="goodlock-splash" role="button" tabindex="0"
+        aria-label="Passer l’écran de chargement">
+        <div class="splash-content">
+            <div class="splash-card">
+                <img src="Logo.png" alt="Logo Competence Academy" class="splash-logo">
+            </div>
+            <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
+            <div class="splash-loader-bar">
+                <div class="splash-loader-progress"></div>
+            </div>
+        </div>
+    </div>
 
     <nav class="navbar" aria-label="Navigation du site">
         <div class="logo">
