@@ -965,15 +965,69 @@ body.sd-open .sd-drawer {
 .sd-status[aria-live="polite"]:not(:empty) {
     padding: 8px 10px;
     border-radius: 8px;
-    background: var(--sd-soft);
+    background: #f8f9fa;
+    color: #003d82;
 }
 
 .sd-status.sd-error {
     color: #c4182c;
 }
 
+.sd-load-state,
+.sd-sync-notice {
+    border: 1px solid #e3e7ef;
+    border-radius: 12px;
+    background: #f8f9fa;
+    color: #00033f;
+}
+
+.sd-load-state {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 18px;
+    text-align: center;
+}
+
+.sd-load-state p {
+    margin: 0;
+    color: inherit;
+    line-height: 1.5;
+}
+
+.sd-sync-notice {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.sd-sync-notice > span {
+    min-width: 0;
+}
+
+.sd-sync-notice .sd-button {
+    flex: 0 0 auto;
+}
+
+.sd-drawer[data-theme="dark"] .sd-status[aria-live="polite"]:not(:empty):not(.sd-error) {
+    background: #050505;
+    color: #f8f9fa;
+}
+
 .sd-drawer[data-theme="dark"] .sd-status.sd-error {
     color: #ff9aa6;
+}
+
+.sd-drawer[data-theme="dark"] .sd-load-state,
+.sd-drawer[data-theme="dark"] .sd-sync-notice {
+    border-color: #30394f;
+    background: #050505;
+    color: #f8f9fa;
 }
 
 .sd-file-drop:focus-within {
