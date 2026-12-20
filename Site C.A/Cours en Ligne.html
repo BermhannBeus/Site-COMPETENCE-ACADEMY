@@ -46,8 +46,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    html.auth-pending body > :not(#coursePreloader),
-    html.course-loading body > :not(#coursePreloader) {
+    html.auth-pending body > :not(#coursePreloader):not(.ca-connection-dialog),
+    html.course-loading body > :not(#coursePreloader):not(.ca-connection-dialog) {
         visibility: hidden;
     }
     html:not(.auth-pending):not(.course-loading) #coursePreloader {
@@ -87,9 +87,11 @@
     window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
         : 'https://site-competence-academy-backend.onrender.com/api';
+    window.__CA_CONFIG__.coursePageInitialized = false;
+    window.__CA_CONFIG__.courseSessionVerified = false;
     async function fetchBackendWithRetry(url, options = {}) {
         if (window.location.protocol === 'file:') {
-            throw new Error('Connexion momentanément indisponible. Réessayez.');
+            throw new TypeError('Network unavailable');
         }
 
         const isSafeToRetry = !options.method || options.method.toUpperCase() === 'GET';
@@ -106,9 +108,10 @@
                 });
                 if (response.status < 500 || attempt === maxAttempts - 1) return response;
                 lastError = new Error(`Le serveur est temporairement indisponible (HTTP ${response.status}).`);
+                lastError.status = response.status;
             } catch (error) {
                 lastError = error.name === 'AbortError'
-                    ? new Error('Connexion momentanément indisponible. Réessayez.')
+                    ? new TypeError('Network unavailable')
                     : error;
                 if (attempt === maxAttempts - 1
                     || error.name === 'AbortError'
@@ -127,18 +130,19 @@
         throw lastError || new Error('Le serveur est temporairement indisponible.');
     }
 
-    function showCourseConnectionNotice(message = 'Connexion momentanément indisponible. Réessayez.') {
-        const notice = document.getElementById('courseApiStatus');
-        if (!notice) return;
-        notice.textContent = message;
-        notice.hidden = false;
-    }
-
-    function clearCourseConnectionNotice() {
-        const notice = document.getElementById('courseApiStatus');
-        if (!notice) return;
-        notice.textContent = '';
-        notice.hidden = true;
+    function showCourseConnectionNotice(error) {
+        if (window.__CA_CONFIG__.coursePageInitialized) return;
+        if (error && !isCourseNetworkFailure(error)) return;
+        const showDialog = () => {
+            if (typeof window.showConnectionInterruptedDialog === 'function') {
+                window.showConnectionInterruptedDialog(() => window.location.reload());
+            }
+        };
+        if (typeof window.showConnectionInterruptedDialog === 'function') {
+            showDialog();
+        } else {
+            document.addEventListener('DOMContentLoaded', showDialog, { once: true });
+        }
     }
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
     let singleSessionRedirectStarted = false;
@@ -210,25 +214,8 @@
     }
 
     async function releaseExpiredServerSession() {
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
-        const headers = {};
-        if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
-        try {
-            const response = await fetch(`${window.__CA_CONFIG__.apiBaseUrl}/logout`, {
-                method: 'POST',
-                credentials: 'include',
-                headers,
-                keepalive: true
-            });
-            if (!response.ok) {
-                console.error('Le serveur n’a pas pu libérer la session expirée:', response.status);
-            }
-        } catch (error) {
-            console.error('La libération de la session expirée a échoué:', error);
-        } finally {
-            clearLocalStudentSession();
-            window.location.replace(new URL('Login.html', window.location.href).href);
-        }
+        clearLocalStudentSession();
+        window.location.replace(new URL('Login.html', window.location.href).href);
     }
 
     const emailCourseAccess = new URLSearchParams(window.location.hash.slice(1));
@@ -277,21 +264,15 @@
                 if (!handleSingleSessionConflict(data)) await releaseExpiredServerSession();
                 return;
             }
-            if (response.ok) {
-                clearCourseConnectionNotice();
-            } else {
+            if (!response.ok) {
                 sessionHeartbeatDisabled = true;
                 if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
                 sessionHeartbeatTimer = null;
-                if ([402, 403].includes(response.status) || response.status >= 500) {
-                    showCourseConnectionNotice();
-                }
             }
         } catch {
             sessionHeartbeatDisabled = true;
             if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
             sessionHeartbeatTimer = null;
-            showCourseConnectionNotice();
         }
     }
 
@@ -453,55 +434,46 @@
         }
     };
 
-    const cachedUser = localStorage.getItem('competence_academy_user') || localStorage.getItem('user');
-    if (cachedUser) {
-        try {
-            showOnlineIdentity(JSON.parse(cachedUser));
-        } catch (error) {
-            console.warn('Les informations locales du profil sont invalides.');
-        }
-    }
-
     document.documentElement.classList.add('auth-pending');
 
-    fetchBackendWithRetry(`${window.__CA_CONFIG__.apiBaseUrl}/me`, { credentials: 'include' })
+    window.__CA_CONFIG__.courseSessionPromise = fetchBackendWithRetry(`${window.__CA_CONFIG__.apiBaseUrl}/me`, { credentials: 'include' })
         .then(async response => {
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 if (handleSingleSessionConflict(data)) return null;
-                if (response.status === 401) {
+                if ([401, 403, 404].includes(response.status)) {
                     await releaseExpiredServerSession();
                     return null;
                 }
-                throw new Error(data.message || 'Unauthorized');
+                const error = new Error(data.message || 'Session verification failed');
+                error.status = response.status;
+                throw error;
+            }
+            if (data.success !== true || !data.user || typeof data.user !== 'object') {
+                await releaseExpiredServerSession();
+                return null;
             }
             return data;
         })
         .then(data => {
-            if (!data) return;
+            if (!data) return false;
             localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
             localStorage.setItem('user', JSON.stringify(data.user));
             startSessionHeartbeat();
+            window.__CA_CONFIG__.courseSessionVerified = true;
             if (document.readyState === 'loading') {
                 document.addEventListener('DOMContentLoaded', () => showOnlineIdentity(data.user), { once: true });
             } else {
                 showOnlineIdentity(data.user);
             }
             document.documentElement.classList.remove('auth-pending');
+            return true;
         })
-        .catch(() => {
-            document.documentElement.classList.remove('auth-pending');
+        .catch((error) => {
+            showCourseConnectionNotice(error);
+            return false;
         });
 
-    window.addEventListener('storage', (event) => {
-        if (event.key !== 'competence_academy_user' && event.key !== 'user') return;
-        if (!event.newValue) return;
-        try {
-            showOnlineIdentity(JSON.parse(event.newValue));
-        } catch (error) {
-            console.warn('La mise à jour locale du profil est invalide.');
-        }
-    });
 </script>
 
 
@@ -522,7 +494,6 @@
     <div id="coursePreloader" class="course-preloader" aria-busy="true">
         <span id="coursePreloaderSpinner" class="course-preloader-spinner" role="progressbar" aria-label="Chargement en cours"></span>
     </div>
-
     <nav class="navbar">
         <div class="logo">
             <img src="Logo.png" alt="Logo">
@@ -563,7 +534,6 @@
     <header class="main-header">
         <h1> PLATEFORME D'APPRENTISSAGE </h1>
         <p>Sélectionnez votre formation et commencez à apprendre dès aujourd'hui.</p>
-        <p id="courseApiStatus" class="course-api-status" role="status" aria-live="polite" hidden></p>
     </header>
 
     <div class="filter-container">
@@ -1244,9 +1214,7 @@
                 credentials: 'include'
             });
         } catch (error) {
-            if (courseUserErrorMessage(error) === 'Connexion momentanément indisponible. Réessayez.') {
-                showCourseConnectionNotice();
-            }
+            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
             throw error;
         }
         const data = await response.json().catch(() => ({}));
@@ -1254,25 +1222,26 @@
             if (response.status === 401) handleSingleSessionConflict(data);
             const error = new Error(data.message || 'Une erreur est survenue lors de la mise à jour de votre progression.');
             error.status = response.status;
-            if (response.status >= 500) showCourseConnectionNotice();
+            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
             throw error;
         }
-        clearCourseConnectionNotice();
         return data;
+    }
+
+    function isCourseNetworkFailure(error) {
+        const message = String(error?.message || '').toLowerCase();
+        return navigator.onLine === false
+            || error?.name === 'TypeError'
+            || error?.name === 'AbortError'
+            || error?.status >= 500
+            || message.includes('failed to fetch')
+            || message.includes('networkerror')
+            || message.includes('connexion momentanément indisponible');
     }
 
     function courseUserErrorMessage(error, fallback) {
         const message = typeof error?.message === 'string' ? error.message : '';
-        const normalizedMessage = message.toLowerCase();
-        if ([401, 402, 403].includes(error?.status)
-            || error?.name === 'TypeError'
-            || error?.name === 'AbortError'
-            || error?.status >= 500
-            || normalizedMessage === 'failed to fetch'
-            || normalizedMessage.includes('serveur est temporairement indisponible')
-            || normalizedMessage.includes('serveur met trop de temps à répondre')) {
-            return 'Connexion momentanément indisponible. Réessayez.';
-        }
+        if (isCourseNetworkFailure(error)) return fallback || 'Cette action n’a pas pu aboutir. Réessayez.';
         return message || fallback || 'Une erreur est survenue. Réessayez.';
     }
 
@@ -1437,7 +1406,6 @@
             throw error;
         }
         data.prices.forEach((price) => coursePrices.set(price.courseId, price));
-        clearCourseConnectionNotice();
         document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
             const icon = button.querySelector('i');
             button.replaceChildren(
@@ -1489,7 +1457,7 @@
         window.print();
     });
     afficherTarifsCours().catch(function(error) {
-        showCourseConnectionNotice(courseUserErrorMessage(error));
+        showCourseConnectionNotice(error);
     });
 
     async function afficherConfirmationPaiement(payment) {
@@ -2048,9 +2016,7 @@
                 }
             });
         }).catch(function(error) {
-            if (courseUserErrorMessage(error) === 'Connexion momentanément indisponible. Réessayez.') {
-                showCourseConnectionNotice();
-            }
+            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
         });
 
         if (pendingEmailCourseAccess) {
@@ -2092,11 +2058,15 @@
         });
     });
 
-    initializeCourseVideosAndProgress().then(function() {
-        return traiterRetourPaiement();
-    }).catch(function(error) {
-        showCourseConnectionNotice(courseUserErrorMessage(error));
+    window.__CA_CONFIG__.courseSessionPromise.then(function(sessionVerified) {
+        if (!sessionVerified) return;
+        return initializeCourseVideosAndProgress().then(function() {
+            return traiterRetourPaiement();
+        }).catch(function(error) {
+            showCourseConnectionNotice(error);
+        });
     }).finally(function() {
+        window.__CA_CONFIG__.coursePageInitialized = true;
         finishCoursePreloader();
     });
 
