@@ -2,6 +2,15 @@
 <html lang="fr">
 
 <head>
+    <link rel="manifest" href="/manifest.webmanifest">
+    <script>
+        window.__deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstall = event;
+            window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
+        });
+    </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>COMPETENCE ACADEMY</title>
@@ -59,13 +68,9 @@
         }
     </script>
     <link rel="stylesheet" href="style.css?v=20261219-splash-pwa">
-    <link rel="stylesheet" href="pwa-ui.css">
     <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
-    <link rel="manifest" href="/manifest.json?v=20261219">
-    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png?v=20261219">
-    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png?v=20261219">
     <meta name="theme-color" content="#0056b3">
     <script>
         try {
@@ -76,54 +81,6 @@
             console.warn('Impossible de restaurer le thème enregistré.', error);
         }
     </script>
-    <script>
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
-                    .then(registration => {
-                        let refreshing = false;
-
-                        registration.addEventListener('updatefound', () => {
-                            const newWorker = registration.installing;
-                            if (!newWorker) return;
-
-                            newWorker.addEventListener('statechange', () => {
-                                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                                    newWorker.postMessage({ type: 'SKIP_WAITING' });
-                                }
-                            });
-                        });
-
-                        navigator.serviceWorker.addEventListener('controllerchange', () => {
-                            if (refreshing) return;
-                            refreshing = true;
-                            window.location.reload();
-                        });
-
-                        const isInstalledPwa = window.matchMedia('(display-mode: standalone)').matches
-                            || window.navigator.standalone === true;
-                        const updateCheckInterval = isInstalledPwa ? 1000 : 60 * 1000;
-                        let updateCheckRunning = false;
-                        const checkForUpdate = async () => {
-                            if (updateCheckRunning || document.visibilityState === 'hidden') return;
-                            updateCheckRunning = true;
-                            try {
-                                await registration.update();
-                            } catch (error) {
-                                console.error('Échec de la vérification de mise à jour :', error);
-                            } finally {
-                                updateCheckRunning = false;
-                            }
-                        };
-                        checkForUpdate();
-                        setInterval(checkForUpdate, updateCheckInterval);
-                        setupPushNotifications(registration);
-                    })
-                    .catch(err => console.error('Échec de l’enregistrement du Service Worker :', err));
-            });
-        }
-    </script>
-
     <script>
         const PUSH_API_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
             ? 'http://localhost:5000/api'
@@ -188,7 +145,6 @@
 
     </script>
 
-    <script src="splash-pwa.js" defer></script>
 
 
     <script>
@@ -454,6 +410,11 @@
 
 
     </script>
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
+    <link rel="stylesheet" href="/pwa-ui.css">
+    <script defer src="/splash-pwa.js"></script>
+    <script defer src="/pwa-register.js"></script>
 </head>
 
 <body>
