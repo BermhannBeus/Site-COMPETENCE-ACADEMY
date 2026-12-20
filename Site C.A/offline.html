@@ -1,7 +1,25 @@
 <!doctype html>
 <html lang="fr">
 <head>
-  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="manifest" href="/manifest.webmanifest?v=4">
+  <script>
+      (() => {
+          try {
+              const installed = ['standalone', 'fullscreen', 'window-controls-overlay']
+                  .some(mode => window.matchMedia(`(display-mode: ${mode})`).matches)
+                  || navigator.standalone === true
+                  || document.referrer.startsWith('android-app://')
+                  || localStorage.getItem('pwa_installed') === '1';
+              const dismissedUntil = Number(localStorage.getItem('ca-install-dismissed-until') || 0);
+              if (installed || dismissedUntil > Date.now()) {
+                  document.documentElement.classList.add('pwa-banner-hidden');
+              }
+          } catch (error) {
+              console.warn('Impossible de vérifier les préférences PWA locales.', error);
+          }
+      })();
+  </script>
+  <meta name="theme-color" content="#00033f">
   <script>
     window.__deferredInstall = null;
     window.addEventListener('beforeinstallprompt', function (event) {
@@ -12,11 +30,13 @@
   </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#00033f">
-  <title>Hors connexion — Competence Academy</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png">
-  <link rel="apple-touch-icon" sizes="192x192" href="/icons/icon-192.png">
-  <link rel="stylesheet" href="/pwa-ui.css">
+  <title>COMPETENCE ACADEMY | Hors connexion</title>
+  <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=4">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=4">
+  <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48x48.png?v=4">
+  <link rel="shortcut icon" href="/favicon.ico?v=4">
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4">
+  <link rel="stylesheet" href="/pwa-ui.css?v=4">
   <script defer src="/splash-pwa.js"></script>
   <script defer src="/pwa-register.js"></script>
   <style>
