@@ -3,7 +3,7 @@
 
 <head>
     <meta name="theme-color" content="#00033f">
-    <link rel="manifest" href="/manifest.webmanifest?v=4">
+    <link rel="manifest" href="./manifest.webmanifest?v=5">
     <script>
         (() => {
             try {
@@ -85,7 +85,7 @@
             console.warn('Le statut temporaire du splash n’a pas pu être mémorisé.', error);
         }
     </script>
-    <link rel="stylesheet" href="style.css?v=20261219-splash-pwa">
+    <link rel="stylesheet" href="style.css?v=20261220-ico-pwa">
     <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -361,12 +361,12 @@
 
 
     </script>
-    <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16x16.png?v=4">
-    <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32x32.png?v=4">
-    <link rel="icon" type="image/png" sizes="48x48" href="/icons/favicon-48x48.png?v=4">
-    <link rel="shortcut icon" href="/favicon.ico?v=4">
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png?v=4">
-    <link rel="stylesheet" href="/pwa-ui.css?v=4">
+    <link rel="icon" type="image/png" sizes="16x16" href="./ico/favicon-16x16.png?v=5">
+    <link rel="icon" type="image/png" sizes="32x32" href="./ico/favicon-32x32.png?v=5">
+    <link rel="icon" type="image/png" sizes="48x48" href="./ico/favicon-48x48.png?v=5">
+    <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
+    <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
+    <link rel="stylesheet" href="./pwa-ui.css?v=5">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
@@ -376,7 +376,7 @@
         aria-label="Passer l’écran de chargement">
         <div class="splash-content">
             <div class="splash-card">
-                <img src="/icons/icon-192.png?v=4" alt="Logo Competence Academy" class="splash-logo">
+                <img src="./ico/apple-touch-icon.png?v=5" alt="" aria-hidden="true" class="splash-logo">
             </div>
             <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
             <div class="splash-loader-bar">
@@ -1218,12 +1218,16 @@
             const listUrl = new URL(`${apiBase.pathname.replace(/\/+$/, '')}/syllabi`, apiBase.origin);
             fetch(listUrl.href, { method: 'GET', cache: 'no-store', credentials: 'omit' })
                 .then(function(response) {
-                    if (!response.ok) throw new Error(`Chargement des syllabus impossible (HTTP ${response.status}).`);
+                    if (!response.ok) {
+                        buttons.forEach(setSyllabusUnavailable);
+                        return null;
+                    }
                     return response.json();
                 })
                 .then(function(data) {
                     if (!data || data.success !== true || !Array.isArray(data.syllabi)) {
-                        throw new Error('Réponse invalide du service syllabus.');
+                        buttons.forEach(setSyllabusUnavailable);
+                        return;
                     }
                     const publishedCourses = new Set(data.syllabi
                         .map((syllabus) => syllabus && syllabus.courseId)
@@ -1239,8 +1243,7 @@
                         }
                     });
                 })
-                .catch(function(error) {
-                    console.warn('Le service syllabus est indisponible.', error);
+                .catch(function() {
                     buttons.forEach(setSyllabusUnavailable);
                 });
         })();
