@@ -1,19 +1,24 @@
-const VERSION = 'v1';
+const VERSION = 'v9';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NAVIGATION_TIMEOUT_MS = 1800;
 const APP_SHELL = [
   '/',
   '/index.html',
   '/offline.html',
-  '/manifest.webmanifest',
+  '/manifest.webmanifest?v=4',
   '/style.css',
-  '/pwa-ui.css',
+  '/pwa-ui.css?v=4',
   '/splash-pwa.js',
   '/pwa-register.js',
   '/Logo.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/maskable-512.png'
+  '/icons/favicon-16x16.png?v=4',
+  '/icons/favicon-32x32.png?v=4',
+  '/icons/favicon-48x48.png?v=4',
+  '/icons/apple-touch-icon.png?v=4',
+  '/favicon.ico?v=4',
+  '/icons/icon-192.png?v=4',
+  '/icons/icon-512.png?v=4',
+  '/icons/maskable-512.png?v=4'
 ];
 
 self.addEventListener('install', event => {
@@ -40,33 +45,6 @@ self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
   }
-});
-
-self.addEventListener('push', event => {
-  const data = event.data ? event.data.json() : {};
-  const title = data.title || 'Competence Academy';
-  const options = {
-    body: data.body || 'Une nouvelle mise à jour est disponible.',
-    icon: '/icons/icon-192.png',
-    badge: '/icons/icon-192.png',
-    data: { url: data.url || '/' }
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
-});
-
-self.addEventListener('notificationclick', event => {
-  event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || '/', self.location.origin).href;
-  event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
-      const existingClient = clientList.find(client => 'focus' in client);
-      if (existingClient) {
-        existingClient.navigate(targetUrl);
-        return existingClient.focus();
-      }
-      return self.clients.openWindow(targetUrl);
-    })
-  );
 });
 
 function isExcludedRequest(request, url) {
