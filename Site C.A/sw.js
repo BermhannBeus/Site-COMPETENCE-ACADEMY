@@ -1,4 +1,5 @@
-const CACHE_NAME = 'competence-academy-v19';
+const CACHE_NAME = 'competence-academy-v20';
+const NAVIGATION_TIMEOUT_MS = 1500;
 const urlsToCache = [
   '/',
   '/Logo.png',
@@ -6,7 +7,9 @@ const urlsToCache = [
   '/icon-512.png',
   '/privacy.html',
   '/conditions.html',
-  '/style.css'
+  '/style.css',
+  '/pwa-ui.css',
+  '/splash-pwa.js'
 ];
 
 self.addEventListener('install', event => {
@@ -42,6 +45,47 @@ self.addEventListener('message', event => {
   }
 });
 
+async function getCachedNavigation(request) {
+  const cachedPage = await caches.match(request);
+  if (cachedPage) return cachedPage;
+  if (new URL(request.url).origin !== self.location.origin) return null;
+  return caches.match('/');
+}
+
+async function networkFirstNavigation(request) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), NAVIGATION_TIMEOUT_MS);
+  try {
+    let response;
+    try {
+      response = await fetch(request, {
+        cache: 'no-store',
+        signal: controller.signal
+      });
+    } catch (error) {
+      const cachedPage = await getCachedNavigation(request);
+      if (cachedPage) return cachedPage;
+      throw error;
+    }
+
+    if (response.status === 401 || response.status === 404) return response;
+    if (response.status >= 500) {
+      return (await getCachedNavigation(request)) || response;
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (response.status === 200 && contentType.includes('text/html')
+      && new URL(request.url).origin === self.location.origin) {
+      void caches.open(CACHE_NAME)
+        .then(cache => cache.put(request, response.clone()))
+        .catch(error => console.error('Impossible de mettre en cache cette page HTML.', error));
+    }
+    return response;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 self.addEventListener('push', event => {
   const data = event.data ? event.data.json() : {};
   const title = data.title || 'Competence Academy';
@@ -72,18 +116,17 @@ self.addEventListener('fetch', event => {
   const requestedHeaders = event.request.headers.get('access-control-request-headers') || '';
   const isAuthenticatedRequest = event.request.headers.has('authorization')
     || /(?:^|,\s*)authorization(?:\s*,|$)/i.test(requestedHeaders);
-  const isApiRequest = /^\/api\//.test(requestUrl.pathname);
+  const isSameOrigin = requestUrl.origin === self.location.origin;
+  const isApiRequest = isSameOrigin && /^\/api(?:\/|$)/.test(requestUrl.pathname);
+  const isSocketRequest = isSameOrigin && /^\/socket\.io(?:\/|$)/.test(requestUrl.pathname);
 
-  if (isAuthenticatedRequest || isApiRequest) {
+  if (isAuthenticatedRequest || isApiRequest || isSocketRequest) {
     event.respondWith(fetch(event.request, { cache: 'no-store' }));
     return;
   }
 
-  const isCoursePage = requestUrl.pathname.toLowerCase().includes('cours%20en%20ligne')
-    || decodeURIComponent(requestUrl.pathname).toLowerCase().includes('cours en ligne');
-
-  if (isCoursePage || event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request));
+  if (event.request.mode === 'navigate') {
+    event.respondWith(networkFirstNavigation(event.request));
     return;
   }
 
