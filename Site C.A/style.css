@@ -15,7 +15,7 @@ html {
 body {
   background: #f5f5f5;
   color: #363636;
-  padding-top: 70px; /* Evite navbar a kouvri sit la */
+  padding-top: 70px; 
   width: 100%;
   overflow-x: hidden;
 }
@@ -34,7 +34,7 @@ section h2 {
   font-size: 35px;
 }
 
-/* ===== 2. NAVBAR & MOBIL MENU SYSTEM ===== */
+
 .navbar {
   position: fixed;
   top: 0;
@@ -114,7 +114,7 @@ section h2 {
   z-index: 20;
   padding: 6px 9px;
   color: #fff;
-  background: #000641;
+  background: #00033f;
   border-radius: 7px;
   font-size: 0.7rem;
   font-weight: 600;
@@ -132,6 +132,18 @@ section h2 {
   transform: translate(-50%, 0);
 }
 
+@media (max-width: 768px) {
+  body.ca-pwa-banner-visible {
+    padding-top: 0 !important;
+  }
+
+  body.ca-pwa-banner-visible > .navbar {
+    position: sticky !important;
+    top: 0 !important;
+    bottom: auto !important;
+  }
+}
+
 @media (min-width: 769px) {
   .nav-links li a::after {
     display: block;
@@ -146,12 +158,11 @@ section h2 {
   user-select: none;
 }
 
-/* ===== 3. HERO SECTION (RESPEKTE TAILLE PHOTOSHOP LA SOU MOBIL) ===== */
+
 
 .hero-section {
   position: relative;
   width: 100%;
-  /* FÃ²se fÃ²ma 16:9 Photoshop la sou mobil pou videyo a pa janm taye */
   aspect-ratio: 16 / 9; 
   height: auto;
   overflow: hidden;
@@ -164,7 +175,7 @@ section h2 {
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain; /* NenpÃ²t aparÃ¨y, videyo a ap parÃ¨t antye nÃ¨t */
+  object-fit: contain; 
   z-index: 1;
 }
 
@@ -174,7 +185,7 @@ section h2 {
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.4); /* Kouch transparan pou bouton an ka soti */
+  background: rgba(0, 0, 0, 0.4); 
   z-index: 2;
 }
 
@@ -191,24 +202,18 @@ section h2 {
   padding: 10px;
 }
 
-
-
-
-/* Seksyon an jeneral */
-
 .historique {
     padding: 60px 20px;
-    background-color: #f5f5ff; /* Yon ti koulÃ¨ gri trÃ¨ lejÃ¨ pou fÃ¨ l soti sou rÃ¨s paj la */
+    background-color: #f5f5ff;
     color: #333;
 }
 
-/* KontenÃ¨ a pou kenbe tout bagay santre ak pwÃ²p */
 .historique .container {
-    max-width: 900px; /* Limite lajÃ¨ tÃ¨ks la pou li pa twÃ² long pou je a */
-    margin: 0 auto;   /* Santre kontenÃ¨ a nan paj la */
+    max-width: 900px; 
+    margin: 0 auto; 
 }
 
-/* Tit la */
+
 .historique h2 {
     font-size: 2.5rem;
     margin-bottom: 30px;
@@ -218,16 +223,15 @@ section h2 {
     letter-spacing: 1px;
 }
 
-/* Paragraf la */
 .historique p {
-    font-size: 1.1rem;      /* Yon gwosÃ¨ ki fasil pou li */
-    line-height: 1.8;       /* Espas ant liy yo pou respire */
-    color: #555;            /* Yon koulÃ¨ nwa ki pa twÃ² agresif */
-    text-align: justify;    /* Aliyman ki bay yon aspÃ¨ liv/jounal */
-    margin-bottom: 15px;    /* Espas si ou ta gen lÃ²t paragraf */
+    font-size: 1.1rem;  
+    line-height: 1.8;     
+    color: #555;            
+    text-align: justify;    
+    margin-bottom: 15px;    
 }
 
-/* Responsivite (pou telefÃ²n) */
+
 @media (max-width: 768px) {
     html,
     body {
@@ -271,9 +275,6 @@ section h2 {
     }
 }
 
-
-/* Kache tÃ¨ks HTML la sou mobil paske videyo a gen tÃ¨ks la deja */
-
 .hero-content h1 {
   display: none; 
 }
@@ -296,7 +297,7 @@ section h2 {
   color: white;
 }
 
-/* ===== 4. HISTORIQUE & TEXTES ===== */
+
 .historique p,
 .merci p {
   text-align: center;
@@ -305,7 +306,7 @@ section h2 {
   font-size: 18px;
 }
 
-/* ===== 5. CARDS SYSTEM ===== */
+
 .courses-section {
   padding: 2rem 1rem;
   background: #f4f6ff;
@@ -434,68 +435,64 @@ html[data-theme="dark"] .courses-more p {
   color: #ffffff;
 }
 
-/* ==========================================================================
-   STIL POU SECTION CONTACT & WHATSAPP (MODÃˆN & RESPONSIVE)
-   ========================================================================== */
 
-/* 1. Seksyon Jeneral la (Pase an kolÃ²n pou Tit la ka rete anlÃ¨ bwat la) */
 .Contact-section {
     padding: 90px 20px;
     background-color: #f8fafc;
     display: flex;
-    flex-direction: column; /* FÃ²se kontni yo desann anba lÃ²t */
-    align-items: center;    /* Santre tout bagay nan mitan */
+    flex-direction: column; 
+    align-items: center;    
 }
 
-/* --- TIT PRENSIPAL ANLÃˆ A (SA KI TE MANKE A) --- */
+
 .contact-header {
     text-align: center;
-    margin-bottom: 50px; /* Espas ant tit la ak gwo bwat kontak la */
+    margin-bottom: 50px; 
     max-width: 600px;
 }
 
 .contact-header h2 {
-    color: #000641; /* Ble ofisyÃ¨l */
+    color: #000641; 
     font-size: 2.6rem;
     font-weight: 800;
     letter-spacing: -0.5px;
     margin-bottom: 12px;
 }
 
-/* Ti liy zoranj dekoratif anba gwo tit la */
+
 .contact-header h2::after {
     content: '';
     display: block;
     width: 60px;
     height: 4px;
-    background: #ff6e00; /* Zoranj ofisyÃ¨l */
+    background: #ff6e00; 
     margin: 15px auto 0 auto;
     border-radius: 2px;
 }
 
 .contact-header p {
-    color: #64748b; /* Gri pwofesyonÃ¨l */
+    color: #64748b; 
     font-size: 0.95rem;
     line-height: 1.6;
 }
 
-/* 2. Veso KontenÃ¨ a (Gwo Bwat la) */
+
 .Contact-container {
     max-width: 1100px;
     width: 100%;
     display: flex;
     background: #ffffff;
-    border-radius: 24px; /* Kwen yo pi dous kounye a */
+    border-radius: 24px; 
     overflow: hidden;
-    box-shadow: 0 20px 40px rgba(0, 6, 65, 0.04); /* Lonbraj ki baze sou ble ofisyÃ¨l la */
+    box-shadow: 0 20px 40px rgba(0, 6, 65, 0.04); 
     border: 1px solid #e2e8f0;
     margin: 0 auto;
 }
 
-/* --- Pati GÃ²ch (Bwat EnfÃ²masyon an) --- */
+
 .contact-info-box {
     flex: 1;
-    background: linear-gradient(135deg, #000641 0%, #000641 100%); /* KoulÃ¨ ble a rann pi rich */
+    background: linear-gradient(135deg, #000641 0%, #000641 100%); 
     color: #ffffff;
     padding: 60px 50px;
     display: flex;
@@ -560,7 +557,6 @@ html[data-theme="dark"] .courses-more p {
     border-radius: 50%;
 }
 
-/* --- BOUTON WHATSAPP STYLE --- */
 .whatsapp-btn {
     background-color: #25D366;
     color: white;
@@ -584,7 +580,7 @@ html[data-theme="dark"] .courses-more p {
     color: white;
 }
 
-/* --- Pati Dwat (FÃ²m nan) --- */
+
 .contact-form-box {
     flex: 1.2;
     padding: 60px 50px;
@@ -632,7 +628,7 @@ html[data-theme="dark"] .courses-more p {
     box-shadow: 0 0 0 4px rgba(0, 6, 65, 0.1);
 }
 
-/* --- Bouton Envoyer --- */
+
 .submit-btn {
     width: 100%;
     background-color: #000641;
@@ -651,7 +647,7 @@ html[data-theme="dark"] .courses-more p {
 }
 
 .submit-btn:hover {
-    background-color: #ff6e00; /* Pase an zoranj lÃ¨ w pase sou li pou plis dinamism */
+    background-color: #ff6e00; 
 }
 
 .submit-btn:active {
@@ -685,9 +681,7 @@ html[data-theme="dark"] .courses-more p {
     cursor: wait;
 }
 
-/* ==========================================================================
-   RESPONSIVE POU TELEFÃ’N AK TABLÃˆT (KORÃˆK)
-   ========================================================================== */
+
 @media (max-width: 991px) {
     .Contact-section {
         padding: 60px 20px;
@@ -738,37 +732,30 @@ html[data-theme="dark"] .courses-more p {
         font-size: 2rem;
     }
     .Contact-container {
-        flex-direction: column; /* Bwat yo ap pase anba lÃ²t sou tablÃ¨t/mobil */
+        flex-direction: column; 
         border-radius: 20px;
     }
     .contact-info-box, .contact-form-box {
         padding: 40px 30px;
     }
     .whatsapp-btn {
-        width: 100%; /* Bouton an pran tout lajÃ¨ a sou mobil pou klike pi fasil */
+        width: 100%;
     }
 }
 
 
-
-
-/* ==========================================
-   ===== 9. MEDIA QUERIES (RESPONSIVE) =====
-   ========================================== */
-
-/* --- ADAPTASYON SOU PC (Ekran depi 1024px) --- */
 @media (min-width: 1024px) {
   .hero-section {
     aspect-ratio: auto;
-    height: 100vh; /* Sou PC li ka pran tout wotÃ¨ ekran an parfe */
+    height: 100vh; 
   }
   
   .bg-video {
-    object-fit: cover; /* Ranpli gwo ekran PC yo nÃ¨t */
+    object-fit: cover; 
   }
 
   .hero-content h1 {
-    display: block; /* Montre tit la sou PC si w vle */
+    display: block;
     font-size: 50px;
     margin-bottom: 20px;
     font-weight: bold;
@@ -781,7 +768,6 @@ html[data-theme="dark"] .courses-more p {
   }
 }
 
-/* --- REGLAJE STRIK MOBIL (Maks 768px) --- */
 
 @media (max-width: 768px) {
   body {
@@ -887,7 +873,6 @@ html[data-theme="dark"] .courses-more p {
 }
 
 
-
 .custom-list {
   list-style: none;
   padding: 0;
@@ -908,31 +893,15 @@ html[data-theme="dark"] .courses-more p {
 }
 
 
-
-
-
-
-
-
-
-
-
-
-/* ==========================================================================
-   CSS HERO SLIDER FINAL - 16:9 RESPONSIVE (SANS ZOOM & ULTRA CENTRÃ‰)
-   ========================================================================== */
-
-/* 1. GWO SEKSYON HERO A (FÃ²se fÃ²ma 16:9 san koulÃ¨ ble sekirite a) */
 .hero-section {
     position: relative;
     width: 100%;
     margin: 0 auto;
     overflow: hidden;
-    background-color: #000000; /* Nou mete fond sekirite a tou nwa olye de ble */
+    background-color: #000000; 
     aspect-ratio: 16 / 9; 
 }
 
-/* 2. VESO SLIDER LA */
 .hero-slider {
     position: absolute;
     top: 0;
@@ -942,7 +911,6 @@ html[data-theme="dark"] .courses-more p {
     z-index: 1;
 }
 
-/* 3. CHAK SLIDE */
 .slide {
     position: absolute;
     top: 0;
@@ -955,13 +923,12 @@ html[data-theme="dark"] .courses-more p {
     z-index: 1;
 }
 
-/* LÃ¨ slide la aktif */
+
 .slide.active {
     opacity: 1;
     z-index: 2;
 }
 
-/* 4. FÃ’SE IMAJ TAG <img> YO REYALIZE FÃ’MA 16:9 SANS DEFÃ’MASYON */
 .slide-img {
     position: absolute;
     top: 0;
@@ -973,7 +940,6 @@ html[data-theme="dark"] .courses-more p {
     z-index: 1;
 }
 
-/* 5. VESO TÃˆKS AK BOUTON AN (SANTRE NET SOU DESKTOP/TABLET) */
 .slide-info {
     position: absolute;
     top: 50%;
@@ -988,8 +954,8 @@ html[data-theme="dark"] .courses-more p {
     
     display: flex;
     flex-direction: column;
-    align-items: center; /* Santraj orizontal pou tout kontni an */
-    justify-content: center; /* Santraj vÃ¨tikal */
+    align-items: center;
+    justify-content: center; 
     gap: 20px;
     
     opacity: 0;
@@ -1000,7 +966,7 @@ html[data-theme="dark"] .courses-more p {
     opacity: 1;
 }
 
-/* STIL TÃˆKS YO AK LONBRAJ SOLID */
+
 .slide-info h2 {
     font-size: 3rem;
     font-weight: 800;
@@ -1008,7 +974,7 @@ html[data-theme="dark"] .courses-more p {
     text-transform: uppercase;
     margin: 0;
     text-shadow: 0 4px 12px rgba(0, 0, 0, 0.8);
-    text-align: center; /* FÃ²se tit la rete nan mitan */
+    text-align: center; 
 }
 
 .slide-info p {
@@ -1018,17 +984,16 @@ html[data-theme="dark"] .courses-more p {
     max-width: 650px;
     margin: 0;
     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
-    text-align: center; /* FÃ²se paragraf la rete nan mitan */
+    text-align: center;
 }
 
-/* 6. DESIGN BOUTON INSCRIPTION AN */
 .btn-decouvrir {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
     padding: 15px 40px;
-    background-color: #ff6e00; /* Zoranj ofisyÃ¨l */
+    background-color: #ff6e00;
     color: #ffffff;
     font-size: 1.2rem;
     font-weight: 800;
@@ -1056,7 +1021,6 @@ html[data-theme="dark"] .courses-more p {
     font-size: 1.3rem;
 }
 
-/* 7. TI BAR CHAJMAN ANBA A */
 .progress-bar-container {
     position: absolute;
     bottom: 0;
@@ -1074,7 +1038,6 @@ html[data-theme="dark"] .courses-more p {
     box-shadow: 0 0 10px rgba(255, 110, 0, 0.8);
 }
 
-/* Overlay transparan nÃ¨t */
 .video-overlay {
     position: absolute;
     top: 0;
@@ -1086,7 +1049,7 @@ html[data-theme="dark"] .courses-more p {
     z-index: 3;
 }
 
-/* ANIMASYON VAG LONBRAJ */
+
 @keyframes buttonPulse {
     0% { box-shadow: 0 0 0 0 rgba(255, 110, 0, 0.7), 0 8px 25px rgba(255, 110, 0, 0.4); }
     70% { box-shadow: 0 0 0 15px rgba(255, 110, 0, 0), 0 8px 25px rgba(255, 110, 0, 0.4); }
@@ -1094,21 +1057,16 @@ html[data-theme="dark"] .courses-more p {
 }
 
 
-
-/* ==========================================================================
-   BLÃ’K RESPONSIVE FORCE - SANTRAJ ABSOLI (BRUTAL FORCE) SOU MOBIL
-   ========================================================================== */
 @media (max-width: 768px) {
     
-    /* 1. FÃ²se seksyon an gen yon bÃ¨l wotÃ¨ vÃ¨tikal pwofesyonÃ¨l */
     .hero-section {
         aspect-ratio: auto !important;
-        height: 70vh !important; /* Prereglaj wotÃ¨ pafÃ¨ pou mobil */
-        min-height: 500px !important; /* Anpeche l twÃ² kout sou ti telefÃ²n */
+        height: 70vh !important;
+        min-height: 500px !important; 
         background-color: #000000 !important;
     }
 
-    /* 2. Asire w imaj yo pran tout kÃ² a */
+
     .hero-slider, .slide, .slide-img {
         position: absolute !important;
         top: 0 !important;
@@ -1117,7 +1075,6 @@ html[data-theme="dark"] .courses-more p {
         height: 100% !important;
     }
 
-    /* 3. KRAZE ANCIEN SANTRAJ LA: Nou fÃ²se veso a pran tout espas la */
     .slide-info {
         position: absolute !important;
         top: 0 !important;
@@ -1126,7 +1083,6 @@ html[data-theme="dark"] .courses-more p {
         height: 100% !important;
         max-width: 100% !important;
         
-        /* Nou anile fÃ²mil transform an nÃ¨t paske se li JS la ka ap bloke */
         transform: none !important; 
         margin: 0 !important;
         right: 0 !important;
@@ -1134,16 +1090,16 @@ html[data-theme="dark"] .courses-more p {
         box-sizing: border-box !important;
         overflow: hidden !important;
         
-        /* Nou fÃ²se Flexbox pran kontwÃ²l sou tout wotÃ¨ 100% an pou l mete l nan mitan sant */
+    
         display: flex !important;
         flex-direction: column !important;
-        justify-content: center !important; /* Sa ap fÃ²se tÃ¨ks la desann nan mitan nÃ¨t vÃ¨tikalman */
-        align-items: center !important;     /* Santre orizontalman */
+        justify-content: center !important; 
+        align-items: center !important;     
         gap: 15px !important;
         background: transparent !important;
     }
 
-    /* 4. Tit ak Paragraf yo ap rete nan mitan kÃ²rÃ¨kteman */
+
     .slide-info h2 {
         font-size: 1.6rem !important;
         line-height: 1.3 !important;
@@ -1165,7 +1121,7 @@ html[data-theme="dark"] .courses-more p {
         max-width: 320px !important;
     }
 
-    /* 5. Bouton an k ap detache pafÃ¨ anba */
+    
     .btn-decouvrir {
         box-sizing: border-box !important;
         width: min(100%, calc(100vw - 32px)) !important;
@@ -1186,32 +1142,18 @@ html[data-theme="dark"] .courses-more p {
 
 
 
-
-
-
-
-
-
-
-
-
-/* ==========================================================================
-   ESTIL POU SEKSYON Ã€ PROPOS / HISTORIQUE (MODÃˆN & RESPONSIVE)
-   ========================================================================== */
-
 .about-section { 
     padding: 100px 20px; 
-    background: #f8fafc; /* Gri fre, pwÃ²p epi repozan pou je */
+    background: #f8fafc;
 }
 
 .about-content { 
-    max-width: 1100px; /* Laji ti kras pou grid la ka respire nÃ¨t */
+    max-width: 1100px; 
     margin: 0 auto; 
     line-height: 1.8; 
     color: #334155; 
 }
 
-/* --- TIT PRENSIPAL LA --- */
 .about-content h2 { 
     color: #000641; 
     font-size: 2.8rem; 
@@ -1222,7 +1164,6 @@ html[data-theme="dark"] .courses-more p {
     position: relative;
 }
 
-/* Ti liy dekoratif anba tit la pou l fÃ¨ sit la parÃ¨t pi pwofesyonÃ¨l */
 .about-content h2::after {
     content: '';
     display: block;
@@ -1233,14 +1174,13 @@ html[data-theme="dark"] .courses-more p {
     border-radius: 2px;
 }
 
-/* --- TI SOU-TIT YO --- */
 .about-content h3 { 
-    color: #000641; /* Pase l an ble pou l pi fÃ¨m */
+    color: #000641;
     font-size: 1.4rem;
     font-weight: 700;
     margin-top: 35px; 
     margin-bottom: 20px;
-    border-left: 4px solid #ff6e00; /* Liy zoranj sou kote a pou l flash */
+    border-left: 4px solid #ff6e00;
     padding-left: 15px; 
 }
 
@@ -1285,7 +1225,7 @@ body.dark-theme .about-content .history-points li,
     object-fit: contain;
 }
 
-/* --- GRID LAYOUT LA --- */
+
 .about-grid { 
     display: grid; 
     grid-template-columns: repeat(2, 1fr); 
@@ -1293,24 +1233,24 @@ body.dark-theme .about-content .history-points li,
     margin-top: 40px; 
 }
 
-/* --- HIGHLIGHT BOXES --- */
+
 .highlight-box { 
     background: #ffffff; 
     padding: 35px; 
     border-radius: 16px; 
-    box-shadow: 0 10px 30px rgba(0, 6, 65, 0.03); /* Lonbraj dous ki baze sou ble a */
+    box-shadow: 0 10px 30px rgba(0, 6, 65, 0.03); 
     border: 1px solid #e2e8f0;
     /* Tranzisyon pafÃ¨ ki bay yon efÃ¨ dous (Smooth cubic-bezier) */
     transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .highlight-box:hover {
-    transform: translateY(-6px); /* Bwat la monte dous lÃ¨ w pase sou li */
+    transform: translateY(-6px); 
     box-shadow: 0 20px 40px rgba(0, 6, 65, 0.08);
-    border-color: rgba(255, 110, 0, 0.2); /* Yon ti kras zoranj sou rebÃ² a lÃ¨ w pase sou li */
+    border-color: rgba(255, 110, 0, 0.2); 
 }
 
-/* --- LIS AK IMAJ YO (ALIGNEMENT) --- */
+
 .custom-list {
     list-style: none;
     padding: 0;
@@ -1319,7 +1259,7 @@ body.dark-theme .about-content .history-points li,
 
 .custom-list li {
     display: flex;          
-    align-items: center;    /* Santre imaj la ak tÃ¨ks la nÃ¨t sou menm liy */
+    align-items: center; 
     margin-bottom: 18px;
     font-size: 0.98rem;
     color: #475569;
@@ -1330,12 +1270,9 @@ body.dark-theme .about-content .history-points li,
     height: 32px;
     margin-right: 15px;
     object-fit: contain;
-    flex-shrink: 0;         /* Anpeche imaj la kraze oswa deformation si tÃ¨ks la long */
+    flex-shrink: 0;   
 }
 
-/* ==========================================================================
-   RESPONSIVE (POU MOBIL & TABLÃˆT)
-   ========================================================================== */
 @media (max-width: 991px) {
     .about-section {
         padding: 60px 20px;
@@ -1345,7 +1282,6 @@ body.dark-theme .about-content .history-points li,
         font-size: 2.2rem;
     }
     
-    /* Grid la tounen yon sÃ¨l kolÃ²n sou tablÃ¨t ak mobil pou anyen pa janm kwense */
     .about-grid { 
         grid-template-columns: 1fr; 
         gap: 25px; 
@@ -1368,23 +1304,6 @@ body.dark-theme .about-content .history-points li,
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-/* ==========================================================================
-   DESIGN AK ANIMASYON SEKSYON STATISTIK (COMPETENCE ACADEMY)
-   ========================================================================== */
-
-/* Fond jeneral dÃ¨yÃ¨ bann nan (ti gri/ble trÃ¨ klÃ¨ ki sou foto a) */
 .stats-section {
     width: 100%;
     padding: 60px 20px;
@@ -1393,7 +1312,6 @@ body.dark-theme .about-content .history-points li,
     justify-content: center;
 }
 
-/* Gwo bann ble fonse a ak kwen awondi yo */
 .stats-banner {
     width: 100%;
     max-width: 1200px;
@@ -1407,12 +1325,10 @@ body.dark-theme .about-content .history-points li,
     box-shadow: 0 10px 30px rgba(0, 6, 65, 0.15);
 }
 
-/* Chak blÃ²k kontÃ¨ yo */
 .stat-item {
     flex: 1;
 }
 
-/* Gwo chif zoranj yo egzakteman */
 .stat-number {
     color: #ff6e00; /* Zoranj flash la */
     font-size: 3rem;
@@ -1420,23 +1336,19 @@ body.dark-theme .about-content .history-points li,
     margin: 0 0 10px 0;
     font-family: 'Poppins', sans-serif;
     display: inline-block;
-    
-    /* Animasyon kwasans lÃ¨ paj la louvri */
     animation: pulseCounter 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
 }
 
-/* Ti tÃ¨ks anba chif yo */
+
 .stat-text {
-    color: #ffffff; /* TÃ¨ks an blan */
+    color: #ffffff;
     font-size: 1rem;
     font-weight: 400;
     margin: 0;
     opacity: 0.9;
 }
 
-/* ==========================================================================
-   ANIMASYON KEYFRAMES
-   ========================================================================== */
+   
 @keyframes pulseCounter {
     0% {
         transform: scale(0.5);
@@ -1448,12 +1360,9 @@ body.dark-theme .about-content .history-points li,
     }
 }
 
-/* ==========================================================================
-   RESPONSIVE (POU MOBIL LA)
-   ========================================================================== */
 @media (max-width: 768px) {
     .stats-banner {
-        flex-direction: column; /* Pase an kolÃ²n sou mobil pou yo pa kwense */
+        flex-direction: column; 
         gap: 40px;
         padding: 40px 20px;
     }
@@ -1465,70 +1374,43 @@ body.dark-theme .about-content .history-points li,
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/* Nouvo Estil pou Seksyon Ajoute */
 .stats-section, .services-section, .faq-section { padding: 60px 20px; text-align: center; }
-
-/* Stats Counter */
 .stats-container { display: flex; justify-content: space-around; flex-wrap: wrap; gap: 20px; background: #000641; color: white; padding: 40px; border-radius: 15px; }
 .stat-item h3 { font-size: 2.5rem; margin: 0; color: #ff6e00; }
-
-/* Services Grid */
 .services-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; width: 100%; max-width: 1200px; margin: 30px auto 0; }
 .service-card { background: rgba(255, 255, 255, 0.9); padding: 20px; border-radius: 15px; border: 1px solid #ddd; transition: 0.3s; }
 .service-card:hover { transform: translateY(-10px); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
 
 
-
-/* Stil pou chak liy bwat kesyon yo (Liy ble yo) */
 .faq-box, 
 .accordion-item,
 .faq-container > div { 
-    border-radius: 8px;    /* Bay ti kwen yo yon bÃ¨l fÃ²m yon ti jan won */
-    margin-bottom: 15px;   /* Mete yon ti espas ant chak bwat kesyon */
+    border-radius: 8px;    
+    margin-bottom: 15px;   
     overflow: hidden;
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02); /* Yon ti lonbraj trÃ¨ lejÃ¨ pou rann li pi dous */
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02); 
 }
 
-/* Si ou gen bouton oswa tÃ¨t kesyon yo ki gen kÃ²lÃ¨ ble a */
 
 .faq-trigger,
 .accordion-title {
-    padding: 18px 25px;    /* Ogmante espas andedan an pou tÃ¨ks la respire */
-    font-size: 1.05rem;    /* Rann ekriti a yon ti jan pi vizib */
+    padding: 18px 25px;    
+    font-size: 1.05rem;    
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 
-/* ==========================================================================
-   SECTION FAQ MODERN & PREMIUM (COMPETENCE ACADEMY)
-   ========================================================================== */
 
-/* ArriÃ¨re-plan global de la section */
 .faq-section {
     padding: 80px 20px;
-    background-color: #f8fafc; /* Couleur de fond douce */
+    background-color: #f8fafc; 
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 
-/* Titre de la section */
+
 .faq-section h2 {
     font-size: 2.2rem;
     color: #000641;
@@ -1538,44 +1420,41 @@ body.dark-theme .about-content .history-points li,
     font-weight: 800;
 }
 
-/* Grand bloc blanc arrondi qui centre et cadre la FAQ sur laptop */
 .faq-container {
-    max-width: 850px;           /* Largeur idÃ©ale pour Ã©viter l'effet Ã©tirÃ© */
+    max-width: 850px;        
     width: 100%;
-    background: #ffffff;        /* Fond blanc pur */
-    padding: 35px;              /* Espace interne */
-    border-radius: 24px;        /* Magnifiques grands coins arrondis */
-    box-shadow: 0 10px 30px rgba(0, 6, 65, 0.05); /* LÃ©gÃ¨re ombre bleutÃ©e pro */
-    border: 1px solid #e2e8f0;  /* Fine bordure de finition */
+    background: #ffffff;       
+    padding: 35px;              
+    border-radius: 24px;        
+    box-shadow: 0 10px 30px rgba(0, 6, 65, 0.05); 
+    border: 1px solid #e2e8f0;  
     margin: 0 auto;
 }
 
-/* Style de chaque conteneur de question (les lignes internes) */
+
 .faq-item {
-    background: #f8fafc;        /* Fond lÃ©gÃ¨rement grisÃ© pour contraster */
-    margin-bottom: 16px;        /* Espace entre les blocs */
-    border-radius: 14px;        /* Coins arrondis pour chaque ligne */
+    background: #f8fafc;       
+    margin-bottom: 16px;       
+    border-radius: 14px;        
     overflow: hidden;
-    border-left: 5px solid #ff6e00; /* Ligne de marque orange distinctive */
+    border-left: 5px solid #ff6e00;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* Supprime la marge sur la toute derniÃ¨re question */
 .faq-item:last-child {
     margin-bottom: 0;
 }
 
-/* Effet interactif au survol de la souris */
+
 .faq-item:hover {
-    transform: translateX(4px); /* LÃ©ger glissement vers la droite trÃ¨s fluide */
+    transform: translateX(4px);
     background: #f1f5f9;
 }
 
-/* Le bouton de la question (la barre bleue) */
 .faq-question {
     width: 100%;
     padding: 20px 25px;
-    background: #000641;        /* Bleu marine officiel */
+    background: #000641;        
     color: #ffffff;
     border: none;
     text-align: left;
@@ -1590,37 +1469,32 @@ body.dark-theme .about-content .history-points li,
 }
 
 .faq-question:hover {
-    background: #ff6e00;        /* Devient un tout petit peu plus clair au survol */
+    background: #ff6e00;      
 }
 
-/* CrÃ©ation automatique de l'indicateur dynamique (+) en orange */
-
 .faq-question::after {
-    content: '\2b';            /* Code du symbole Plus (+) */
+    content: '\2b';            
     font-size: 1.3rem;
-    color: #ffffff;             /* Orange de la charte */
+    color: #ffffff;             
     transition: transform 0.3s ease, color 0.3s ease;
 }
 
-/* Animation de l'indicateur lorsque la question est active (ouverte) */
 
 .faq-item.active .faq-question::after {
-    transform: rotate(45deg);   /* Fait pivoter le (+) pour crÃ©er un (x) */
-    color: #ffff;             /* Change en rouge doux pour indiquer la fermeture */
+    transform: rotate(45deg);   
+    color: #ffff;             
 }
 
-/* Zone de la rÃ©ponse (cachÃ©e par dÃ©faut, ouverte via votre JS) */
 .faq-answer {
     padding: 22px 25px;
     display: none;
-    background: #ffffff;        /* Fond blanc pour une lecture claire */
-    color: #334155;             /* Couleur de texte gris anthracite pro */
+    background: #ffffff;        
+    color: #334155;             
     font-size: 0.98rem;
     line-height: 1.6;
     border-top: 1px solid #e2e8f0;
 }
 
-/* Affiche la rÃ©ponse lorsque la classe .active est appliquÃ©e */
 .faq-item.active .faq-answer {
     display: block;
     animation: fadeIn 0.4s ease;
@@ -1734,11 +1608,6 @@ ul li img {
 }
 
 
-
-
-/* ==========================================================================
-   CORRECTION ULTRA-PRO: SECTION FONDATEURS
-   ========================================================================== */
 .founders-section {
     max-width: 1200px;
     margin: 80px auto;
@@ -1844,10 +1713,6 @@ ul li img {
 
 
 
-
-/* ==========================================================================
-   SECTION: POURQUOI NOUS CHOISIR (PREMIUM LOOK)
-   ========================================================================== */
 .why-choose-us {
     max-width: 1200px;
     margin: 80px auto;
@@ -2015,12 +1880,6 @@ ul li img {
 }
 
 
-
-
-/* ==========================================================================
-   Bouton konfidensyalite
-   ========================================================================== */
-
 .back-btn {
     display: inline-block;
     background-color: #000641;
@@ -2047,11 +1906,6 @@ ul li img {
 }
 
 
-/* ==========================================================================
-   KOREKSYON: SANTRAJ LYEN YO SÃˆLMAN SOU MOBIL (PA SOU LAPTOP)
-   ========================================================================== */
-
-/* KÃ²d sa a ap egzekite SÃˆLMAN si ekran an pi piti pase 991px (TelefÃ²n ak TablÃ¨t) */
 @media (max-width: 991px) {
     
     .navbar-menu-overlay, 
@@ -2070,38 +1924,6 @@ ul li img {
         width: 100% !important;
     }
 }
-/* Push notification control */
-#enable-notifications-button {
-  position: fixed;
-  right: 18px;
-  z-index: 2000;
-  bottom: 68px;
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  padding: 12px 17px;
-  border: 1px solid #dbe3f0;
-  border-radius: 16px;
-  box-shadow: 0 16px 40px rgba(8, 19, 51, 0.24);
-  font-family: inherit;
-  font-size: 0.85rem;
-  color: #000641;
-  background: #ffffff;
-  cursor: pointer;
-  font-weight: 700;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-#enable-notifications-button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 28px rgba(16, 29, 79, 0.18);
-}
-
-#enable-notifications-button:disabled {
-  opacity: 0.7;
-  cursor: wait;
-}
-
 @media (max-width: 768px) {
   .nav-links,
   .nav-links.active,
@@ -2116,12 +1938,6 @@ ul li img {
 
   .nav-links li {
     flex: 0 0 auto !important;
-  }
-}
-
-@media (max-width: 600px) {
-  #enable-notifications-button {
-    right: 12px;
   }
 }
 
@@ -6765,8 +6581,7 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .courses-section .course-card button,
 .about-academy-link,
 .faq-question,
-.historique .history-more summary,
-#enable-notifications-button {
+.historique .history-more summary {
   border-color: #000641 !important;
   background-color: #000641 !important;
   color: #ffffff !important;
@@ -6789,9 +6604,7 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .faq-question:hover,
 .faq-question:focus-visible,
 .historique .history-more summary:hover,
-.historique .history-more summary:focus-visible,
-#enable-notifications-button:hover,
-#enable-notifications-button:focus-visible {
+.historique .history-more summary:focus-visible {
   border-color: #ff6e00 !important;
   background-color: #ff6e00 !important;
   color: #000641 !important;
@@ -6807,8 +6620,7 @@ html[data-theme="dark"] .founders-container .founder-info .founder-description {
 .courses-section .course-card button:focus-visible,
 .about-academy-link:focus-visible,
 .faq-question:focus-visible,
-.historique .history-more summary:focus-visible,
-#enable-notifications-button:focus-visible {
+.historique .history-more summary:focus-visible {
   outline: 3px solid #ff6e00 !important;
   outline-offset: 3px;
 }
@@ -6917,9 +6729,7 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
 .faq-question:hover,
 .faq-question:focus-visible,
 .historique .history-more summary:hover,
-.historique .history-more summary:focus-visible,
-#enable-notifications-button:hover,
-#enable-notifications-button:focus-visible {
+.historique .history-more summary:focus-visible {
   border-color: #ff6e00 !important;
   background-color: #ff6e00 !important;
   color: #000641 !important;
@@ -6935,8 +6745,7 @@ html:not([data-theme="dark"]) body > section.courses-section > .stats-section {
 .courses-section .course-card button:focus-visible,
 .about-academy-link:focus-visible,
 .faq-question:focus-visible,
-.historique .history-more summary:focus-visible,
-#enable-notifications-button:focus-visible {
+.historique .history-more summary:focus-visible {
   outline: 3px solid #ff6e00 !important;
   outline-offset: 3px;
 }
@@ -7816,7 +7625,7 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
   padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px))
     max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   place-items: center;
-  background: #000641;
+  background: #00033f;
   color: #fff;
   opacity: 1;
   visibility: visible;
@@ -7842,7 +7651,7 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(5px, 0.7vw, 9px);
+  gap: 4px;
   transform: translateY(0);
   transition: transform 220ms ease;
   text-align: center;
@@ -7854,7 +7663,7 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
 
 .goodlock-splash .splash-card {
   display: grid;
-  width: clamp(112px, 10vw, 168px);
+  width: clamp(96px, 28vw, 144px);
   height: auto;
   aspect-ratio: 1;
   box-sizing: border-box;
@@ -7880,9 +7689,9 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
   width: 100%;
   max-width: 100%;
   height: 100%;
-  object-fit: fill;
+  object-fit: contain;
   border-radius: 0;
-  transform: scale(2.75);
+  transform: none;
 }
 
 .goodlock-splash .splash-title {
@@ -7902,6 +7711,17 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
   line-height: 1.1;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+@media (min-width: 769px) {
+  body.ca-pwa-banner-visible {
+    padding-top: 0 !important;
+  }
+
+  body.ca-pwa-banner-visible > .navbar {
+    position: sticky !important;
+    top: 0 !important;
+  }
 }
 
 .goodlock-splash .splash-title span {
