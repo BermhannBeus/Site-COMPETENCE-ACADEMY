@@ -1,0 +1,155 @@
+.ca-splash-seen #splash-screen {
+    display: none;
+}
+
+.ca-install-card {
+    position: fixed;
+    z-index: 100001;
+    right: max(16px, env(safe-area-inset-right, 0px));
+    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    left: max(16px, env(safe-area-inset-left, 0px));
+    display: flex;
+    width: min(520px, calc(100% - 32px));
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    margin-inline: auto;
+    padding: 18px 16px 18px 20px;
+    border: 1px solid rgba(0, 61, 130, .16);
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 16px 48px rgba(0, 24, 64, .22);
+    color: #050505;
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 220ms ease, transform 220ms ease;
+    will-change: transform, opacity;
+}
+
+.ca-install-card.is-closing {
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+}
+
+.ca-install-copy {
+    min-width: 0;
+}
+
+.ca-install-title {
+    display: block;
+    color: #003d82;
+    font-size: 15px;
+    line-height: 1.35;
+}
+
+.ca-install-description {
+    margin: 5px 0 0;
+    color: #30343b;
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.ca-install-actions {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+}
+
+.ca-install-button,
+.ca-install-close {
+    min-height: 42px;
+    border: 0;
+    border-radius: 10px;
+    font: inherit;
+    cursor: pointer;
+}
+
+.ca-install-button {
+    padding: 0 15px;
+    background: #0056b3;
+    color: #fff;
+    font-weight: 700;
+}
+
+.ca-install-button:hover {
+    background: #003d82;
+}
+
+.ca-install-button:focus-visible,
+.ca-install-close:focus-visible {
+    outline: 3px solid #0056b3;
+    outline-offset: 3px;
+}
+
+.ca-install-button:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+.ca-install-close {
+    width: 42px;
+    padding: 0;
+    background: #f8f9fa;
+    color: #050505;
+    font-size: 25px;
+    line-height: 1;
+}
+
+html[data-theme="dark"] .ca-install-card {
+    border-color: rgba(255, 255, 255, .16);
+    background: #050505;
+    color: #fff;
+}
+
+html[data-theme="dark"] .ca-install-title {
+    color: #fff;
+}
+
+html[data-theme="dark"] .ca-install-description {
+    color: #e4e6eb;
+}
+
+html[data-theme="dark"] .ca-install-close {
+    background: #202124;
+    color: #fff;
+}
+
+@media (max-width: 480px) {
+    .ca-install-card {
+        align-items: flex-start;
+        gap: 10px;
+        padding: 15px 12px 15px 15px;
+    }
+
+    .ca-install-title {
+        font-size: 14px;
+    }
+
+    .ca-install-description {
+        font-size: 12px;
+    }
+
+    .ca-install-actions {
+        gap: 5px;
+    }
+
+    .ca-install-button {
+        min-height: 40px;
+        padding: 0 10px;
+        font-size: 13px;
+    }
+
+    .ca-install-close {
+        width: 38px;
+        min-height: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ca-install-card {
+        transition-duration: 1ms;
+    }
+}
