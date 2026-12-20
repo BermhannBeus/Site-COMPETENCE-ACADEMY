@@ -116,10 +116,7 @@ self.addEventListener('fetch', event => {
   const request = event.request;
   const requestUrl = new URL(request.url);
 
-  if (request.method !== 'GET' || isExcludedRequest(request, requestUrl)) {
-    event.respondWith(fetch(request, { cache: 'no-store' }));
-    return;
-  }
+  if (request.method !== 'GET' || isExcludedRequest(request, requestUrl)) return;
 
   if (requestUrl.origin !== self.location.origin) return;
 
