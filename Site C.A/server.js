@@ -67,12 +67,79 @@ const ACCESS_CONFIRMATION_REQUEST_LOCKOUT_MS = 15 * 60 * 1000;
 const SIGNUP_MAX_FAILED_ATTEMPTS = 3;
 const LOGIN_MAX_FAILED_ATTEMPTS = 3;
 const LOGIN_LOCKOUT_MS = 10 * 60 * 1000;
+const ACCOUNT_LOGIN_LOCKOUT_MS = 15 * 60 * 1000;
+const LOGIN_FAILURES_BY_STAGE = [3, 3, 2];
 const PASSWORD_RESET_MAX_ATTEMPTS = 3;
 const PASSWORD_RESET_LOCKOUT_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_CODE_TTL_MS = 15 * 60 * 1000;
+const ADMIN_BLOCKED_ACCOUNT_MESSAGE = "Votre compte est bloqué, demandez de l'assistance à l'accueil.";
 const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const SESSION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
 const STUDENT_PRESENCE_RETENTION_DAYS = 180;
+
+const getCaptchaConfig = () => {
+    const providers = {
+        turnstile: {
+            siteKey: String(process.env.TURNSTILE_SITE_KEY || '').trim(),
+            secretKey: String(process.env.TURNSTILE_SECRET_KEY || '').trim(),
+            verifyUrl: 'https://challenges.cloudflare.com/turnstile/v0/siteverify'
+        },
+        recaptcha: {
+            siteKey: String(process.env.RECAPTCHA_SITE_KEY || '').trim(),
+            secretKey: String(process.env.RECAPTCHA_SECRET_KEY || '').trim(),
+            verifyUrl: 'https://www.google.com/recaptcha/api/siteverify'
+        }
+    };
+    const configuredProvider = String(process.env.CAPTCHA_PROVIDER || '').trim().toLowerCase();
+    const provider = configuredProvider === 'recaptcha-v2' ? 'recaptcha' : configuredProvider;
+    if (provider && !Object.prototype.hasOwnProperty.call(providers, provider)) {
+        throw new Error('CAPTCHA_PROVIDER must be turnstile or recaptcha.');
+    }
+
+    const configuredProviders = Object.keys(providers).filter((key) => (
+        providers[key].siteKey || providers[key].secretKey
+    ));
+    const selectedProvider = provider || (configuredProviders.length === 1 ? configuredProviders[0] : '');
+    if (!selectedProvider) {
+        if (configuredProviders.length > 1) {
+            throw new Error('Set CAPTCHA_PROVIDER when both CAPTCHA providers are configured.');
+        }
+        return null;
+    }
+
+    const selectedConfig = providers[selectedProvider];
+    if (!selectedConfig.siteKey || !selectedConfig.secretKey) {
+        throw new Error(`Both ${selectedProvider} CAPTCHA keys must be configured.`);
+    }
+    return { provider: selectedProvider, ...selectedConfig };
+};
+
+const verifyCaptchaToken = async (token, remoteIp) => {
+    if (!token) return { valid: false };
+    const config = getCaptchaConfig();
+    if (!config) return { valid: false, unavailable: true };
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+        const body = new URLSearchParams({
+            secret: config.secretKey,
+            response: token
+        });
+        if (remoteIp) body.set('remoteip', remoteIp);
+        const response = await fetch(config.verifyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body,
+            signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`CAPTCHA provider returned HTTP ${response.status}.`);
+        const result = await response.json();
+        return { valid: result.success === true };
+    } finally {
+        clearTimeout(timeout);
+    }
+};
 const MONGODB_URI = process.env.MONGODB_URI;
 const QUIZ_BACKEND_URL = String(process.env.QUIZ_BACKEND_URL
     || (process.env.NODE_ENV === 'production'
@@ -215,6 +282,134 @@ const hasActiveSession = (userId) => {
         ]
     });
 };
+const respondWithBlockedAccount = (res) => res.status(403).json({
+    success: false,
+    message: ADMIN_BLOCKED_ACCOUNT_MESSAGE
+});
+
+const respondWithLoginLock = (res, lockUntil, suggestPasswordReset = false) => {
+    const retryAfterSeconds = Math.max(1, Math.ceil((lockUntil.getTime() - Date.now()) / 1000));
+    res.set('Retry-After', String(retryAfterSeconds));
+    return res.status(423).json({
+        success: false,
+        message: 'Trop de tentatives de connexion. Réessayez après la fin du délai.',
+        retryAfterSeconds,
+        suggestPasswordReset
+    });
+};
+
+const rejectBlockedOrLockedLogin = async (req, res, next) => {
+    const email = sanitizeEmail(req.body?.email);
+    if (!email) return next();
+    try {
+        const user = await User.findOne({ email }).select('isBlockedByAdmin lockUntil lockStage');
+        if (user?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+        if (user?.lockUntil && user.lockUntil > new Date()) {
+            return respondWithLoginLock(res, user.lockUntil, Number(user.lockStage) >= 2);
+        }
+        return next();
+    } catch (error) {
+        console.error('Login security check failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de vérifier l’état du compte.' });
+    }
+};
+
+const recordFailedLoginAttempt = async (user, res) => {
+    const stage = Math.max(0, Math.min(2, Number(user.lockStage) || 0));
+    const failureLimit = LOGIN_FAILURES_BY_STAGE[stage];
+    const now = new Date();
+    const stageCondition = stage === 0
+        ? { $or: [{ lockStage: 0 }, { lockStage: null }, { lockStage: { $exists: false } }] }
+        : { lockStage: stage };
+    const openLockCondition = {
+        $or: [
+            { lockUntil: null },
+            { lockUntil: { $exists: false } },
+            { lockUntil: { $lte: now } }
+        ]
+    };
+    const belowLimitCondition = {
+        $or: [
+            { failedLoginAttempts: { $lt: failureLimit } },
+            { failedLoginAttempts: { $exists: false } }
+        ]
+    };
+    const attemptFilter = {
+        _id: user._id,
+        isBlockedByAdmin: { $ne: true },
+        $and: [stageCondition, openLockCondition, belowLimitCondition]
+    };
+    const attempt = await User.findOneAndUpdate(
+        attemptFilter,
+        { $inc: { failedLoginAttempts: 1 }, $set: { lockUntil: null } },
+        { new: true }
+    ).select('failedLoginAttempts lockStage lockUntil isBlockedByAdmin');
+
+    let currentUser = attempt;
+    if (!currentUser) {
+        currentUser = await User.findById(user._id)
+            .select('failedLoginAttempts lockStage lockUntil isBlockedByAdmin');
+    }
+    if (!currentUser) return res.status(401).json({ success: false, message: 'Session invalide.' });
+    if (currentUser.isBlockedByAdmin) return respondWithBlockedAccount(res);
+    if (currentUser.lockUntil && currentUser.lockUntil > new Date()) {
+        return respondWithLoginLock(res, currentUser.lockUntil, stage === 1);
+    }
+    if (currentUser.lockStage !== stage || currentUser.failedLoginAttempts < failureLimit) {
+        return res.status(400).json({ success: false, message: 'Adresse e-mail ou mot de passe incorrect.' });
+    }
+
+    const blockedUntil = new Date(Date.now() + ACCOUNT_LOGIN_LOCKOUT_MS);
+    const transitionFilter = {
+        _id: user._id,
+        isBlockedByAdmin: { $ne: true },
+        failedLoginAttempts: { $gte: failureLimit },
+        $and: [stageCondition, openLockCondition]
+    };
+    if (stage < 2) {
+        const lockedUser = await User.findOneAndUpdate(
+            transitionFilter,
+            {
+                $set: {
+                    lockStage: stage + 1,
+                    lockUntil: blockedUntil,
+                    failedLoginAttempts: 0
+                }
+            },
+            { new: true }
+        ).select('lockUntil');
+        if (lockedUser) return respondWithLoginLock(res, lockedUser.lockUntil, stage === 1);
+    } else {
+        const blockedUser = await User.findOneAndUpdate(
+            transitionFilter,
+            {
+                $set: {
+                    isBlockedByAdmin: true,
+                    blockedReason: 'Trop de tentatives échouées',
+                    blockedAt: now,
+                    lockUntil: null,
+                    failedLoginAttempts: 0,
+                    isLoggedIn: false,
+                    activeSessionId: null,
+                    activeSessionExpiresAt: null,
+                    activeSessionTokenExpiresAt: null
+                },
+                $inc: { tokenVersion: 1 }
+            },
+            { new: true }
+        ).select('_id');
+        if (blockedUser) return respondWithBlockedAccount(res);
+    }
+
+    const latestUser = await User.findById(user._id)
+        .select('failedLoginAttempts lockStage lockUntil isBlockedByAdmin');
+    if (latestUser?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+    if (latestUser?.lockUntil && latestUser.lockUntil > new Date()) {
+        return respondWithLoginLock(res, latestUser.lockUntil, stage === 1);
+    }
+    return res.status(400).json({ success: false, message: 'Adresse e-mail ou mot de passe incorrect.' });
+};
+
 const sendAuthenticatedSession = async (res, user) => {
     const now = new Date();
     const sessionId = crypto.randomUUID();
@@ -223,6 +418,7 @@ const sendAuthenticatedSession = async (res, user) => {
     );
     const activeUser = await User.findOneAndUpdate({
         _id: user._id,
+        isBlockedByAdmin: { $ne: true },
         $or: [
             { isLoggedIn: false },
             { activeSessionId: { $in: [null, ''] } },
@@ -230,7 +426,14 @@ const sendAuthenticatedSession = async (res, user) => {
             { activeSessionExpiresAt: null },
             { activeSessionExpiresAt: { $exists: false } },
             { activeSessionTokenExpiresAt: { $lte: now } }
-        ]
+        ],
+        $and: [{
+            $or: [
+                { lockUntil: null },
+                { lockUntil: { $exists: false } },
+                { lockUntil: { $lte: now } }
+            ]
+        }]
     }, {
         $inc: { tokenVersion: 1 },
         $set: {
@@ -238,10 +441,21 @@ const sendAuthenticatedSession = async (res, user) => {
             activeSessionId: sessionId,
             activeSessionExpiresAt: new Date(Math.min(now.getTime() + SESSION_IDLE_TIMEOUT_MS, tokenExpiresAt.getTime())),
             activeSessionTokenExpiresAt: tokenExpiresAt,
-            last_seen: now
+            last_seen: now,
+            failedLoginAttempts: 0,
+            lockStage: 0,
+            lockUntil: null,
+            resetRequestCount: 0,
+            loginFailedAttempts: 0,
+            loginBlockedUntil: null
         }
     }, { new: true }).select('_id name email avatarUrl nameOnCertificate phone location registeredCourse tokenVersion');
     if (!activeUser) {
+        const latestUser = await User.findById(user._id).select('isBlockedByAdmin lockUntil lockStage');
+        if (latestUser?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+        if (latestUser?.lockUntil && latestUser.lockUntil > new Date()) {
+            return respondWithLoginLock(res, latestUser.lockUntil, Number(latestUser.lockStage) >= 2);
+        }
         return res.status(401).json({
             success: false,
             message: ACTIVE_SESSION_CONFLICT_MESSAGE
@@ -655,6 +869,7 @@ app.use('/api/', rateLimit({
     max: 100,
     standardHeaders: true,
     legacyHeaders: false,
+    skip: (req) => req.path === '/forgot-password' || req.path === '/reset-password-code',
     message: { success: false, message: 'Trop de requêtes, veuillez réessayer plus tard.' }
 }));
 const authLimiter = rateLimit({
@@ -772,6 +987,13 @@ const userSchema = new mongoose.Schema({
     email: { type: String, required: true, unique: true, lowercase: true, trim: true, index: true },
     avatarUrl: { type: String, default: '', trim: true, maxlength: 2048 },
     password: { type: String, default: '' },
+    failedLoginAttempts: { type: Number, default: 0 },
+    lockStage: { type: Number, default: 0 },
+    lockUntil: { type: Date, default: null },
+    resetRequestCount: { type: Number, default: 0 },
+    isBlockedByAdmin: { type: Boolean, default: false },
+    blockedReason: { type: String, default: null },
+    blockedAt: { type: Date, default: null },
     loginFailedAttempts: { type: Number, default: 0 },
     loginBlockedUntil: { type: Date, default: null },
     googleId: { type: String, default: '' },
@@ -1650,9 +1872,13 @@ const authenticate = async (req, res, next) => {
 
     try {
         const user = await User.findById(decoded.id)
-            .select('tokenVersion activeSessionId activeSessionExpiresAt');
+            .select('tokenVersion activeSessionId activeSessionExpiresAt isBlockedByAdmin');
         if (!user) {
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
+        }
+        if (user.isBlockedByAdmin) {
+            clearAuthCookie(res);
+            return respondWithBlockedAccount(res);
         }
         if (decoded.tokenVersion !== user.tokenVersion) {
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
@@ -2132,6 +2358,54 @@ const requireCourseAdmin = (req, res, next) => {
         return res.status(401).json({ success: false, message: 'Session administrateur expirée ou invalide.' });
     }
 };
+
+app.get('/api/admin/blocked-accounts', requireCourseAdmin, async (req, res) => {
+    try {
+        const accounts = await User.find({ isBlockedByAdmin: true })
+            .select('name email blockedReason blockedAt')
+            .sort({ blockedAt: -1, _id: -1 })
+            .lean();
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({ success: true, accounts });
+    } catch (error) {
+        console.error('Blocked account list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les comptes bloqués.' });
+    }
+});
+
+app.post('/api/admin/blocked-accounts/:id/unblock', requireCourseAdmin, async (req, res) => {
+    const accountId = String(req.params.id || '');
+    if (!mongoose.Types.ObjectId.isValid(accountId)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de compte invalide.' });
+    }
+    try {
+        const account = await User.findOneAndUpdate(
+            { _id: accountId, isBlockedByAdmin: true },
+            {
+                $set: {
+                    isBlockedByAdmin: false,
+                    blockedReason: null,
+                    blockedAt: null,
+                    lockStage: 0,
+                    lockUntil: null,
+                    failedLoginAttempts: 0,
+                    resetRequestCount: 0,
+                    loginFailedAttempts: 0,
+                    loginBlockedUntil: null
+                }
+            },
+            { new: true, runValidators: true }
+        ).select('name email isBlockedByAdmin blockedReason blockedAt');
+        if (!account) {
+            return res.status(404).json({ success: false, message: 'Compte bloqué introuvable.' });
+        }
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({ success: true, account });
+    } catch (error) {
+        console.error('Blocked account unblock failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de débloquer ce compte.' });
+    }
+});
 
 app.get('/api/admin/accounts', requireCourseAdmin, async (req, res) => {
     const page = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
@@ -3943,11 +4217,36 @@ app.get('/api/registrations/:reference/pdf', async (req, res) => {
     return res.send(pdf);
 });
 
+app.get('/api/captcha-config', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+        const config = getCaptchaConfig();
+        if (!config) {
+            return res.status(503).json({
+                success: false,
+                message: 'La vérification anti-robot n’est pas encore configurée.'
+            });
+        }
+        return res.json({
+            success: true,
+            provider: config.provider,
+            siteKey: config.siteKey
+        });
+    } catch (error) {
+        console.error('CAPTCHA configuration is invalid:', error.message);
+        return res.status(503).json({
+            success: false,
+            message: 'La vérification anti-robot est momentanément indisponible.'
+        });
+    }
+});
+
 app.post('/api/signup', signupLimiter, async (req, res) => {
     try {
         const name = String(req.body?.name || '').trim();
         const email = sanitizeEmail(req.body?.email);
         const password = String(req.body?.password || '');
+        const captchaToken = String(req.body?.captchaToken || '').trim();
         const phone = String(req.body?.phone || '').trim();
         const location = String(req.body?.location || '').trim();
         const registeredCourse = String(req.body?.registeredCourse || '');
@@ -3969,6 +4268,29 @@ app.post('/api/signup', signupLimiter, async (req, res) => {
 
         if (!isStrongPassword(password)) {
             return res.status(400).json({ success: false, message: 'Le mot de passe doit contenir au moins 8 caractères avec lettres et chiffres.' });
+        }
+
+        if (!captchaToken) {
+            return res.status(400).json({ success: false, message: 'Veuillez valider la vérification anti-robot.' });
+        }
+        let captchaResult;
+        try {
+            captchaResult = await verifyCaptchaToken(captchaToken, req.ip);
+        } catch (error) {
+            console.error('Signup CAPTCHA verification failed:', error);
+            return res.status(503).json({
+                success: false,
+                message: 'La vérification anti-robot est temporairement indisponible. Réessayez.'
+            });
+        }
+        if (captchaResult.unavailable) {
+            return res.status(503).json({
+                success: false,
+                message: 'La vérification anti-robot est temporairement indisponible. Réessayez.'
+            });
+        }
+        if (!captchaResult.valid) {
+            return res.status(400).json({ success: false, message: 'La vérification anti-robot a échoué. Réessayez.' });
         }
 
         const existingUser = await User.findOne({ email });
@@ -4014,7 +4336,7 @@ app.post('/api/signup', signupLimiter, async (req, res) => {
 });
 
 // 2. Route de connexion
-app.post('/api/login', loginLimiter, async (req, res) => {
+app.post('/api/login', rejectBlockedOrLockedLogin, loginLimiter, async (req, res) => {
     try {
         const email = sanitizeEmail(req.body?.email);
         const password = String(req.body?.password || '');
@@ -4028,6 +4350,11 @@ app.post('/api/login', loginLimiter, async (req, res) => {
             return res.status(400).json({ success: false, message: 'Adresse e-mail ou mot de passe incorrect.' });
         }
 
+        if (user.isBlockedByAdmin) return respondWithBlockedAccount(res);
+        if (user.lockUntil && user.lockUntil > new Date()) {
+            return respondWithLoginLock(res, user.lockUntil, Number(user.lockStage) >= 2);
+        }
+
         if (!user.password) {
             return res.status(400).json({
                 success: false,
@@ -4035,51 +4362,9 @@ app.post('/api/login', loginLimiter, async (req, res) => {
             });
         }
 
-        const now = new Date();
-        if (user.loginBlockedUntil && user.loginBlockedUntil > now) {
-            const retryAfterSeconds = Math.ceil((user.loginBlockedUntil.getTime() - now.getTime()) / 1000);
-            res.set('Retry-After', String(retryAfterSeconds));
-            return res.status(429).json({
-                success: false,
-                message: 'Trop de mots de passe incorrects. Réessayez dans 10 minutes. Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié ».'
-            });
-        }
-        if (user.loginBlockedUntil && user.loginBlockedUntil <= now) {
-            await User.updateOne(
-                { _id: user._id, loginBlockedUntil: { $lte: now } },
-                { $set: { loginFailedAttempts: 0, loginBlockedUntil: null } }
-            );
-            user.loginFailedAttempts = 0;
-            user.loginBlockedUntil = null;
-        }
-
         const isMatch = await bcrypt.compare(password, user.password);
         if (!isMatch) {
-            const failedLogin = await User.findOneAndUpdate(
-                { _id: user._id },
-                { $inc: { loginFailedAttempts: 1 } },
-                { new: true }
-            ).select('loginFailedAttempts');
-            if (failedLogin && failedLogin.loginFailedAttempts >= LOGIN_MAX_FAILED_ATTEMPTS) {
-                const blockedUntil = new Date(Date.now() + LOGIN_LOCKOUT_MS);
-                await User.updateOne(
-                    { _id: user._id },
-                    { $set: { loginBlockedUntil: blockedUntil } }
-                );
-                res.set('Retry-After', String(Math.ceil(LOGIN_LOCKOUT_MS / 1000)));
-                return res.status(429).json({
-                    success: false,
-                    message: 'Trop de mots de passe incorrects. Réessayez dans 10 minutes. Si vous avez oublié votre mot de passe, utilisez « Mot de passe oublié ».'
-                });
-            }
-            return res.status(400).json({ success: false, message: 'Adresse e-mail ou mot de passe incorrect.' });
-        }
-
-        if (user.loginFailedAttempts || user.loginBlockedUntil) {
-            await User.updateOne(
-                { _id: user._id },
-                { $set: { loginFailedAttempts: 0, loginBlockedUntil: null } }
-            );
+            return recordFailedLoginAttempt(user, res);
         }
 
         if (await hasActiveSession(user._id)) {
@@ -4140,11 +4425,37 @@ app.post('/api/google-login', authLimiter, async (req, res) => {
         }
 
         let user = await User.findOne({ email });
+        if (user?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+        if (user?.lockUntil && user.lockUntil > new Date()) {
+            return respondWithLoginLock(res, user.lockUntil, Number(user.lockStage) >= 2);
+        }
 
         const googleAvatarUrl = /^https:\/\//i.test(String(payload?.picture || ''))
             ? String(payload.picture).slice(0, 2048)
             : '';
         if (!user) {
+            let captchaResult;
+            try {
+                captchaResult = await verifyCaptchaToken(req.body?.captchaToken, req.ip);
+            } catch (captchaError) {
+                console.error('Google signup CAPTCHA verification unavailable:', captchaError);
+                return res.status(503).json({
+                    success: false,
+                    message: 'La vérification anti-robot est momentanément indisponible. Réessayez.'
+                });
+            }
+            if (captchaResult.unavailable) {
+                return res.status(503).json({
+                    success: false,
+                    message: 'La vérification anti-robot est momentanément indisponible. Réessayez.'
+                });
+            }
+            if (!captchaResult.valid) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Validez la vérification anti-robot dans l’onglet « Créer un compte ».'
+                });
+            }
             user = await User.create({ name, email, googleId, avatarUrl: googleAvatarUrl });
         } else {
             let profileChanged = false;
@@ -4309,11 +4620,12 @@ app.post('/api/auth/confirm-access', accessCodeLimiter, async (req, res) => {
         }
 
         const user = await User.findById(challenge.userId)
-            .select('_id name email nameOnCertificate phone location registeredCourse accessApprovedAt');
+            .select('_id name email nameOnCertificate phone location registeredCourse accessApprovedAt isBlockedByAdmin');
         await AccessConfirmation.deleteOne({ _id: challenge._id });
         if (!user) {
             return res.status(404).json({ success: false, message: 'Compte utilisateur introuvable.' });
         }
+        if (user.isBlockedByAdmin) return respondWithBlockedAccount(res);
 
         if (await hasActiveSession(user._id)) {
             return res.status(401).json({ success: false, message: ACTIVE_SESSION_CONFLICT_MESSAGE });
@@ -4489,8 +4801,22 @@ app.post('/api/contact', async (req, res) => {
 });
 
 // 4. Route de demande d’un code de récupération (envoi du code à 6 chiffres)
-app.post('/api/forgot-password', resetRequestLimiter, async (req, res) => {
+const rejectBlockedPasswordReset = async (req, res, next) => {
     const email = sanitizeEmail(req.body?.email);
+    if (!email) return next();
+    try {
+        const user = await User.findOne({ email }).select('isBlockedByAdmin');
+        if (user?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+        req.resetPasswordEmail = email;
+        return next();
+    } catch (error) {
+        console.error('Password reset security check failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de vérifier l’état du compte.' });
+    }
+};
+
+app.post('/api/forgot-password', rejectBlockedPasswordReset, resetRequestLimiter, async (req, res) => {
+    const email = req.resetPasswordEmail || sanitizeEmail(req.body?.email);
     const genericResponseMessage = 'Si le compte existe et qu’aucun délai de sécurité n’est actif, un code de vérification sera envoyé.';
 
     if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
@@ -4498,9 +4824,47 @@ app.post('/api/forgot-password', resetRequestLimiter, async (req, res) => {
     }
 
     try {
-        const user = await User.findOne({ email });
+        const user = await User.findOne({ email }).select('isBlockedByAdmin');
         if (!user) {
             return res.json({ success: true, message: genericResponseMessage });
+        }
+        if (user.isBlockedByAdmin) return respondWithBlockedAccount(res);
+
+        const countedUser = await User.findOneAndUpdate(
+            { _id: user._id, isBlockedByAdmin: { $ne: true } },
+            { $inc: { resetRequestCount: 1 } },
+            { new: true }
+        ).select('resetRequestCount isBlockedByAdmin');
+        if (!countedUser) {
+            const latestUser = await User.findById(user._id).select('isBlockedByAdmin');
+            if (latestUser?.isBlockedByAdmin) return respondWithBlockedAccount(res);
+            return res.json({ success: true, message: genericResponseMessage });
+        }
+        if (countedUser.resetRequestCount >= 3) {
+            const blockedAt = new Date();
+            const blockedUser = await User.findOneAndUpdate(
+                {
+                    _id: user._id,
+                    isBlockedByAdmin: { $ne: true },
+                    resetRequestCount: { $gte: 3 }
+                },
+                {
+                    $set: {
+                        isBlockedByAdmin: true,
+                        blockedReason: 'Trop de demandes de réinitialisation',
+                        blockedAt,
+                        isLoggedIn: false,
+                        activeSessionId: null,
+                        activeSessionExpiresAt: null,
+                        activeSessionTokenExpiresAt: null
+                    },
+                    $inc: { tokenVersion: 1 }
+                },
+                { new: true }
+            ).select('_id');
+            if (blockedUser) return respondWithBlockedAccount(res);
+            const latestUser = await User.findById(user._id).select('isBlockedByAdmin');
+            if (latestUser?.isBlockedByAdmin) return respondWithBlockedAccount(res);
         }
 
         const existingResetCode = await ResetCode.findOne({ email }).select('blockedUntil lastSentAt');
@@ -4539,7 +4903,7 @@ app.post('/api/forgot-password', resetRequestLimiter, async (req, res) => {
 });
 
 // 5. Route de vérification du code et de changement du mot de passe
-app.post('/api/reset-password-code', resetVerificationLimiter, async (req, res) => {
+app.post('/api/reset-password-code', rejectBlockedPasswordReset, resetVerificationLimiter, async (req, res) => {
     try {
         const email = sanitizeEmail(req.body?.email);
         const code = String(req.body?.code || '');
@@ -4658,6 +5022,7 @@ app.post('/api/reset-password-code', resetVerificationLimiter, async (req, res) 
         if (!user) {
             return res.status(404).json({ success: false, message: 'Cet utilisateur n\'existe pas.' });
         }
+        if (user.isBlockedByAdmin) return respondWithBlockedAccount(res);
 
         user.password = await bcrypt.hash(newPassword, 10);
         user.loginFailedAttempts = 0;
