@@ -9,13 +9,12 @@
     bottom: max(16px, env(safe-area-inset-bottom, 0px));
     left: max(16px, env(safe-area-inset-left, 0px));
     display: flex;
-    width: min(520px, calc(100% - 32px));
+    width: min(420px, calc(100% - 32px));
     box-sizing: border-box;
     align-items: center;
-    justify-content: space-between;
-    gap: 18px;
+    gap: 12px;
     margin-inline: auto;
-    padding: 18px 16px 18px 20px;
+    padding: 14px;
     border: 1px solid rgba(0, 61, 130, .16);
     border-radius: 16px;
     background: #fff;
@@ -34,7 +33,17 @@
 }
 
 .ca-install-copy {
+    flex: 1 1 auto;
     min-width: 0;
+}
+
+.ca-install-logo {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    background: #fff;
+    object-fit: contain;
 }
 
 .ca-install-title {
@@ -119,9 +128,14 @@ html[data-theme="dark"] .ca-install-close {
 
 @media (max-width: 480px) {
     .ca-install-card {
-        align-items: flex-start;
-        gap: 10px;
-        padding: 15px 12px 15px 15px;
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .ca-install-logo {
+        flex-basis: 36px;
+        width: 36px;
+        height: 36px;
     }
 
     .ca-install-title {
