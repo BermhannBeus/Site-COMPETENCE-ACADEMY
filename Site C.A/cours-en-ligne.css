@@ -1,5 +1,5 @@
 /* --- Google Fonts --- */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght=300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
 
 :root {
     --academy-blue: #000641;   
@@ -504,7 +504,7 @@ body {
 
 
 /* --- Google Fonts --- */
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght=300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap');
 
 :root {
     --academy-blue: #000641;   
@@ -1984,22 +1984,6 @@ body { background-color: var(--light-gray); color: var(--text-color); padding: 2
 }
 
 .course-video-error[hidden] {
-    display: none;
-}
-
-.course-api-status {
-    width: fit-content;
-    max-width: 100%;
-    margin: 12px auto 0;
-    padding: 8px 12px;
-    border: 1px solid #bfdbfe;
-    border-radius: 8px;
-    color: #1e3a8a;
-    background: #eff6ff;
-    font-size: 0.85rem;
-}
-
-.course-api-status[hidden] {
     display: none;
 }
 
