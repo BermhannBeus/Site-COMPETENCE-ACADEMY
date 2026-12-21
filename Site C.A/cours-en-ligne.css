@@ -2271,6 +2271,75 @@ html[data-preloader-theme="dark"] .course-preloader-spinner {
     transform-origin: center;
 }
 
+.filter-container {
+    display: flex;
+    max-width: 1200px;
+    justify-content: flex-start;
+    gap: 0;
+    flex-wrap: nowrap;
+    margin: 0 auto 32px;
+    padding: 0 10px;
+    overflow-x: auto;
+    border-bottom: 1px solid #dfe3eb;
+    scrollbar-width: thin;
+}
+
+.filter-btn,
+.filter-container .filter-btn,
+.filter-container .filter-btn:hover,
+.filter-container .filter-btn.active,
+body[data-course-theme] .filter-container .filter-btn,
+body[data-course-theme] .filter-container .filter-btn:hover,
+body[data-course-theme] .filter-container .filter-btn.active {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    min-height: 48px;
+    padding: 10px 14px 8px;
+    border: 0;
+    border-bottom: 2.5px solid transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    color: #64748b;
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 500;
+    text-decoration: none;
+    transform: none;
+    transition: color .15s ease, border-color .15s ease;
+    white-space: nowrap;
+}
+
+.filter-container .filter-btn i,
+.filter-container .filter-btn:hover i,
+body[data-course-theme] .filter-container .filter-btn i,
+body[data-course-theme] .filter-container .filter-btn:hover i,
+body[data-course-theme] .filter-container .filter-btn.active i {
+    color: currentColor;
+}
+
+ .filter-container .filter-btn:hover,
+body[data-course-theme] .filter-container .filter-btn:hover {
+    border-color: transparent;
+    color: var(--academy-dark);
+    box-shadow: none;
+    transform: none;
+}
+
+.filter-container .filter-btn.active,
+.filter-container .filter-btn.active:hover,
+body[data-course-theme] .filter-container .filter-btn.active,
+body[data-course-theme] .filter-container .filter-btn.active:hover {
+    border-bottom-color: var(--academy-orange);
+    background: transparent;
+    color: var(--academy-dark);
+    font-weight: 700;
+    box-shadow: none;
+    transform: none;
+}
+
 @media (max-width: 768px) {
     .navbar .logo {
         width: 112px;
