@@ -264,8 +264,9 @@ body.sd-open .sd-drawer {
     align-items: center;
     gap: 12px;
     padding: calc(12px + env(safe-area-inset-top, 0px)) 18px 12px;
-    border-bottom: 1px solid var(--sd-line);
-    background: var(--sd-surface);
+    border-bottom: 1px solid rgba(255, 255, 255, .18);
+    background: var(--academy-blue, #000641);
+    color: #ffffff;
 }
 
 .sd-avatar {
@@ -287,17 +288,31 @@ body.sd-open .sd-drawer {
 }
 
 .sd-identity small {
-    color: var(--sd-orange);
+    color: #ffffff;
     font-size: 11px;
     font-weight: 800;
 }
 
 .sd-identity h2 {
     overflow: hidden;
+    color: #ffffff;
     font-size: 17px;
     font-weight: 800;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+
+.sd-email {
+    overflow: hidden;
+    color: rgba(255, 255, 255, .82);
+    font-size: 11px;
+    line-height: 1.35;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sd-header .sd-icon-button {
+    color: #ffffff;
 }
 
 .sd-icon-button {
