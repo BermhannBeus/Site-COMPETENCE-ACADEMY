@@ -236,7 +236,7 @@
                             <p id="signupCaptchaFallback" role="status" aria-live="polite">Vérification de sécurité</p>
                         </div>
                         <p id="signupCaptchaStatus" class="signup-captcha-error" role="status" aria-live="polite" hidden></p>
-                        <button id="signupCaptchaRetry" class="signup-captcha-retry" type="button" hidden>Réessayer la vérification</button>
+                        <button id="signupCaptchaRetry" class="signup-captcha-retry" type="button" hidden>Réessayer</button>
                     </div>
                     <label class="signup-consent">
                         <input type="checkbox" id="signupConsent" required>
@@ -1432,6 +1432,8 @@
             text.textContent = password ? labels[score] : labels[0];
         }
 
+        const googleButtonResizeObservers = new WeakMap();
+
         function renderGoogleSignInButton() {
             const signupContainer = document.getElementById('googleSignupSignInButton');
             const loginContainer = document.getElementById('googleSignInButton');
@@ -1447,17 +1449,36 @@
             }
             const isSignupActive = document.getElementById('signupForm')?.classList.contains('active');
             const buttonContainer = isSignupActive ? signupContainer : loginContainer;
-            if (!buttonContainer || buttonContainer.dataset.rendered === 'true') return;
-            window.google.accounts.id.renderButton(buttonContainer, {
-                type: 'standard',
-                theme: 'outline',
-                size: 'large',
-                text: isSignupActive ? 'signup_with' : 'signin_with',
-                shape: 'rectangular',
-                logo_alignment: 'left',
-                width: Math.min(400, Math.max(200, Math.floor(buttonContainer.clientWidth || 320)))
-            });
-            buttonContainer.dataset.rendered = 'true';
+            if (!buttonContainer) return;
+            const renderAtCurrentWidth = () => {
+                const containerWidth = buttonContainer.clientWidth;
+                if (!containerWidth) return;
+                const width = Math.min(400, Math.max(200, Math.floor(containerWidth)));
+                if (Number(buttonContainer.dataset.renderedWidth) === width) return;
+                buttonContainer.replaceChildren();
+                window.google.accounts.id.renderButton(buttonContainer, {
+                    type: 'standard',
+                    theme: 'outline',
+                    size: 'large',
+                    text: isSignupActive ? 'signup_with' : 'signin_with',
+                    shape: 'rectangular',
+                    logo_alignment: 'left',
+                    width
+                });
+                buttonContainer.dataset.renderedWidth = String(width);
+                buttonContainer.dataset.rendered = 'true';
+            };
+            if (!googleButtonResizeObservers.has(buttonContainer)) {
+                if ('ResizeObserver' in window) {
+                    const observer = new ResizeObserver(renderAtCurrentWidth);
+                    observer.observe(buttonContainer);
+                    googleButtonResizeObservers.set(buttonContainer, observer);
+                } else {
+                    window.addEventListener('resize', renderAtCurrentWidth);
+                    googleButtonResizeObservers.set(buttonContainer, true);
+                }
+            }
+            renderAtCurrentWidth();
         }
 
         // Afficher le formulaire de connexion au chargement sans ouvrir automatiquement les formations.
