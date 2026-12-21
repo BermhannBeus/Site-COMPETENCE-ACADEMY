@@ -269,6 +269,10 @@ body.sd-open .sd-drawer {
     color: #00033f;
 }
 
+.sd-drawer[data-theme="light"] .sd-header {
+    background: #ffffff;
+}
+
 .sd-avatar {
     display: grid;
     width: 48px;
