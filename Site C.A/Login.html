@@ -1455,7 +1455,7 @@
                 text: isSignupActive ? 'signup_with' : 'signin_with',
                 shape: 'rectangular',
                 logo_alignment: 'left',
-                width: Math.max(200, Math.floor(buttonContainer.clientWidth || 320))
+                width: Math.min(400, Math.max(200, Math.floor(buttonContainer.clientWidth || 320)))
             });
             buttonContainer.dataset.rendered = 'true';
         }
