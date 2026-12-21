@@ -41,19 +41,15 @@
   }
 
   function detectInstalled() {
-    const displayModes = ['standalone', 'fullscreen', 'window-controls-overlay'];
-    const displayModeInstalled = displayModes.some(mode => window.matchMedia(`(display-mode: ${mode})`).matches);
-    return displayModeInstalled
-      || window.navigator.standalone === true
-      || document.referrer.startsWith('android-app://')
-      || readStorage('local', 'pwa_installed') === '1';
+    return window.matchMedia('(display-mode: standalone)').matches
+      || window.navigator.standalone === true;
   }
 
   function getInstallGuide() {
     const userAgent = window.navigator.userAgent || '';
     const isIos = /iPhone|iPad|iPod/i.test(userAgent)
       || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIos && /Safari/i.test(userAgent) && !/CriOS|FxiOS|EdgiOS/i.test(userAgent)) {
+    if (isIos) {
       return 'Touchez Partager, puis « Sur l’écran d’accueil ».';
     }
     return 'Ouvrez le menu du navigateur, puis choisissez « Installer » ou « Ajouter à l’écran d’accueil ».';
@@ -126,17 +122,6 @@
     document.documentElement.classList.add('pwa-banner-hidden');
     removeBanner();
     debug('bannière fermée : délai de 7 jours enregistré');
-  }
-
-  function accountFormIsVisible(element) {
-    const rect = element.getBoundingClientRect();
-    const controls = document.querySelectorAll('input, select, textarea, form button');
-    return [...controls].some(control => {
-      const controlRect = control.getBoundingClientRect();
-      return controlRect.width > 0 && controlRect.height > 0
-        && controlRect.bottom > rect.top && controlRect.top < rect.bottom
-        && controlRect.right > rect.left && controlRect.left < rect.right;
-    });
   }
 
   function createBanner() {
@@ -233,14 +218,6 @@
     installBanner.append(logo, label, installButton, closeButton);
     document.body.insertBefore(installBanner, document.body.firstChild);
 
-    if (accountFormIsVisible(installBanner)
-      || /\/(?:login|inscription)\.html$/i.test(window.location.pathname)) {
-      installBanner.remove();
-      resetBannerHeight();
-      debug('affichage ignoré : un champ de connexion ou inscription serait recouvert');
-      return false;
-    }
-
     banner = installBanner;
     bannerLabel = label;
     bannerInstallButton = installButton;
@@ -258,6 +235,7 @@
   function scheduleBanner() {
     if (detectInstalled()) {
       installed = true;
+      document.documentElement.classList.add('pwa-banner-hidden');
       debug('affichage ignoré : application déjà installée');
       return;
     }
@@ -267,6 +245,8 @@
       return;
     }
 
+    installed = false;
+    document.documentElement.classList.remove('pwa-banner-hidden');
     createBanner();
     debug('bannière affichée immédiatement');
   }
