@@ -90,7 +90,9 @@
 
     function getStudentIdentity() {
         let token = '';
-        let email = String(dashboard?.student?.email || '').trim().toLowerCase();
+        let email = String(
+            window.__CA_CONFIG__?.verifiedStudent?.email || dashboard?.student?.email || ''
+        ).trim().toLowerCase();
         const storages = [localStorage, sessionStorage];
 
         for (const storage of storages) {
@@ -99,23 +101,6 @@
                 ? storedToken.trim().replace(/^Bearer\s+/i, '')
                 : '';
             if (!token && candidate && !/^(?:undefined|null)$/i.test(candidate)) token = candidate;
-        }
-
-        if (!email) {
-            for (const storage of storages) {
-                for (const key of ['competence_academy_user', 'user']) {
-                    try {
-                        const profile = JSON.parse(storage.getItem(key) || 'null');
-                        if (typeof profile?.email === 'string' && profile.email.trim()) {
-                            email = profile.email.trim().toLowerCase();
-                            break;
-                        }
-                    } catch (error) {
-                        console.warn(`Le profil étudiant ${key} est illisible.`, error);
-                    }
-                }
-                if (email) break;
-            }
         }
 
         if (token && token !== lastStudentSessionToken) {
@@ -193,7 +178,7 @@
             return data;
         } catch (error) {
             if (error.name === 'AbortError') {
-                error.message = 'La requête au service Quiz a dépassé le délai maximal.';
+                error.message = 'Veuillez actualiser la page pour réessayer.';
             }
             throw error;
         } finally {
@@ -201,18 +186,8 @@
         }
     }
 
-    function quizServiceErrorMessage(error, resourceLabel) {
-        if (error?.status === 401) {
-            return `Le service Quiz a refusé l’accès à ${resourceLabel}. Réessayez.`;
-        }
-        if ([502, 503, 504].includes(error?.status) || error?.name === 'AbortError'
-            || !Number.isInteger(error?.status)) {
-            return `Le service Quiz est temporairement indisponible pour ${resourceLabel}. Réessayez dans quelques instants.`;
-        }
-        if (error?.status >= 500) {
-            return `Le service Quiz a rencontré une erreur pendant le chargement ${resourceLabel}. Réessayez.`;
-        }
-        return `Impossible de charger ${resourceLabel}. Réessayez.`;
+    function quizServiceErrorMessage() {
+        return 'Veuillez actualiser la page pour réessayer.';
     }
 
     async function downloadFile(path, fileName) {
@@ -910,7 +885,7 @@
                 headers: authHeaders(identity)
             });
             if (!Array.isArray(data.quizzes)) {
-                throw new Error('Réponse invalide du service Quiz.');
+                throw new Error('Réponse de quiz invalide.');
             }
             quizDashboard = data;
         } catch (error) {
@@ -950,7 +925,7 @@
                 if (requestId !== quizCertificatesRequestId
                     || getStudentIdentity().token !== identity.token) return;
                 if (!Array.isArray(certificateData.certificates)) {
-                    throw new Error('La réponse de certificats du service Quiz est invalide.');
+                    throw new Error('La réponse de certificats est invalide.');
                 }
                 quizCertificates = certificateData.certificates.map((certificate) => ({
                     ...certificate,
@@ -1092,7 +1067,7 @@
                 body: JSON.stringify({ resumeOnly: resumeAutomatically })
             });
             if (data.quizAvailable === false) {
-                setStatus(data.message || 'Ce quiz n’est pas disponible pour le moment.', true);
+                setStatus('Veuillez actualiser la page pour réessayer.', true);
                 await loadStudentModuleProgress();
                 return;
             }
