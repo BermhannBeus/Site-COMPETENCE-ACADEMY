@@ -132,7 +132,7 @@
 
     function showCourseConnectionNotice(error) {
         if (window.__CA_CONFIG__.coursePageInitialized) return;
-        if (error && !isCourseNetworkFailure(error)) return;
+        if (navigator.onLine || (error && !isCourseNetworkFailure(error))) return;
         const showDialog = () => {
             if (typeof window.showConnectionInterruptedDialog === 'function') {
                 window.showConnectionInterruptedDialog(() => window.location.reload());
@@ -514,7 +514,7 @@
         <div class="online-panel-header">
             <div class="online-panel-title">
                 <span class="profile-avatar" aria-hidden="true">
-                    <img id="onlineAvatarImage" alt="" hidden>
+                    <img id="onlineAvatarImage" alt="" loading="lazy" decoding="async" hidden>
                     <span id="onlineAvatarFallback">É</span>
                 </span>
                 <div class="profile-identity">
@@ -949,11 +949,11 @@
         <p id="paymentMethodCourse"></p>
         <div class="payment-method-options">
             <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="moncash">
-                <img class="payment-provider-logo" src="Logo/Moncash.png" alt="" aria-hidden="true">
+                <img class="payment-provider-logo" src="Logo/Moncash.png" alt="" aria-hidden="true" loading="lazy" decoding="async">
                 <span>Payer avec MonCash</span>
             </button>
             <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="natcash">
-                <img class="payment-provider-logo" src="Logo/Natcash.png" alt="" aria-hidden="true">
+                <img class="payment-provider-logo" src="Logo/Natcash.png" alt="" aria-hidden="true" loading="lazy" decoding="async">
                 <span>Payer avec NatCash</span>
             </button>
             <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="card">
@@ -1258,6 +1258,8 @@
     const paymentReceiptDialog = document.getElementById('paymentReceiptDialog');
     const paymentReturnNotice = document.getElementById('paymentReturnNotice');
     const coursePrices = new Map();
+    let coursePricesLoaded = false;
+    let coursePricesPromise = null;
     let selectedPaymentCourseId = '';
     let pendingTranzakCardPayment = null;
     let tranzakCardScriptPromise = null;
@@ -1277,6 +1279,15 @@
             : courseName;
         paymentMethodNotice.hidden = true;
         paymentMethodDialog.showModal();
+        if (!coursePricesLoaded) {
+            paymentMethodNotice.textContent = 'Chargement des tarifs…';
+            paymentMethodNotice.hidden = false;
+            afficherTarifsCours().catch(function(error) {
+                paymentMethodNotice.textContent = 'Impossible de charger le tarif pour le moment. Réessayez.';
+                paymentMethodNotice.hidden = false;
+                console.warn('Course prices could not be loaded.', error);
+            });
+        }
     }
 
     function loadTranzakCardSdk() {
@@ -1396,23 +1407,43 @@
     }
 
     async function afficherTarifsCours() {
-        const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}/course-prices`, {
-            cache: 'no-store'
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.success) {
-            const error = new Error(data.message || 'Impossible de charger les tarifs des formations.');
-            error.status = response.status;
-            throw error;
+        if (coursePricesLoaded) return;
+        if (!coursePricesPromise) {
+            coursePricesPromise = (async function() {
+                const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}/course-prices`, {
+                    cache: 'no-store'
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) {
+                    const error = new Error(data.message || 'Impossible de charger les tarifs des formations.');
+                    error.status = response.status;
+                    throw error;
+                }
+                data.prices.forEach((price) => coursePrices.set(price.courseId, price));
+                coursePricesLoaded = true;
+                document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
+                    const icon = button.querySelector('i');
+                    button.replaceChildren(
+                        icon,
+                        document.createTextNode(' Effectuer le paiement')
+                    );
+                });
+                if (selectedPaymentCourseId && paymentMethodDialog.open) {
+                    const courseName = document.querySelector(`.course-card-wrapper[data-category="${selectedPaymentCourseId}"] .category-badge`)?.textContent.trim()
+                        || selectedPaymentCourseId;
+                    const price = coursePrices.get(selectedPaymentCourseId);
+                    if (price) {
+                        paymentMethodCourse.textContent = `${courseName} — ${new Intl.NumberFormat('fr-HT').format(price.amount)} ${price.currencyCode}`;
+                    }
+                    paymentMethodNotice.hidden = true;
+                }
+            })();
         }
-        data.prices.forEach((price) => coursePrices.set(price.courseId, price));
-        document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
-            const icon = button.querySelector('i');
-            button.replaceChildren(
-                icon,
-                document.createTextNode(' Effectuer le paiement')
-            );
-        });
+        try {
+            await coursePricesPromise;
+        } finally {
+            coursePricesPromise = null;
+        }
     }
 
     document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
@@ -1456,10 +1487,6 @@
     document.getElementById('printPaymentReceipt').addEventListener('click', function() {
         window.print();
     });
-    afficherTarifsCours().catch(function(error) {
-        showCourseConnectionNotice(error);
-    });
-
     async function afficherConfirmationPaiement(payment) {
         const wrapper = document.querySelector(`.course-card-wrapper[data-category="${payment.courseId}"]`);
         if (!wrapper || !payment.accessCode) {
@@ -2075,25 +2102,28 @@
 
 </script>
 
-<script src="https://site-competence-academy-backend.onrender.com/socket.io/socket.io.js"></script>
+<script defer src="https://site-competence-academy-backend.onrender.com/socket.io/socket.io.js"></script>
 <script>
-    window.__CA_CONFIG__.isLocalCoursePreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    if (!window.__CA_CONFIG__.isLocalCoursePreview && window.location.protocol !== 'file:') {
-        courseSocket = io('https://site-competence-academy-backend.onrender.com', {
-            withCredentials: true
-        });
+    document.addEventListener('DOMContentLoaded', function() {
+        window.__CA_CONFIG__.isLocalCoursePreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        if (!window.__CA_CONFIG__.isLocalCoursePreview && window.location.protocol !== 'file:'
+            && typeof window.io === 'function') {
+            courseSocket = window.io('https://site-competence-academy-backend.onrender.com', {
+                withCredentials: true
+            });
 
-        courseSocket.on('onlineCount', (count) => {
-            const counterElement = document.getElementById('onlineCount');
-            if (!counterElement || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return;
+            courseSocket.on('onlineCount', (count) => {
+                const counterElement = document.getElementById('onlineCount');
+                if (!counterElement || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return;
 
-            counterElement.textContent = String(count);
-        });
-    }
+                counterElement.textContent = String(count);
+            });
+        }
+    }, { once: true });
 
 </script>
-<script src="pdf-viewer.js"></script>
-<script src="student-dashboard.js"></script>
+<script defer src="pdf-viewer.js"></script>
+<script defer src="student-dashboard.js"></script>
 
 </body>
 </html>
