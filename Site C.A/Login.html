@@ -210,22 +210,33 @@
                     </div>
                     <div class="input-group signup-course-group">
                         <fieldset class="signup-course-picker" aria-describedby="signupCoursesError">
-                            <legend>Formation choisie</legend>
+                            <legend>
+                                <span>Formation choisie</span>
+                                <span id="signupCoursesCount" class="signup-courses-count" aria-live="polite">0 / 9 sélectionnée(s)</span>
+                            </legend>
+                            <p class="signup-course-hint">Choisissez une ou plusieurs formations qui vous intéressent.</p>
                             <div class="signup-course-options">
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="bureautique"><span>Informatique Bureautique</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="photographie"><span>Photographie</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="design"><span>Design Graphic</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="videographie"><span>Vidéographie</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="montage"><span>Montage Vidéo</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="quickbooks"><span>QuickBooks</span></label>
-                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="surveillance"><span>Surveillance</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="bureautique"><span class="signup-course-check" aria-hidden="true"></span><span>Informatique Bureautique</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="photographie"><span class="signup-course-check" aria-hidden="true"></span><span>Photographie</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="design"><span class="signup-course-check" aria-hidden="true"></span><span>Design Graphic</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="videographie"><span class="signup-course-check" aria-hidden="true"></span><span>Vidéographie</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="montage"><span class="signup-course-check" aria-hidden="true"></span><span>Montage Vidéo</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="quickbooks"><span class="signup-course-check" aria-hidden="true"></span><span>QuickBooks</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="surveillance"><span class="signup-course-check" aria-hidden="true"></span><span>Surveillance</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="depannage-ordinateur"><span class="signup-course-check" aria-hidden="true"></span><span>Dépannage d'ordinateur</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="reseaux"><span class="signup-course-check" aria-hidden="true"></span><span>Réseaux</span></label>
                             </div>
+                            <button type="button" class="signup-course-clear">Tout effacer</button>
                             <p id="signupCoursesError" class="signup-courses-error" role="alert" hidden>Choisissez au moins une formation.</p>
                         </fieldset>
                     </div>
                     <div id="signupCaptcha" class="signup-captcha" hidden>
-                        <div id="signupCaptchaWidget"></div>
-                        <p id="signupCaptchaStatus" role="status" aria-live="polite" hidden></p>
+                        <div class="signup-captcha-frame">
+                            <div id="signupCaptchaWidget"></div>
+                            <p id="signupCaptchaFallback" role="status" aria-live="polite">Vérification de sécurité</p>
+                        </div>
+                        <p id="signupCaptchaStatus" class="signup-captcha-error" role="status" aria-live="polite" hidden></p>
+                        <button id="signupCaptchaRetry" class="signup-captcha-retry" type="button" hidden>Réessayer la vérification</button>
                     </div>
                     <label class="signup-consent">
                         <input type="checkbox" id="signupConsent" required>
@@ -415,6 +426,14 @@
        let authToastCountdownTimer = null;
        let loginInlineCountdownTimer = null;
 
+       function getSafeAuthMessage(message, fallback = 'Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.') {
+           const text = String(message || '');
+           if (/\bfailed to fetch\b|\bfetch failed\b|\bnetworkerror\b|\bload failed\b|\bcors\b/i.test(text)) {
+               return fallback;
+           }
+           return text || fallback;
+       }
+
        function hideAuthToast() {
            const toast = document.getElementById('authToast');
            if (!toast) return;
@@ -433,7 +452,7 @@
            window.clearTimeout(authToastHideTimer);
            window.clearInterval(authToastCountdownTimer);
            toast.dataset.tone = options.tone || 'error';
-           toastMessage.textContent = String(message || 'Une erreur est survenue.');
+           toastMessage.textContent = getSafeAuthMessage(message, 'Une erreur est survenue.');
            countdown.hidden = true;
            countdown.textContent = '';
            toast.hidden = false;
@@ -497,7 +516,7 @@
            const error = document.getElementById('loginInlineError');
            if (!error) return;
            clearLoginInlineError();
-           const baseMessage = String(message || 'Impossible de se connecter.');
+           const baseMessage = getSafeAuthMessage(message, 'Impossible de se connecter.');
            const deadline = Date.now() + Math.max(0, Number(retryAfterSeconds) || 0) * 1000;
            const updateMessage = () => {
                const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
@@ -539,8 +558,28 @@
        function onSignupCaptchaVerified(token) {
            signupCaptchaToken = String(token || '');
            const status = document.getElementById('signupCaptchaStatus');
+           const fallback = document.getElementById('signupCaptchaFallback');
+           const retry = document.getElementById('signupCaptchaRetry');
            if (status) status.hidden = true;
+           if (fallback) fallback.hidden = true;
+           if (retry) retry.hidden = true;
            updateSignupSubmitState();
+       }
+
+       function onSignupCaptchaError() {
+           clearSignupCaptchaToken();
+           const status = document.getElementById('signupCaptchaStatus');
+           const fallback = document.getElementById('signupCaptchaFallback');
+           const retry = document.getElementById('signupCaptchaRetry');
+           if (fallback) {
+               fallback.textContent = 'Vérification de sécurité';
+               fallback.hidden = false;
+           }
+           if (status) {
+               status.textContent = "On n'a pas pu vérifier vos informations. Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.";
+               status.hidden = false;
+           }
+           if (retry) retry.hidden = false;
        }
 
        function resetSignupCaptcha() {
@@ -557,11 +596,16 @@
            const captchaContainer = document.getElementById('signupCaptcha');
            const widget = document.getElementById('signupCaptchaWidget');
            const status = document.getElementById('signupCaptchaStatus');
+           const fallback = document.getElementById('signupCaptchaFallback');
+           const retry = document.getElementById('signupCaptchaRetry');
            if (!captchaContainer || !widget || signupCaptchaLoading || signupCaptchaWidgetId !== null) return;
            captchaContainer.hidden = false;
            signupCaptchaLoading = true;
+           fallback.textContent = 'Vérification en cours…';
+           fallback.hidden = false;
            status.textContent = 'Chargement de la vérification anti-robot…';
-           status.hidden = false;
+           status.hidden = true;
+           retry.hidden = true;
 
            try {
                if (!signupCaptchaConfig) {
@@ -600,12 +644,23 @@
                const callbacks = {
                    callback: onSignupCaptchaVerified,
                    'expired-callback': clearSignupCaptchaToken,
-                   'error-callback': clearSignupCaptchaToken
+                   'error-callback': onSignupCaptchaError
                };
                signupCaptchaWidgetId = isTurnstile
-                   ? window.turnstile.render(widget, { sitekey: signupCaptchaConfig.siteKey, ...callbacks })
-                   : window.grecaptcha.render(widget, { sitekey: signupCaptchaConfig.siteKey, ...callbacks });
+                   ? window.turnstile.render(widget, {
+                       sitekey: signupCaptchaConfig.siteKey,
+                       language: 'fr',
+                       size: 'flexible',
+                       ...callbacks
+                   })
+                   : window.grecaptcha.render(widget, {
+                       sitekey: signupCaptchaConfig.siteKey,
+                       size: window.matchMedia('(max-width: 600px)').matches ? 'compact' : 'normal',
+                       ...callbacks
+                   });
+               fallback.hidden = true;
                status.hidden = true;
+               retry.hidden = true;
            } catch (error) {
                if (signupCaptchaConfig
                    && signupCaptchaScriptProvider === signupCaptchaConfig.provider
@@ -615,9 +670,11 @@
                    signupCaptchaScriptPromise = null;
                    signupCaptchaScriptProvider = '';
                }
-               status.textContent = error.message || 'La vérification anti-robot est indisponible.';
+               fallback.textContent = 'Vérification de sécurité';
+               fallback.hidden = false;
+               status.textContent = "On n'a pas pu vérifier vos informations. Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.";
                status.hidden = false;
-               showAuthToast(status.textContent);
+               retry.hidden = false;
            } finally {
                signupCaptchaLoading = false;
            }
@@ -1398,7 +1455,7 @@
                 text: isSignupActive ? 'signup_with' : 'signin_with',
                 shape: 'rectangular',
                 logo_alignment: 'left',
-                width: Math.min(buttonContainer.clientWidth || 320, 400)
+                width: Math.max(200, Math.floor(buttonContainer.clientWidth || 320))
             });
             buttonContainer.dataset.rendered = 'true';
         }
@@ -1410,17 +1467,49 @@
             const signupConsent = document.getElementById('signupConsent');
             const signupSubmitButton = document.getElementById('signupSubmitButton');
             const signupCoursesError = document.getElementById('signupCoursesError');
+            const signupCoursesCount = document.getElementById('signupCoursesCount');
+            const signupCoursesClear = document.querySelector('.signup-course-clear');
+            const signupCaptchaRetry = document.getElementById('signupCaptchaRetry');
+            const updateSignupCoursesCount = () => {
+                const count = getSelectedSignupCourses().length;
+                signupCoursesCount.textContent = `${count} / 9 sélectionnée(s)`;
+            };
             signupPassword.addEventListener('input', validateSignupPasswordConfirmation);
             signupPasswordConfirm.addEventListener('input', validateSignupPasswordConfirmation);
             signupPassword.addEventListener('input', updateSignupPasswordStrength);
             document.querySelectorAll('input[name="signupCourses"]').forEach((input) => {
+                const option = input.closest('.signup-course-option');
+                option.classList.toggle('is-selected', input.checked);
                 input.addEventListener('change', () => {
-                    input.closest('.signup-course-option').classList.toggle('is-selected', input.checked);
+                    option.classList.toggle('is-selected', input.checked);
+                    updateSignupCoursesCount();
                     if (getSelectedSignupCourses().length) {
                         signupCoursesError.hidden = true;
                     }
                 });
             });
+            signupCoursesClear.addEventListener('click', () => {
+                document.querySelectorAll('input[name="signupCourses"]:checked').forEach((input) => {
+                    input.checked = false;
+                    input.closest('.signup-course-option').classList.remove('is-selected');
+                });
+                updateSignupCoursesCount();
+                signupCoursesError.hidden = true;
+            });
+            signupCaptchaRetry.addEventListener('click', () => {
+                const status = document.getElementById('signupCaptchaStatus');
+                const fallback = document.getElementById('signupCaptchaFallback');
+                const retry = document.getElementById('signupCaptchaRetry');
+                if (signupCaptchaWidgetId !== null && signupCaptchaConfig) {
+                    status.hidden = true;
+                    retry.hidden = true;
+                    fallback.hidden = true;
+                    resetSignupCaptcha();
+                    return;
+                }
+                loadSignupCaptcha();
+            });
+            updateSignupCoursesCount();
             updateSignupPasswordStrength();
             signupConsent.addEventListener('change', updateSignupSubmitState);
             updateSignupSubmitState();
