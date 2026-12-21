@@ -940,13 +940,6 @@ body * {
     box-shadow: 0 0 0 3px rgba(220, 38, 38, .12);
 }
 
-.signup-phone-flag {
-    flex: 0 0 auto;
-    padding-left: 12px;
-    font-size: 19px;
-    line-height: 1;
-}
-
 .signup-phone-country-picker {
     position: relative;
     z-index: 3;
@@ -1496,7 +1489,8 @@ body * {
     position: fixed;
     z-index: 2000;
     right: max(16px, env(safe-area-inset-right, 0px));
-    bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    top: max(12px, env(safe-area-inset-top, 0px));
+    bottom: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
@@ -1560,7 +1554,7 @@ body * {
 @media (max-width: 480px) {
     .auth-toast {
         right: max(12px, env(safe-area-inset-right, 0px));
-        bottom: max(12px, env(safe-area-inset-bottom, 0px));
+        top: max(12px, env(safe-area-inset-top, 0px));
         width: calc(100vw - 24px);
         padding: 12px 14px;
         font-size: .84rem;
@@ -1570,5 +1564,158 @@ body * {
 @media (prefers-reduced-motion: reduce) {
     .auth-toast {
         transition: none;
+    }
+}
+
+html,
+body,
+.auth-wrapper,
+.auth-container,
+.auth-panel,
+.form-box,
+.signup-grid {
+    overflow-x: clip;
+}
+
+.signup-grid > .input-group,
+.signup-grid > .input-group .input-field-wrapper {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.signup-phone-control {
+    display: flex;
+    min-width: 0;
+    width: 100%;
+    gap: 8px;
+    padding: 0 10px;
+    overflow: clip;
+    box-sizing: border-box;
+}
+
+.signup-phone-country-picker {
+    flex: 0 1 108px;
+    min-width: 0;
+    max-width: 48%;
+}
+
+.signup-phone-country-toggle {
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 3px;
+    white-space: nowrap;
+}
+
+.signup-phone-divider {
+    flex: 0 0 1px;
+}
+
+.signup-phone-control input#signupPhone {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+}
+
+.signup-course-picker {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.signup-course-picker legend {
+    margin-bottom: 8px;
+    color: #344054;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.signup-course-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+}
+
+.signup-course-option {
+    display: inline-flex;
+    min-width: 0;
+    min-height: 38px;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 10px;
+    border: 1px solid #d9deea;
+    border-radius: 999px;
+    background: #fff;
+    color: #344054;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0;
+    line-height: 1.3;
+    margin: 0;
+    overflow-wrap: anywhere;
+    text-transform: none;
+}
+
+.signup-course-option.is-selected {
+    border-color: #0056b3;
+    background: #eef4ff;
+    color: #003d82;
+}
+
+.signup-course-option input {
+    width: 15px;
+    height: 15px;
+    min-height: 0;
+    flex: 0 0 15px;
+    margin: 0;
+    accent-color: #0056b3;
+}
+
+.signup-course-option:focus-within {
+    outline: 2px solid rgba(0, 86, 179, .35);
+    outline-offset: 2px;
+}
+
+.signup-courses-error {
+    margin-top: 8px;
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.signup-courses-error[hidden] {
+    display: none;
+}
+
+.login-inline-error {
+    margin: -10px 0 12px;
+    color: #dc2626;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.login-inline-error[hidden] {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    body {
+        padding-right: 12px;
+        padding-left: 12px;
+    }
+
+    .auth-container {
+        padding-inline: 12px;
+    }
+}
+
+@media (max-width: 380px) {
+    body {
+        padding-right: 12px;
+        padding-left: 12px;
     }
 }
