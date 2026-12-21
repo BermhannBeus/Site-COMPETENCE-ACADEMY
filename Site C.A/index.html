@@ -75,17 +75,8 @@
   </script>
     <script>
         window.caSplashStartedAt = performance.now();
-        try {
-            if (sessionStorage.getItem('ca-splash-shown') === '1') {
-                document.documentElement.classList.add('ca-splash-seen');
-            } else {
-                sessionStorage.setItem('ca-splash-shown', '1');
-            }
-        } catch (error) {
-            console.warn('Le statut temporaire du splash n’a pas pu être mémorisé.', error);
-        }
     </script>
-    <link rel="stylesheet" href="style.css?v=20261220-ico-pwa">
+    <link rel="stylesheet" href="style.css?v=20261221-splash-safety">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     <style>
         .courses-section .course-card a[data-course-syllabus] {
@@ -432,7 +423,7 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=5">
-    <script defer src="/splash-pwa.js"></script>
+    <script defer src="/splash-pwa.js?v=20261221"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
 
