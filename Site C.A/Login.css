@@ -493,27 +493,13 @@ body {
     min-width: 0;
 }
 
-#googleSignInButton {
-    width: 100%;
+#googleSignInButton,
+#googleSignupSignInButton {
+    width: min(100%, 400px);
     min-width: 0;
-    max-width: 100%;
-}
-
-#googleSignInButton [role="button"] {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
-}
-
-#googleSignInButton [role="button"] > div,
-#googleSignInButton [role="button"] span {
-    min-width: 0;
-    max-width: 100%;
-}
-
-#googleSignInButton [role="button"] span {
-    overflow-wrap: anywhere;
-    white-space: normal;
+    max-width: 400px;
+    margin-inline: auto;
+    box-sizing: border-box;
 }
 
 .social-btn {
@@ -653,10 +639,10 @@ body {
 
 /* Nouvelle présentation de connexion et d’inscription */
 :root {
-    --primary-color: #0a1160;
+    --primary-color: #000641;
     --primary-dark: #00033f;
     --accent-orange: #f97316;
-    --bg-color: #00083b;
+    --bg-color: #000641;
     --card-bg: #ffffff;
     --text-main: #111827;
     --text-muted: #667085;
@@ -665,7 +651,7 @@ body {
 
 html {
     min-height: 100%;
-    background: #00083b;
+    background: #000641;
     overflow-x: clip;
 }
 
@@ -675,7 +661,7 @@ body {
     align-items: stretch;
     flex-direction: column;
     padding: 22px;
-    background: linear-gradient(145deg, #00083b 0%, #0a1160 54%, #00033f 100%) fixed;
+    background: #000641;
     font-family: "Plus Jakarta Sans", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
     overflow-x: clip;
 }
@@ -807,7 +793,7 @@ body * {
 .auth-tab.is-active {
     background: #fff;
     box-shadow: 0 2px 8px rgba(16, 24, 40, .1);
-    color: #0a1160;
+    color: #000641;
 }
 
 .auth-tab:focus-visible,
@@ -850,7 +836,7 @@ body * {
 }
 
 .form-header h2 {
-    color: #0a1160;
+    color: #000641;
     font-size: clamp(24px, 2.5vw, 31px);
     font-weight: 800;
     letter-spacing: -.045em;
@@ -1188,7 +1174,7 @@ body * {
     min-height: 52px;
     padding: 13px 18px;
     border-radius: 12px;
-    background: #0a1160;
+    background: #000641;
     box-shadow: 0 8px 18px rgba(10, 17, 96, .18);
     font-size: 14px;
 }
@@ -1463,29 +1449,23 @@ body * {
 
 .signup-captcha-frame {
     position: relative;
-    display: flex;
+    display: block;
     visibility: visible;
     width: 100%;
     min-width: 0;
     min-height: 68px;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border: 1px solid #dbe2ea;
-    border-radius: 12px;
-    background: #ffffff;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     box-sizing: border-box;
 }
 
 .signup-captcha-frame #signupCaptchaWidget {
-    display: flex;
+    display: block;
     visibility: visible;
     width: 100%;
     min-width: 0;
     min-height: 68px;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
     box-sizing: border-box;
 }
 
@@ -1533,6 +1513,8 @@ body * {
 
 .signup-google-option {
     display: grid;
+    width: 100%;
+    min-width: 0;
     justify-items: stretch;
     gap: 10px;
     margin: 4px 0 18px;
@@ -1542,44 +1524,26 @@ body * {
 }
 
 #googleSignupSignInButton {
-    display: flex;
-    justify-content: center;
     width: 100%;
     min-width: 0;
     min-height: 48px;
-    overflow: hidden;
-    border: 1px solid #d9deea;
-    border-radius: 12px;
-    background: #fff;
-    box-sizing: border-box;
 }
 
-#googleSignupSignInButton iframe,
-#googleSignupSignInButton [role="button"] {
+#googleSignInButton,
+#googleSignupSignInButton {
     display: block;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    min-height: 44px;
+    width: min(100%, 400px);
+    min-width: 0;
+    max-width: 400px;
+    margin-inline: auto;
     box-sizing: border-box;
 }
 
 #signupCaptchaWidget {
-    display: flex;
     width: 100%;
     min-width: 0;
-    min-height: 65px;
-    align-items: center;
-    justify-content: center;
-    max-width: 100%;
-    overflow: hidden;
+    min-height: 68px;
     box-sizing: border-box;
-}
-
-#signupCaptchaWidget > div,
-#signupCaptchaWidget iframe {
-    display: block;
-    max-width: 100%;
 }
 
 #signupCaptchaStatus {
@@ -1780,7 +1744,7 @@ body,
     box-sizing: border-box;
 }
 
-.signup-course-option {
+.signup-course-group .signup-course-option {
     position: relative;
     display: flex;
     flex-direction: row;
@@ -1789,7 +1753,7 @@ body,
     min-width: 0;
     min-height: 42px;
     align-items: center;
-    gap: 14px;
+    gap: 12px;
     padding: 8px 14px;
     border: 1px solid #cbd5e1;
     border-radius: 999px;
@@ -1803,15 +1767,15 @@ body,
     margin: 0;
     text-transform: none;
     box-sizing: border-box;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
-    transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+    box-shadow: none;
+    filter: none;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 
 .signup-course-option > span {
     min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    white-space: normal;
 }
 
 .signup-course-option > input {
@@ -1834,6 +1798,7 @@ body,
     position: relative;
     display: inline-flex;
     flex: 0 0 18px;
+    flex-shrink: 0;
     width: 18px;
     height: 18px;
     align-items: center;
@@ -1858,7 +1823,7 @@ body,
     border-color: #00033f;
     background: #00033f;
     color: #ffffff;
-    box-shadow: 0 8px 18px rgba(0, 3, 63, .22);
+    box-shadow: none;
 }
 
 .signup-course-option:has(input:checked):hover,
@@ -1866,7 +1831,7 @@ body,
     border-color: #00033f;
     background: #00033f;
     color: #ffffff;
-    box-shadow: 0 8px 18px rgba(0, 3, 63, .22);
+    box-shadow: none;
 }
 
 .signup-course-option:has(input:checked) .signup-course-check,
@@ -1884,6 +1849,21 @@ body,
     border-color: #cbd5e1;
     background: #ffffff;
     color: #0f172a;
+}
+
+.signup-course-option,
+.signup-course-option:hover,
+.signup-course-option:active,
+.signup-course-option:focus,
+.signup-course-option:focus-visible,
+.signup-course-option:has(input:checked),
+.signup-course-option.is-selected {
+    box-shadow: none;
+    filter: none;
+}
+
+.signup-course-option:active {
+    transform: none;
 }
 
 .signup-course-option:has(input:focus-visible) {
@@ -1917,33 +1897,6 @@ body,
     .signup-course-option {
         min-height: 42px;
     }
-}
-
-/* Override final — Formation choisie pills */
-.formation-pill,
-.formation-option,
-label.formation-item {
-  display: inline-flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  column-gap: 14px !important;
-  gap: 14px !important;
-  padding: 10px 18px !important;
-}
-
-.formation-pill > *:first-child,
-.formation-option > *:first-child,
-label.formation-item > *:first-child {
-  flex: 0 0 auto !important;
-  margin-right: 4px !important;
-}
-
-.formation-pill span:last-child,
-.formation-option span:last-child,
-label.formation-item span:last-child {
-  margin-left: 0 !important;
-  padding-left: 2px !important;
 }
 
 @media (max-width: 768px) {
