@@ -146,3 +146,17 @@
     display: none !important;
 }
 
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .logo,
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .brand-logo,
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .registration-logo,
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .company-brand,
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .logo img,
+:where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .company-brand img,
+.sidebar-brand .logo,
+.sidebar-brand .logo img {
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+}
+
