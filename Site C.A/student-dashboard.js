@@ -42,9 +42,11 @@
     const metricStreak = document.getElementById('sdMetricStreak');
     const metricAverage = document.getElementById('sdMetricAverage');
     const title = document.getElementById('sdTitle');
+    const emailElement = document.getElementById('sdEmail');
     const avatar = document.getElementById('sdAvatar');
     let activeTab = 'courses';
     let dashboard = null;
+    let sessionUser = window.__CA_CONFIG__?.verifiedStudent || null;
     let dashboardLoading = false;
     let quizDashboard = null;
     let quizDashboardError = '';
@@ -90,9 +92,9 @@
 
     function getStudentIdentity() {
         let token = '';
-        let email = String(
-            window.__CA_CONFIG__?.verifiedStudent?.email || dashboard?.student?.email || ''
-        ).trim().toLowerCase();
+        const email = typeof sessionUser?.email === 'string'
+            ? sessionUser.email.trim().toLowerCase()
+            : '';
         const storages = [localStorage, sessionStorage];
 
         for (const storage of storages) {
@@ -121,6 +123,15 @@
             state: studentSessionState,
             authenticated: studentSessionState === 'authenticated'
         };
+    }
+
+    function renderSessionIdentity() {
+        const displayName = typeof sessionUser?.name === 'string' ? sessionUser.name : '';
+        title.textContent = displayName || 'Compte étudiant';
+        emailElement.textContent = typeof sessionUser?.email === 'string' ? sessionUser.email : '';
+        avatar.textContent = displayName.trim()
+            ? Array.from(displayName.trim())[0].toLocaleUpperCase()
+            : 'É';
     }
 
     function authHeaders(identity = getStudentIdentity()) {
@@ -1188,6 +1199,15 @@
         upcomingLiveSession = null;
         liveSessionLoadState = 'loading';
         try {
+            const courseSessionPromise = window.__CA_CONFIG__?.courseSessionPromise;
+            if (courseSessionPromise && typeof courseSessionPromise.then === 'function') {
+                await courseSessionPromise;
+            }
+            const verifiedStudent = window.__CA_CONFIG__?.verifiedStudent;
+            sessionUser = verifiedStudent && typeof verifiedStudent === 'object'
+                ? verifiedStudent
+                : null;
+            renderSessionIdentity();
             let requestError;
             for (let attempt = 0; attempt < 2; attempt += 1) {
                 try {
@@ -1203,14 +1223,6 @@
             }
             if (requestError) throw requestError;
             studentSessionState = 'authenticated';
-            const serverName = dashboard.student?.name;
-            const displayName = typeof serverName === 'string' && serverName.trim()
-                ? serverName.trim()
-                : 'Compte étudiant';
-            title.textContent = displayName;
-            avatar.textContent = displayName === 'Compte étudiant'
-                ? 'É'
-                : Array.from(displayName)[0].toLocaleUpperCase();
             render();
             setStatus('');
             loadUpcomingLiveSession();
@@ -1231,10 +1243,10 @@
                 </div>`);
             } else {
                 dashboard = null;
+                if (error?.status === 401) sessionUser = null;
+                renderSessionIdentity();
                 moduleProgressRequestId += 1;
                 studentModuleProgress = new Map();
-                title.textContent = 'Compte étudiant';
-                avatar.textContent = 'É';
                 quizDashboard = null;
                 quizCertificates = [];
                 quizCertificatesRequestId += 1;
