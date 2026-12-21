@@ -43,7 +43,8 @@
     const metricAverage = document.getElementById('sdMetricAverage');
     const title = document.getElementById('sdTitle');
     const emailElement = document.getElementById('sdEmail');
-    const avatar = document.getElementById('sdAvatar');
+    const avatarImage = document.getElementById('sdAvatarImage');
+    const avatarFallback = document.getElementById('sdAvatarFallback');
     let activeTab = 'courses';
     let dashboard = null;
     let sessionUser = window.__CA_CONFIG__?.verifiedStudent || null;
@@ -129,9 +130,7 @@
         const displayName = typeof sessionUser?.name === 'string' ? sessionUser.name : '';
         title.textContent = displayName || 'Compte étudiant';
         emailElement.textContent = typeof sessionUser?.email === 'string' ? sessionUser.email : '';
-        avatar.textContent = displayName.trim()
-            ? Array.from(displayName.trim())[0].toLocaleUpperCase()
-            : 'É';
+        window.__CA_CONFIG__?.renderStudentAvatar?.(avatarImage, avatarFallback, sessionUser);
     }
 
     function authHeaders(identity = getStudentIdentity()) {
