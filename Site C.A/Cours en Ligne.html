@@ -380,13 +380,15 @@
         const emailElement = document.getElementById('onlineEmail');
         const avatarImage = document.getElementById('onlineAvatarImage');
         const avatarFallback = document.getElementById('onlineAvatarFallback');
-        if (!nameElement || !user) return;
+        const onlinePanel = nameElement?.closest('.online-panel');
+        if (!nameElement || !emailElement || !avatarImage || !avatarFallback || !onlinePanel || !user) return;
 
-        const displayName = String(
-            user.fullName || user.username || user.nameOnCertificate || user.name || user.email || 'Étudiant'
-        ).trim();
+        const displayName = typeof user.name === 'string' ? user.name : '';
+        const email = typeof user.email === 'string' ? user.email : '';
+        if (!displayName.trim() || !email.trim()) return;
         nameElement.textContent = displayName;
-        if (emailElement) emailElement.textContent = user.email || '';
+        emailElement.textContent = email;
+        onlinePanel.hidden = false;
 
         const avatarValue = user.avatarUrl || user.profileImage || user.profilePicture || user.picture || user.avatar || '';
         let avatarUrl = '';
@@ -400,8 +402,8 @@
         }
 
         if (avatarImage && avatarFallback) {
-            avatarFallback.textContent = Array.from(displayName)[0]?.toLocaleUpperCase() || 'É';
-            const normalizedEmail = String(user.email || '').toLowerCase().replace(/\s+/g, '');
+            avatarFallback.textContent = Array.from(displayName.trim())[0]?.toLocaleUpperCase() || '';
+            const normalizedEmail = email.toLowerCase().replace(/\s+/g, '');
             const gravatarUrl = normalizedEmail
                 ? `https://www.gravatar.com/avatar/${md5Hex(normalizedEmail)}?d=404`
                 : '';
@@ -457,8 +459,13 @@
         })
         .then(data => {
             if (!data) return false;
-            localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
-            localStorage.setItem('user', JSON.stringify(data.user));
+            window.__CA_CONFIG__.verifiedStudent = data.user;
+            try {
+                localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
+                localStorage.setItem('user', JSON.stringify(data.user));
+            } catch (error) {
+                console.warn('Le profil étudiant vérifié ne peut pas être mis en cache localement.', error);
+            }
             startSessionHeartbeat();
             window.__CA_CONFIG__.courseSessionVerified = true;
             if (document.readyState === 'loading') {
@@ -510,16 +517,16 @@
 
     <div class="nav-spacer"></div>
 
-    <section class="online-panel" aria-label="Étudiants actuellement en ligne">
+    <section class="online-panel" aria-label="Étudiants actuellement en ligne" hidden>
         <div class="online-panel-header">
             <div class="online-panel-title">
                 <span class="profile-avatar" aria-hidden="true">
                     <img id="onlineAvatarImage" alt="" loading="lazy" decoding="async" hidden>
-                    <span id="onlineAvatarFallback">É</span>
+                    <span id="onlineAvatarFallback"></span>
                 </span>
                 <div class="profile-identity">
                     <h2>Présence en direct</h2>
-                    <p class="online-identity">Vous êtes connecté en tant que <strong id="onlineIdentity">Étudiant</strong></p>
+                    <p class="online-identity">Vous êtes connecté en tant que <strong id="onlineIdentity"></strong></p>
                     <p id="onlineEmail"></p>
                 </div>
             </div>
