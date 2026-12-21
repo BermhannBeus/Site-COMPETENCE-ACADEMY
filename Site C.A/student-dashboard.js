@@ -19,7 +19,6 @@
         ['documents', 'file', 'Documents'],
         ['homework', 'task', 'Devoirs'],
         ['quizzes', 'quiz', 'Quiz'],
-        ['certificates', 'certificate', 'Critères'],
         ['issued-certificates', 'certificate', 'Certificats']
     ];
     const allowedExtensions = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.zip', '.jpg', '.jpeg', '.png', '.mp4']);
@@ -450,41 +449,6 @@
         }).join('');
     }
 
-    function renderCertificates() {
-        const authorized = courseAccessIds();
-        const statuses = new Map((Array.isArray(dashboard?.certificateProgress) ? dashboard.certificateProgress : [])
-            .map((item) => [item.courseId, item]));
-        const accessibleCourses = courses.filter((course) => authorized.has(course.id));
-        if (!accessibleCourses.length) {
-            return '<p class="sd-empty">Les critères de certification apparaîtront ici pour les formations accessibles.</p>';
-        }
-        return accessibleCourses.map((course) => {
-            const state = statuses.get(course.id);
-            const requirementLabels = [
-                ['paymentConfirmed', 'Paiement confirmé'],
-                ['resultValidated', 'Bulletin validé'],
-                ['modulesPassed', 'Notes de 7/10 ou plus']
-            ];
-            const progress = Number.isFinite(state?.progress) ? state.progress : 0;
-            const requirements = requirementLabels.map(([key, label]) =>
-                `<li class="${state?.requirements?.[key] ? 'is-complete' : ''}">${icon(state?.requirements?.[key] ? 'check' : 'lock')}${label}</li>`
-            ).join('');
-            return `<article class="sd-card sd-certificate-card">
-                <div class="sd-card-row">
-                    <span class="sd-card-icon">${icon('certificate')}</span>
-                    <div class="sd-card-copy">
-                        <h3>${escapeHtml(course.name)}</h3>
-                        <p>${progress}% des critères de délivrance sont remplis</p>
-                    </div>
-                </div>
-                <div class="sd-progress" role="progressbar" aria-label="Critères du certificat pour ${escapeHtml(course.name)}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100">
-                    <span style="width:${progress}%"></span>
-                </div>
-                <ul class="sd-certificate-requirements">${requirements}</ul>
-            </article>`;
-        }).join('');
-    }
-
     function renderIssuedCertificates() {
         const certificates = [
             ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
@@ -873,7 +837,6 @@
             homework: renderHomework,
             documents: renderDocuments,
             quizzes: renderQuizzes,
-            certificates: renderCertificates,
             'issued-certificates': renderIssuedCertificates
         };
         panel.innerHTML = views[activeTab]();
