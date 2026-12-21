@@ -197,8 +197,8 @@
             background: var(--academy-blue);
         }
         .sidebar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .admin-sidebar .logo { flex: 0 0 44px; width: 44px; height: 44px; }
-        .admin-sidebar .logo img { width: 38px; height: 38px; }
+        .admin-sidebar .logo { flex: 0 0 56px; width: 56px; height: 56px; }
+        .admin-sidebar .logo img { width: 52px; height: 52px; }
         .admin-sidebar .brand-copy { flex: 1 1 auto; }
         .admin-sidebar .brand-title { font-size: .82rem; letter-spacing: .03em; }
         .admin-sidebar .brand-caption { margin-top: 3px; font-size: .72rem; }
@@ -761,6 +761,14 @@
             <div id="resultNotice" class="notice" role="status" hidden></div>
             <div id="resultIssued" class="issued-code" hidden></div>
         </section>
+        <section class="panel" aria-labelledby="savedResultsTitle">
+            <div class="section-heading"><i class="fa-solid fa-file-lines" aria-hidden="true"></i><h2 id="savedResultsTitle">Bulletins enregistrés</h2></div>
+            <div class="actions">
+                <button id="refreshSavedResults" class="secondary" type="button"><i class="fa-solid fa-arrows-rotate" aria-hidden="true"></i> Actualiser les bulletins</button>
+            </div>
+            <p id="savedResultsStatus" class="student-summary" role="status" aria-live="polite">La liste sera chargée depuis le serveur.</p>
+            <div id="savedResultsList" class="access-list" aria-live="polite"></div>
+        </section>
         </div>
 
         <div id="paymentsPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="paymentsTab" hidden>
@@ -1102,6 +1110,8 @@
         const resultModules = document.getElementById('resultModules');
         const resultNotice = document.getElementById('resultNotice');
         const resultIssued = document.getElementById('resultIssued');
+        const savedResultsStatus = document.getElementById('savedResultsStatus');
+        const savedResultsList = document.getElementById('savedResultsList');
         const coursePriceForm = document.getElementById('coursePriceForm');
         const coursePriceCourseInput = document.getElementById('coursePriceCourse');
         const coursePriceAmountInput = document.getElementById('coursePriceAmount');
@@ -1363,6 +1373,7 @@
             }
             if (selectedTab.id === 'accountsTab') loadAccounts();
             if (selectedTab.id === 'blockedAccountsTab') loadBlockedAccounts();
+            if (selectedTab.id === 'resultsTab') loadSavedResults();
             if (selectedTab.id === 'documentsTab') {
                 loadCourseDocuments();
                 loadCourseSyllabi();
@@ -3602,8 +3613,72 @@
                 resultForm.reset();
                 resultModules.replaceChildren();
                 addResultModule();
+                await loadSavedResults();
             } catch (error) {
                 showNotice(resultNotice, error.message, true);
+            }
+        }
+
+        async function loadSavedResults() {
+            if (!savedResultsStatus || !savedResultsList) return;
+            savedResultsStatus.textContent = 'Chargement des bulletins…';
+            savedResultsList.replaceChildren();
+            try {
+                const data = await adminRequest('/admin/results', { cache: 'no-store' });
+                const results = Array.isArray(data.results) ? data.results : [];
+                if (!results.length) {
+                    savedResultsStatus.textContent = 'Aucun bulletin enregistré.';
+                    return;
+                }
+                savedResultsStatus.textContent = `${results.length} bulletin${results.length > 1 ? 's' : ''} enregistré${results.length > 1 ? 's' : ''}.`;
+                results.forEach(function(result) {
+                    const row = document.createElement('article');
+                    row.className = 'access-row';
+                    const copy = document.createElement('div');
+                    copy.className = 'access-row-copy';
+                    const name = document.createElement('strong');
+                    name.textContent = result.nom || 'Étudiant';
+                    const detail = document.createElement('span');
+                    detail.className = 'muted';
+                    detail.textContent = `${result.email || '—'} • ${result.filiere || result.formation || 'Formation'} • ${result.statut || 'Statut inconnu'} • Moyenne ${result.moyenne || '—'}`;
+                    copy.append(name, detail);
+                    const actions = document.createElement('div');
+                    actions.className = 'actions';
+                    const remove = document.createElement('button');
+                    remove.type = 'button';
+                    remove.className = 'danger';
+                    remove.dataset.deleteSavedResult = result.id;
+                    remove.textContent = 'Supprimer';
+                    actions.appendChild(remove);
+                    row.append(copy, actions);
+                    savedResultsList.appendChild(row);
+                });
+            } catch (error) {
+                savedResultsStatus.textContent = error.message || 'Impossible de charger les bulletins.';
+            }
+        }
+
+        async function deleteSavedResult(button) {
+            const resultId = button?.dataset.deleteSavedResult;
+            if (!resultId) return;
+            const row = button.closest('.access-row');
+            const name = row?.querySelector('strong')?.textContent || 'ce bulletin';
+            const confirmed = await confirmAdminAction({
+                title: 'Supprimer ce bulletin ?',
+                message: `Supprimer définitivement ${name} ?`,
+                confirmLabel: 'Supprimer'
+            });
+            if (!confirmed) return;
+            button.disabled = true;
+            try {
+                const data = await adminRequest('/admin/results/' + encodeURIComponent(resultId), {
+                    method: 'DELETE'
+                });
+                savedResultsStatus.textContent = data.message || 'Bulletin supprimé.';
+                await loadSavedResults();
+            } catch (error) {
+                savedResultsStatus.textContent = error.message || 'Impossible de supprimer le bulletin.';
+                button.disabled = false;
             }
         }
 
@@ -4778,6 +4853,11 @@
             }
         });
         document.getElementById('addResultModule').addEventListener('click', function() { addResultModule(); });
+        document.getElementById('refreshSavedResults').addEventListener('click', loadSavedResults);
+        savedResultsList.addEventListener('click', async function(event) {
+            const button = event.target.closest('[data-delete-saved-result]');
+            if (button) await deleteSavedResult(button);
+        });
         resultForm.addEventListener('submit', saveStudentResult);
         addResultModule();
         document.getElementById('quizBankStatusButton').addEventListener('click', refreshQuizBankStatus);
