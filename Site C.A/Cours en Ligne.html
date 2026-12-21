@@ -46,8 +46,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    html.auth-pending body > :not(#coursePreloader):not(#courseLoadError):not(.ca-connection-dialog),
-    html.course-loading body > :not(#coursePreloader):not(#courseLoadError):not(.ca-connection-dialog) {
+    html.auth-pending,
+    html.course-loading,
+    html.auth-pending body,
+    html.course-loading body {
+        overflow: hidden;
+    }
+
+    html.auth-pending body > :not(#coursePreloader):not(.ca-connection-dialog),
+    html.course-loading body > :not(#coursePreloader):not(.ca-connection-dialog) {
         visibility: hidden;
     }
     html:not(.auth-pending):not(.course-loading) #coursePreloader {
@@ -55,29 +62,21 @@
     }
     #coursePreloader {
         position: fixed;
-        z-index: 9999;
+        z-index: 2147483647;
         inset: 0;
         display: grid;
-        place-content: center;
-        justify-items: center;
-        gap: 14px;
-        padding: 24px;
-        background: #edf4fb;
-        color: #17324d;
+        place-items: center;
+        padding: 0;
+        background: #F0F0FF;
+        color: #00033f;
         font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-        text-align: center;
     }
 </style>
 <script>
-    try {
-        const savedStudentTheme = localStorage.getItem('ca_student_dashboard_theme');
-        if (savedStudentTheme === 'light' || savedStudentTheme === 'dark') {
-            document.documentElement.dataset.preloaderTheme = savedStudentTheme;
-        }
-    } catch (error) {
-        console.warn('Impossible de restaurer le thème du préchargeur.', error);
-    }
+    let sessionRedirectStarted = false;
+
     function finishCoursePreloader() {
+        if (!window.__CA_CONFIG__.courseSessionVerified || sessionRedirectStarted) return;
         document.documentElement.classList.remove('auth-pending', 'course-loading');
         const preloader = document.getElementById('coursePreloader');
         if (preloader) preloader.setAttribute('aria-busy', 'false');
@@ -93,6 +92,7 @@
         : 'https://site-competence-academy-backend.onrender.com/api';
     window.__CA_CONFIG__.coursePageInitialized = false;
     window.__CA_CONFIG__.courseSessionVerified = false;
+    const COURSE_SESSION_TIMEOUT_MS = 15000;
     window.__CA_CONFIG__.renderStudentAvatar = function(image, fallback, user) {
         if (!image || !fallback) return;
         const name = typeof user?.name === 'string' ? user.name.trim() : '';
@@ -127,15 +127,6 @@
         if (photoUrl) image.src = photoUrl;
         else image.removeAttribute('src');
     };
-
-    function showCourseLoadError() {
-        const errorCard = document.getElementById('courseLoadError');
-        if (errorCard) {
-            errorCard.hidden = false;
-        } else if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', showCourseLoadError, { once: true });
-        }
-    }
 
     async function fetchBackendWithRetry(url, options = {}) {
         const { timeoutMs = 10000, maxAttempts: requestedAttempts, ...fetchOptions } = options;
@@ -199,77 +190,69 @@
         }
     }
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
-    let singleSessionRedirectStarted = false;
 
-    function showSingleSessionConflict() {
-        const showNotice = () => {
-            if (document.getElementById('singleSessionConflictDialog')) return;
-
-            const overlay = document.createElement('div');
-            overlay.id = 'singleSessionConflictDialog';
-            overlay.className = 'session-conflict-overlay';
-            overlay.setAttribute('role', 'alertdialog');
-            overlay.setAttribute('aria-modal', 'true');
-            overlay.setAttribute('aria-labelledby', 'singleSessionConflictTitle');
-
-            const card = document.createElement('div');
-            card.className = 'session-conflict-card';
-            const title = document.createElement('h2');
-            title.id = 'singleSessionConflictTitle';
-            title.textContent = 'Connexion refusée';
-            const message = document.createElement('p');
-            message.textContent = SINGLE_SESSION_MESSAGE;
-            const button = document.createElement('button');
-            button.className = 'session-conflict-button';
-            button.type = 'button';
-            button.textContent = 'Retour à la connexion';
-            button.addEventListener('click', () => {
-                window.location.replace(new URL('Login.html', window.location.href).href);
-            });
-            overlay.addEventListener('keydown', (event) => {
-                if (event.key === 'Escape' || event.key === 'Tab') {
-                    event.preventDefault();
-                    button.focus();
-                }
-            });
-            card.append(title, message, button);
-            overlay.appendChild(card);
-            document.body.appendChild(overlay);
-            button.focus({ preventScroll: true });
-        };
-
-        if (document.body) {
-            showNotice();
-        } else {
-            document.addEventListener('DOMContentLoaded', showNotice, { once: true });
+    function concealCoursePage() {
+        document.documentElement.classList.add('auth-pending', 'course-loading');
+        const preloader = document.getElementById('coursePreloader');
+        if (preloader) {
+            preloader.hidden = false;
+            preloader.setAttribute('aria-busy', 'true');
         }
     }
 
+    function redirectToLogin(clearSession) {
+        if (sessionRedirectStarted) return;
+        sessionRedirectStarted = true;
+        window.__CA_CONFIG__.courseSessionVerified = false;
+        window.__CA_CONFIG__.coursePageInitialized = false;
+        concealCoursePage();
+        if (clearSession) clearLocalStudentSession();
+        window.location.replace('/Login.html');
+    }
+
     function handleSingleSessionConflict(data) {
-        if (data?.message !== SINGLE_SESSION_MESSAGE || singleSessionRedirectStarted) return false;
-        singleSessionRedirectStarted = true;
-        clearLocalStudentSession();
-        document.documentElement.classList.remove('auth-pending', 'course-loading');
-        const preloader = document.getElementById('coursePreloader');
-        if (preloader) preloader.setAttribute('aria-busy', 'false');
-        showSingleSessionConflict();
+        if (data?.message !== SINGLE_SESSION_MESSAGE) return false;
+        redirectToLogin(true);
         return true;
     }
 
     function clearLocalStudentSession() {
-        localStorage.removeItem('ca_token');
-        localStorage.removeItem('competence_academy_user');
-        localStorage.removeItem('user');
-        sessionStorage.removeItem('ca_token');
-        sessionStorage.removeItem('competence_academy_user');
-        sessionStorage.removeItem('user');
-        sessionStorage.removeItem('ca_access_challenge_id');
-        sessionStorage.removeItem('ca_pending_course_access');
+        try {
+            localStorage.removeItem('ca_token');
+            localStorage.removeItem('competence_academy_user');
+            localStorage.removeItem('user');
+        } catch (error) {
+            console.warn('La session locale ne peut pas être effacée.', error);
+        }
+        try {
+            sessionStorage.removeItem('ca_token');
+            sessionStorage.removeItem('competence_academy_user');
+            sessionStorage.removeItem('user');
+            sessionStorage.removeItem('ca_access_challenge_id');
+            sessionStorage.removeItem('ca_pending_course_access');
+        } catch (error) {
+            console.warn('La session temporaire ne peut pas être effacée.', error);
+        }
+    }
+
+    function getStudentSessionToken() {
+        try {
+            const token = localStorage.getItem('ca_token');
+            if (token && token !== 'undefined') return token;
+        } catch (error) {
+            console.warn('La session locale ne peut pas être lue.', error);
+        }
+        try {
+            const token = sessionStorage.getItem('ca_token');
+            return token && token !== 'undefined' ? token : '';
+        } catch (error) {
+            console.warn('La session temporaire ne peut pas être lue.', error);
+            return '';
+        }
     }
 
     async function releaseExpiredServerSession() {
-        clearLocalStudentSession();
-        window.location.replace(new URL('Login.html', window.location.href).href);
+        redirectToLogin(true);
     }
 
     const emailCourseAccess = new URLSearchParams(window.location.hash.slice(1));
@@ -303,7 +286,7 @@
             || document.visibilityState !== 'visible'
             || Date.now() - lastSessionActivityAt > SESSION_ACTIVITY_WINDOW_MS) return;
 
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        const token = getStudentSessionToken();
         const headers = {};
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
         try {
@@ -314,7 +297,7 @@
             });
             const data = await response.json().catch(() => ({}));
             if (response.ok && courseSocket?.connected) courseSocket.emit('sessionHeartbeat');
-            if (response.status === 401) {
+            if ([401, 403].includes(response.status)) {
                 if (!handleSingleSessionConflict(data)) await releaseExpiredServerSession();
                 return;
             }
@@ -338,7 +321,7 @@
 
     function sendPresenceBeacon() {
         if (window.location.protocol === 'file:') return;
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        const token = getStudentSessionToken();
         if (!token || token === 'undefined') return;
 
         const endpoint = `${window.__CA_CONFIG__.apiBaseUrl}/auth/heartbeat`;
@@ -384,15 +367,18 @@
     };
 
     async function verifyCourseSession() {
+        concealCoursePage();
         window.__CA_CONFIG__.courseSessionVerified = false;
         const requestController = new AbortController();
-        const requestTimeoutId = window.setTimeout(() => requestController.abort(), 8000);
+        const requestTimeoutId = window.setTimeout(() => requestController.abort(), COURSE_SESSION_TIMEOUT_MS);
+        const token = getStudentSessionToken();
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
         const sessionPromise = fetchBackendWithRetry(
             `${window.__CA_CONFIG__.apiBaseUrl}/me`,
-            { credentials: 'include', signal: requestController.signal, maxAttempts: 1 }
+            { credentials: 'include', headers, signal: requestController.signal, maxAttempts: 1 }
         )
         .then(async response => {
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 if (handleSingleSessionConflict(data)) return null;
                 if ([401, 403, 404].includes(response.status)) {
@@ -429,19 +415,26 @@
             return true;
         })
         .catch((error) => {
-            showCourseConnectionNotice(error);
-            showCourseLoadError();
+            redirectToLogin(false);
             return false;
         }).finally(() => {
             window.clearTimeout(requestTimeoutId);
-            document.documentElement.classList.remove('auth-pending');
         });
         window.__CA_CONFIG__.courseSessionPromise = sessionPromise;
         return sessionPromise;
     }
 
-    document.documentElement.classList.add('auth-pending');
     window.__CA_CONFIG__.courseSessionPromise = verifyCourseSession();
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        sessionRedirectStarted = false;
+        concealCoursePage();
+        void verifyCourseSession().then((isValid) => {
+            if (!isValid || sessionRedirectStarted) return;
+            window.__CA_CONFIG__.coursePageInitialized = true;
+            finishCoursePreloader();
+        });
+    });
 
 </script>
 
@@ -458,22 +451,14 @@
     <link rel="stylesheet" href="./pwa-ui.css?v=5">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
+    <link rel="stylesheet" href="/global-loading.css">
 </head>
 <body class="course-pwa-banner-flow">
-    <div id="coursePreloader" class="course-preloader" aria-busy="true">
-        <div class="course-skeleton" aria-hidden="true">
-            <div class="course-skeleton-nav"><span></span><i></i><i></i></div>
-            <div class="course-skeleton-identity"><i></i><span><b></b><small></small></span></div>
-            <div class="course-skeleton-heading"><b></b><small></small></div>
-            <div class="course-skeleton-filters"><i></i><i></i><i></i><i></i></div>
-            <div class="course-skeleton-card"><span></span><span><b></b><i></i><i></i><i></i></span></div>
-        </div>
-        <p id="coursePreloaderStatus" role="status" aria-live="polite">Vérification de votre session…</p>
-        <span id="coursePreloaderSpinner" class="course-preloader-spinner" role="progressbar" aria-label="Chargement en cours"></span>
-    </div>
-    <div id="courseLoadError" class="course-load-error" role="alert" hidden>
-        <p>La session n’a pas pu être vérifiée. Vérifiez votre connexion, puis réessayez.</p>
-        <button id="courseLoadRetry" type="button">Réessayer</button>
+    <div id="coursePreloader" class="course-preloader" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Vérification de la session</span>
     </div>
     <nav class="navbar">
         <div class="logo">
@@ -1097,7 +1082,7 @@
     let activeVideoId = null;
 
     async function deconnecterEtudiant() {
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        const token = getStudentSessionToken();
         const headers = { 'Content-Type': 'application/json' };
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
         sendPresenceBeacon();
@@ -1187,7 +1172,7 @@
     }
 
     async function courseApiRequest(path, options) {
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        const token = getStudentSessionToken();
         const headers = { 'Content-Type': 'application/json' };
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
 
@@ -1204,7 +1189,9 @@
         }
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) {
-            if (response.status === 401) handleSingleSessionConflict(data);
+            if ([401, 403].includes(response.status)) {
+                if (!handleSingleSessionConflict(data)) redirectToLogin(true);
+            }
             const error = new Error(data.message || 'Une erreur est survenue lors de la mise à jour de votre progression.');
             error.status = response.status;
             if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
@@ -1696,7 +1683,7 @@
     }
 
     async function fetchAuthorizedCourseDocument(courseId, disposition) {
-        const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+        const token = getStudentSessionToken();
         const headers = {};
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
         const response = await fetchBackendWithRetry(
@@ -2012,7 +1999,6 @@
         const firstVideo = document.querySelector('.course-video-item');
         if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
         syncCourseProgress();
-        finishCoursePreloader();
 
         const progressResult = await courseApiRequest('/course-progress', { method: 'GET' });
         courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
@@ -2071,28 +2057,21 @@
     });
 
     async function initializeCoursePage(sessionPromise) {
+        let sessionVerified = false;
         try {
-            const sessionVerified = await sessionPromise;
+            sessionVerified = await sessionPromise;
             if (!sessionVerified) return;
             await initializeCourseVideosAndProgress();
             await traiterRetourPaiement();
         } catch (error) {
             showCourseConnectionNotice(error);
-            showCourseLoadError();
         } finally {
-            window.__CA_CONFIG__.coursePageInitialized = true;
-            finishCoursePreloader();
+            if (sessionVerified && !sessionRedirectStarted && window.__CA_CONFIG__.courseSessionVerified) {
+                window.__CA_CONFIG__.coursePageInitialized = true;
+                finishCoursePreloader();
+            }
         }
     }
-
-    document.getElementById('courseLoadRetry').addEventListener('click', () => {
-        document.getElementById('courseLoadError').hidden = true;
-        document.getElementById('coursePreloader').setAttribute('aria-busy', 'true');
-        document.getElementById('coursePreloaderStatus').textContent = 'Nouvelle tentative de vérification…';
-        document.documentElement.classList.add('auth-pending', 'course-loading');
-        window.__CA_CONFIG__.coursePageInitialized = false;
-        void initializeCoursePage(verifyCourseSession());
-    });
 
     void initializeCoursePage(window.__CA_CONFIG__.courseSessionPromise);
 
@@ -2124,5 +2103,6 @@
 <script defer src="pdf-viewer.js"></script>
 <script defer src="student-dashboard.js"></script>
 
+    <script defer src="/global-loading.js"></script>
 </body>
 </html>
