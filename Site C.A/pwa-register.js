@@ -153,6 +153,13 @@
     return;
   }
 
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js', {
@@ -160,7 +167,6 @@
         updateViaCache: 'none'
       });
 
-      let reloading = false;
       registration.addEventListener('updatefound', () => {
         const newWorker = registration.installing;
         if (!newWorker) return;
@@ -169,12 +175,6 @@
             newWorker.postMessage({ type: 'SKIP_WAITING' });
           }
         });
-      });
-
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloading) return;
-        reloading = true;
-        window.location.reload();
       });
 
       const checkForUpdate = async () => {
