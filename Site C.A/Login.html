@@ -103,6 +103,7 @@
                     <div class="forgot-pass">
                         <a id="forgotPasswordLink" href="#" onclick="switchView('forgot'); return false;">Mot de passe oublié ?</a>
                     </div>
+                    <p id="loginInlineError" class="login-inline-error" role="alert" aria-live="polite" hidden></p>
                     <button type="submit" class="btn-submit">Se connecter</button>
                 </form>
 
@@ -161,7 +162,6 @@
                     <div class="input-group">
                         <label for="signupPhone">Numéro de téléphone</label>
                         <div class="signup-phone-control">
-                            <span id="signupPhoneFlag" class="signup-phone-flag" aria-hidden="true">🇭🇹</span>
                             <div class="signup-phone-country-picker">
                                 <button id="signupPhoneCountryToggle" class="signup-phone-country-toggle" type="button"
                                     aria-label="Pays et indicatif" aria-haspopup="listbox" aria-expanded="false"
@@ -209,21 +209,19 @@
                         <p id="signupPasswordError" class="signup-password-error" role="alert" hidden>Les mots de passe ne correspondent pas.</p>
                     </div>
                     <div class="input-group signup-course-group">
-                        <label for="signupCourse">Formation choisie</label>
-                        <div class="input-field-wrapper">
-                            <select id="signupCourse" required>
-                                <option value="" selected disabled>Choisissez une formation</option>
-                                <option value="bureautique">Informatique Bureautique</option>
-                                <option value="photographie">Photographie</option>
-                                <option value="design">Design Graphic</option>
-                                <option value="videographie">Vidéographie</option>
-                                <option value="montage">Montage Vidéo</option>
-                                <option value="quickbooks">QuickBooks</option>
-                                <option value="surveillance">Surveillance</option>
-                                <option value="reseaux">Réseaux informatiques</option>
-                                <option value="depannage-ordinateur">Dépannage d'ordinateur</option>
-                            </select>
-                        </div>
+                        <fieldset class="signup-course-picker" aria-describedby="signupCoursesError">
+                            <legend>Formation choisie</legend>
+                            <div class="signup-course-options">
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="bureautique"><span>Informatique Bureautique</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="photographie"><span>Photographie</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="design"><span>Design Graphic</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="videographie"><span>Vidéographie</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="montage"><span>Montage Vidéo</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="quickbooks"><span>QuickBooks</span></label>
+                                <label class="signup-course-option"><input type="checkbox" name="signupCourses" value="surveillance"><span>Surveillance</span></label>
+                            </div>
+                            <p id="signupCoursesError" class="signup-courses-error" role="alert" hidden>Choisissez au moins une formation.</p>
+                        </fieldset>
                     </div>
                     <div id="signupCaptcha" class="signup-captcha" hidden>
                         <div id="signupCaptchaWidget"></div>
@@ -412,8 +410,10 @@
        let signupCaptchaScriptProvider = '';
        let signupCaptchaLoading = false;
        let signupRegistrationOpen = true;
+       let signupAvailabilityCheck = null;
        let authToastHideTimer = null;
        let authToastCountdownTimer = null;
+       let loginInlineCountdownTimer = null;
 
        function hideAuthToast() {
            const toast = document.getElementById('authToast');
@@ -460,14 +460,19 @@
            authToastHideTimer = window.setTimeout(hideAuthToast, options.duration || 5500);
        }
 
-       function showAuthFailure(response, data, fallbackMessage) {
+       function showAuthFailure(response, data, fallbackMessage, inlineLogin = false) {
            const retryAfterSeconds = Number(data?.retryAfterSeconds)
                || Number(response.headers.get('Retry-After'))
                || 0;
-           showAuthToast(data?.message || fallbackMessage, {
-               tone: response.status === 423 || response.status === 429 ? 'warning' : 'error',
-               retryAfterSeconds
-           });
+           const message = data?.message || fallbackMessage;
+           if (inlineLogin) {
+               showLoginInlineError(message, retryAfterSeconds);
+           } else {
+               showAuthToast(message, {
+                   tone: response.status === 423 || response.status === 429 ? 'warning' : 'error',
+                   retryAfterSeconds
+               });
+           }
            if (data?.suggestPasswordReset === true) {
                const forgotLink = document.getElementById('forgotPasswordLink');
                if (forgotLink) {
@@ -476,6 +481,46 @@
                    window.setTimeout(() => forgotLink.classList.remove('is-suggested'), 12000);
                }
            }
+       }
+
+       function clearLoginInlineError() {
+           window.clearInterval(loginInlineCountdownTimer);
+           loginInlineCountdownTimer = null;
+           const error = document.getElementById('loginInlineError');
+           if (error) {
+               error.textContent = '';
+               error.hidden = true;
+           }
+       }
+
+       function showLoginInlineError(message, retryAfterSeconds = 0) {
+           const error = document.getElementById('loginInlineError');
+           if (!error) return;
+           clearLoginInlineError();
+           const baseMessage = String(message || 'Impossible de se connecter.');
+           const deadline = Date.now() + Math.max(0, Number(retryAfterSeconds) || 0) * 1000;
+           const updateMessage = () => {
+               const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+               if (!secondsLeft) {
+                   error.textContent = baseMessage;
+                   window.clearInterval(loginInlineCountdownTimer);
+                   loginInlineCountdownTimer = null;
+                   return;
+               }
+               const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
+               const seconds = String(secondsLeft % 60).padStart(2, '0');
+               error.textContent = `${baseMessage} (${minutes}:${seconds})`;
+           };
+           error.hidden = false;
+           updateMessage();
+           if (Number(retryAfterSeconds) > 0) {
+               loginInlineCountdownTimer = window.setInterval(updateMessage, 1000);
+           }
+       }
+
+       function getSelectedSignupCourses() {
+           return Array.from(document.querySelectorAll('input[name="signupCourses"]:checked'))
+               .map((input) => input.value);
        }
 
        function updateSignupSubmitState() {
@@ -684,7 +729,6 @@
 
        function initializeSignupPhoneField() {
            const phone = document.getElementById('signupPhone');
-           const flag = document.getElementById('signupPhoneFlag');
            const countryLabel = document.getElementById('signupPhoneCountryLabel');
            const countryPicker = document.querySelector('.signup-phone-country-picker');
            const countryToggle = document.getElementById('signupPhoneCountryToggle');
@@ -695,7 +739,6 @@
 
            const updateSelectedCountry = () => {
                const country = getSignupPhoneCountry();
-               flag.textContent = signupPhoneRegionFlag(country.iso);
                countryLabel.textContent = `${country.iso} ${country.callingCode}`;
                countryToggle.setAttribute('aria-label', `${country.name}, ${country.iso}, indicatif ${country.callingCode}`);
                phone.maxLength = country.maxDigits;
@@ -905,7 +948,10 @@
 
        ['loginEmail', 'loginPassword'].forEach((inputId) => {
            const input = document.getElementById(inputId);
-           if (input) input.addEventListener('input', clearSingleSessionNotice);
+           if (input) input.addEventListener('input', () => {
+               clearSingleSessionNotice();
+               clearLoginInlineError();
+           });
        });
 
        function getPendingCourseAccess() {
@@ -985,6 +1031,7 @@
             const certificateProfileForm = document.getElementById('certificateProfileForm');
             const loginSessionNotice = document.getElementById('loginSessionNotice');
             if (viewType !== 'login' && loginSessionNotice) loginSessionNotice.hidden = true;
+            if (viewType !== 'login') clearLoginInlineError();
             if (authWrapper) authWrapper.classList.toggle('signup-layout', viewType === 'signup');
             const authPanel = document.querySelector('.auth-panel');
             if (authPanel) authPanel.dataset.view = viewType;
@@ -1010,13 +1057,21 @@
             else if (viewType === 'profile' && profileView) profileView.classList.add('active');
             else if (viewType === 'accessConfirmation' && accessConfirmationForm) accessConfirmationForm.classList.add('active');
             else if (viewType === 'certificateProfile' && certificateProfileForm) certificateProfileForm.classList.add('active');
-            if (viewType === 'signup') loadSignupCaptcha();
+            if (viewType === 'signup') {
+                loadSignupCaptcha();
+                if (typeof window.__caCheckSignupAvailability === 'function') {
+                    window.__caCheckSignupAvailability();
+                }
+            }
             if (viewType === 'login' || viewType === 'signup') renderGoogleSignInButton();
         }
 
         async function handleLoginOrSignup(event, endpoint) {
             event.preventDefault();
-            if (endpoint === 'login') document.getElementById('loginSessionNotice').hidden = true;
+            if (endpoint === 'login') {
+                document.getElementById('loginSessionNotice').hidden = true;
+                clearLoginInlineError();
+            }
             if (endpoint === 'signup') {
                 signupPhoneValidationRequested = true;
                 const phone = document.getElementById('signupPhone');
@@ -1024,6 +1079,14 @@
                     phone.reportValidity();
                     return;
                 }
+                const selectedCourses = getSelectedSignupCourses();
+                if (!selectedCourses.length) {
+                    const coursesError = document.getElementById('signupCoursesError');
+                    coursesError.hidden = false;
+                    document.querySelector('input[name="signupCourses"]')?.focus();
+                    return;
+                }
+                document.getElementById('signupCoursesError').hidden = true;
                 const consent = document.getElementById('signupConsent');
                 if (!validateSignupPasswordConfirmation()) {
                     document.getElementById('signupPasswordConfirm').reportValidity();
@@ -1044,6 +1107,7 @@
             const email = document.getElementById(endpoint === 'signup' ? 'signupEmail' : 'loginEmail').value;
             const password = document.getElementById(endpoint === 'signup' ? 'signupPassword' : 'loginPassword').value;
             const registrationDetails = endpoint === 'signup' ? {
+                registeredCourses: getSelectedSignupCourses(),
                 phone: (() => {
                     const country = getSignupPhoneCountry();
                     const digits = document.getElementById('signupPhone').value;
@@ -1052,7 +1116,7 @@
                     return `${country.callingCode}${normalizedDigits}`;
                 })(),
                 location: document.getElementById('signupLocation').value.trim(),
-                registeredCourse: document.getElementById('signupCourse').value
+                registeredCourse: getSelectedSignupCourses()[0]
             } : {};
 
             try {
@@ -1078,13 +1142,14 @@
                 } else if (response.ok && data.success && data.challengeId) {
                     showAccessConfirmation(data.challengeId, data.message);
                 } else {
-                    showAuthFailure(response, data, 'Une erreur est survenue.');
+                    showAuthFailure(response, data, 'Une erreur est survenue.', endpoint === 'login');
                 }
 
             } catch (error) {
                 console.error('Erreur de connexion:', error);
                 if (endpoint === 'signup') resetSignupCaptcha();
-                showAuthToast('Échec de la connexion au serveur.');
+                if (endpoint === 'login') showLoginInlineError('Échec de la connexion au serveur.');
+                else showAuthToast('Échec de la connexion au serveur.');
             }
         }
 
@@ -1121,12 +1186,13 @@
                 } else if (res.ok && data.success && data.challengeId) {
                     showAccessConfirmation(data.challengeId, data.message);
                 } else {
-                    showAuthFailure(res, data, 'Erreur lors de la connexion Google.');
+                    showAuthFailure(res, data, 'Erreur lors de la connexion Google.', !isSignup);
                 }
             } catch (error) {
                 console.error('Erreur Google Login:', error);
                 if (isSignup) resetSignupCaptcha();
-                showAuthToast('Impossible de se connecter avec Google.');
+                if (isSignup) showAuthToast('Impossible de se connecter avec Google.');
+                else showLoginInlineError('Impossible de se connecter avec Google.');
             }
         }
 
@@ -1343,9 +1409,18 @@
             const signupPasswordConfirm = document.getElementById('signupPasswordConfirm');
             const signupConsent = document.getElementById('signupConsent');
             const signupSubmitButton = document.getElementById('signupSubmitButton');
+            const signupCoursesError = document.getElementById('signupCoursesError');
             signupPassword.addEventListener('input', validateSignupPasswordConfirmation);
             signupPasswordConfirm.addEventListener('input', validateSignupPasswordConfirmation);
             signupPassword.addEventListener('input', updateSignupPasswordStrength);
+            document.querySelectorAll('input[name="signupCourses"]').forEach((input) => {
+                input.addEventListener('change', () => {
+                    input.closest('.signup-course-option').classList.toggle('is-selected', input.checked);
+                    if (getSelectedSignupCourses().length) {
+                        signupCoursesError.hidden = true;
+                    }
+                });
+            });
             updateSignupPasswordStrength();
             signupConsent.addEventListener('change', updateSignupSubmitState);
             updateSignupSubmitState();
@@ -1381,7 +1456,12 @@
                     updateSignupSubmitState();
                 }
             };
-            updateSignupAvailability();
+            window.__caCheckSignupAvailability = () => {
+                if (!signupAvailabilityCheck) {
+                    signupAvailabilityCheck = updateSignupAvailability();
+                }
+                return signupAvailabilityCheck;
+            };
 
             if (window.location.protocol === 'file:') {
                 document.querySelector('.divider').hidden = true;
