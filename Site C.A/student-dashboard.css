@@ -271,13 +271,14 @@ body.sd-open .sd-drawer {
 
 .sd-avatar {
     display: grid;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
     flex: none;
     place-items: center;
+    border: 2px solid #dbeafe;
     border-radius: 50%;
-    background: var(--sd-orange);
-    color: #000641;
+    background: #000641;
+    color: #ffffff;
     font-size: 17px;
     font-weight: 800;
 }
