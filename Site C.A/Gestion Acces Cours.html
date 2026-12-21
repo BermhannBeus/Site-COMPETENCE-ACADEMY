@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="ca-global-loading-active">
 <head>
     <meta name="theme-color" content="#dbeafe">
     <link rel="manifest" href="./manifest.webmanifest?v=5">
@@ -326,8 +326,15 @@
     <link rel="stylesheet" href="./pwa-ui.css?v=5">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
+    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body>
+    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Chargement en cours</span>
+    </div>
     <div id="adminApp" class="admin-app is-unauthenticated">
         <aside id="adminSidebar" class="admin-sidebar" aria-label="Navigation principale">
             <div class="sidebar-brand">
@@ -724,7 +731,6 @@
         <section class="panel" aria-labelledby="studentResultsTitle">
             <div class="section-heading"><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><h2 id="studentResultsTitle">Résultats des étudiants</h2></div>
             <form id="resultForm">
-                <input id="resultId" type="hidden">
                 <div class="field-grid">
                     <div><label for="resultName">Nom de l’étudiant</label><input id="resultName" maxlength="100" required></div>
                     <div><label for="resultEmail">E-mail</label><input id="resultEmail" type="email" required></div>
@@ -750,14 +756,10 @@
                 <label style="display:flex;align-items:center;gap:9px;margin-top:18px;"><input id="resultValidated" type="checkbox" style="width:20px;min-height:20px;"> Valider le bulletin et générer un nouveau code d’accès</label>
                 <div class="actions">
                     <button class="primary" type="submit"><i class="fa-solid fa-floppy-disk"></i> Enregistrer le bulletin</button>
-                    <button id="cancelResultEdit" class="secondary" type="button" hidden>Annuler la modification</button>
                 </div>
             </form>
             <div id="resultNotice" class="notice" role="status" hidden></div>
             <div id="resultIssued" class="issued-code" hidden></div>
-            <h3 style="margin-top:24px;">Bulletins enregistrés</h3>
-            <div class="actions"><button id="refreshResults" class="secondary" type="button"><i class="fa-solid fa-rotate"></i> Actualiser les bulletins</button></div>
-            <div id="resultList" class="access-list" aria-live="polite"></div>
         </section>
         </div>
 
@@ -1100,7 +1102,6 @@
         const resultModules = document.getElementById('resultModules');
         const resultNotice = document.getElementById('resultNotice');
         const resultIssued = document.getElementById('resultIssued');
-        const resultList = document.getElementById('resultList');
         const coursePriceForm = document.getElementById('coursePriceForm');
         const coursePriceCourseInput = document.getElementById('coursePriceCourse');
         const coursePriceAmountInput = document.getElementById('coursePriceAmount');
@@ -1715,7 +1716,7 @@
             adminTabsContainer.hidden = false;
             adminLogoutButton.hidden = false;
             activateAdminTab(adminTabs[0], false);
-            await Promise.allSettled([loadResults(), loadAccounts()]);
+            await Promise.allSettled([loadAccounts()]);
             return true;
         }
 
@@ -3286,41 +3287,6 @@
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        async function generateAndDeliverCertificate(result, button) {
-            button.disabled = true;
-            resultNotice.hidden = true;
-            let certificate;
-            let downloaded = false;
-            try {
-                const data = await adminRequest(`/admin/results/${encodeURIComponent(result.id)}/certificate`, {
-                    method: 'POST',
-                    body: JSON.stringify({})
-                });
-                certificate = data.certificate;
-                await adminDownloadFile(
-                    `/admin/certificates/${encodeURIComponent(certificate.id)}/download`,
-                    `Certificat-${certificate.certificateNumber}.pdf`
-                );
-                downloaded = true;
-                const delivery = await adminRequest(`/admin/certificates/${encodeURIComponent(certificate.id)}/send-email`, {
-                    method: 'POST',
-                    body: JSON.stringify({})
-                });
-                showNotice(resultNotice, `${data.message} ${delivery.message}`, false);
-                await loadResults();
-            } catch (error) {
-                showNotice(
-                    resultNotice,
-                    downloaded
-                        ? `Le PDF a été téléchargé, mais l’envoi par e-mail a échoué : ${error.message}`
-                        : error.message,
-                    true
-                );
-            } finally {
-                button.disabled = false;
-            }
-        }
-
         function renderAccounts(accounts) {
             accountList.replaceChildren();
             if (!accounts.length) {
@@ -3567,98 +3533,8 @@
             resultModules.appendChild(row);
         }
 
-        async function loadResults() {
-            resultList.replaceChildren();
-            try {
-                const firstPage = await adminRequest('/admin/results?limit=100&page=1', { method: 'GET' });
-                const allResults = firstPage.results.slice();
-                for (let page = 2; page <= firstPage.pages; page += 1) {
-                    const nextPage = await adminRequest('/admin/results?limit=100&page=' + page, { method: 'GET' });
-                    allResults.push(...nextPage.results);
-                }
-                if (!allResults.length) {
-                    const empty = document.createElement('p');
-                    empty.className = 'quiz-empty';
-                    empty.textContent = 'Aucun bulletin enregistre.';
-                    resultList.appendChild(empty);
-                    return;
-                }
-                allResults.forEach(function(result) {
-                    const card = document.createElement('article');
-                    card.className = 'result-record';
-                    const heading = document.createElement('strong');
-                    heading.textContent = result.nom + ' - ' + result.filiere;
-                    const details = document.createElement('p');
-                    details.className = 'muted';
-                    details.textContent = result.email + ' | ' + result.telephone + ' | ' + result.statut + ' | Moyenne ' + result.moyenne + '/10';
-                    if (result.certificate) {
-                        const certificateStatus = document.createElement('p');
-                        certificateStatus.className = 'muted';
-                        certificateStatus.textContent = `Certificat délivré : ${result.certificate.certificateNumber}`;
-                        card.append(heading, details, certificateStatus);
-                    } else {
-                        card.append(heading, details);
-                    }
-                    const actions = document.createElement('div');
-                    actions.className = 'access-actions';
-                    const edit = document.createElement('button');
-                    edit.type = 'button';
-                    edit.className = 'secondary';
-                    edit.textContent = 'Modifier';
-                    edit.disabled = Boolean(result.certificate);
-                    edit.addEventListener('click', function() {
-                        resultIssued.hidden = true;
-                        document.getElementById('resultId').value = result.id;
-                        document.getElementById('resultName').value = result.nom;
-                        document.getElementById('resultEmail').value = result.email;
-                        document.getElementById('resultPhone').value = result.telephone;
-                        document.getElementById('resultFormation').value = result.formation;
-                        document.getElementById('resultValidated').checked = result.validated;
-                        resultModules.replaceChildren();
-                        result.modulesRaw.forEach(function(module) { addResultModule(module.name, module.score); });
-                        document.getElementById('cancelResultEdit').hidden = false;
-                        resultForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                    });
-                    actions.appendChild(edit);
-                    const certificateButton = document.createElement('button');
-                    certificateButton.type = 'button';
-                    certificateButton.className = 'primary';
-                    certificateButton.textContent = result.certificate ? 'Télécharger et renvoyer le certificat' : 'Générer et délivrer le certificat';
-                    certificateButton.addEventListener('click', function() {
-                        generateAndDeliverCertificate(result, certificateButton);
-                    });
-                    actions.appendChild(certificateButton);
-                    const remove = document.createElement('button');
-                    remove.type = 'button';
-                    remove.className = 'danger';
-                    remove.textContent = 'Supprimer';
-                    remove.disabled = Boolean(result.certificate);
-                    remove.addEventListener('click', async function() {
-                        const confirmed = await confirmAdminAction({
-                            title: 'Supprimer le bulletin ?',
-                            message: `Supprimer le bulletin de ${result.nom} ?`,
-                            confirmLabel: 'Supprimer'
-                        });
-                        if (!confirmed) return;
-                        try {
-                            await adminRequest('/admin/results/' + encodeURIComponent(result.id), { method: 'DELETE' });
-                            await loadResults();
-                        } catch (error) {
-                            showNotice(resultNotice, error.message, true);
-                        }
-                    });
-                    actions.appendChild(remove);
-                    card.append(actions);
-                    resultList.appendChild(card);
-                });
-            } catch (error) {
-                showNotice(resultNotice, error.message, true);
-            }
-        }
-
         async function saveStudentResult(event) {
             event.preventDefault();
-            const id = document.getElementById('resultId').value;
             const payload = {
                 name: document.getElementById('resultName').value.trim(),
                 email: document.getElementById('resultEmail').value.trim(),
@@ -3675,8 +3551,8 @@
             resultNotice.hidden = true;
             resultIssued.hidden = true;
             try {
-                const data = await adminRequest(id ? '/admin/results/' + encodeURIComponent(id) : '/admin/results', {
-                    method: id ? 'PUT' : 'POST',
+                const data = await adminRequest('/admin/results', {
+                    method: 'POST',
                     body: JSON.stringify(payload)
                 });
                 showNotice(resultNotice, data.message, false);
@@ -3724,11 +3600,8 @@
                     resultIssued.hidden = false;
                 }
                 resultForm.reset();
-                document.getElementById('resultId').value = '';
                 resultModules.replaceChildren();
                 addResultModule();
-                document.getElementById('cancelResultEdit').hidden = true;
-                await loadResults();
             } catch (error) {
                 showNotice(resultNotice, error.message, true);
             }
@@ -4906,15 +4779,6 @@
         });
         document.getElementById('addResultModule').addEventListener('click', function() { addResultModule(); });
         resultForm.addEventListener('submit', saveStudentResult);
-        document.getElementById('refreshResults').addEventListener('click', loadResults);
-        document.getElementById('cancelResultEdit').addEventListener('click', function() {
-            resultForm.reset();
-            document.getElementById('resultId').value = '';
-            resultModules.replaceChildren();
-            addResultModule();
-            this.hidden = true;
-            resultIssued.hidden = true;
-        });
         addResultModule();
         document.getElementById('quizBankStatusButton').addEventListener('click', refreshQuizBankStatus);
         document.getElementById('certificatesTab').addEventListener('click', loadAdminCertificates);
@@ -5041,5 +4905,6 @@
             if (!opened) restoreAdminSession();
         });
     </script>
+    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
