@@ -197,8 +197,18 @@
             background: var(--academy-blue);
         }
         .sidebar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-        .admin-sidebar .logo { flex: 0 0 56px; width: 56px; height: 56px; }
-        .admin-sidebar .logo img { width: 52px; height: 52px; }
+        .admin-sidebar .logo {
+            width: clamp(48px, 4.7vw, 60px);
+            height: clamp(48px, 4.7vw, 60px);
+            aspect-ratio: 1 / 1;
+            flex: 0 0 auto;
+        }
+        .admin-sidebar .logo img {
+            display: block;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
         .admin-sidebar .brand-copy { flex: 1 1 auto; }
         .admin-sidebar .brand-title { font-size: .82rem; letter-spacing: .03em; }
         .admin-sidebar .brand-caption { margin-top: 3px; font-size: .72rem; }
