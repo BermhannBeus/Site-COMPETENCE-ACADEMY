@@ -86,8 +86,73 @@
         }
     </script>
     <link rel="stylesheet" href="style.css?v=20261220-ico-pwa">
-    <link rel="stylesheet" href="pdf-viewer.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .courses-section .course-card a[data-course-syllabus] {
+            display: flex;
+            width: 100%;
+            min-height: 48px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: auto;
+            padding: 12px 15px;
+            border: 1px solid #000641;
+            border-radius: 10px;
+            background: #000641;
+            color: #fff;
+            font: inherit;
+            font-size: .88rem;
+            font-weight: 800;
+            text-align: left;
+            text-decoration: none;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+        }
+
+        .courses-section .course-card a[data-course-syllabus] > span[aria-hidden="true"] {
+            color: #ff6e00;
+            font-size: 1.25rem;
+            line-height: 1;
+            transition: transform .2s ease;
+        }
+
+        .courses-section .course-card a[data-course-syllabus]:hover,
+        .courses-section .course-card a[data-course-syllabus]:focus-visible {
+            border-color: #0056b3;
+            background: #0056b3;
+            box-shadow: 0 8px 18px rgba(0, 86, 179, .24);
+            transform: translateY(-1px);
+        }
+
+        .courses-section .course-card a[data-course-syllabus]:hover > span[aria-hidden="true"],
+        .courses-section .course-card a[data-course-syllabus]:focus-visible > span[aria-hidden="true"] {
+            transform: translateX(3px);
+        }
+
+        .courses-section .course-card a[data-course-syllabus]:focus-visible {
+            outline: 3px solid rgba(255, 110, 0, .55);
+            outline-offset: 3px;
+        }
+
+        .courses-section .course-card a[data-course-syllabus][aria-disabled="true"] {
+            border-color: #667085;
+            background: #667085;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: .8;
+            pointer-events: none;
+            transform: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .courses-section .course-card a[data-course-syllabus],
+            .courses-section .course-card a[data-course-syllabus] > span[aria-hidden="true"] {
+                transition: none;
+            }
+        }
+    </style>
 
     <script>
         try {
@@ -598,8 +663,7 @@
                     <h3>Informatique</h3>
                     <p>Maîtrisez les outils numériques et les fondamentaux de l’informatique.</p>
                 </div>
-                <button type="button" data-course-syllabus="bureautique"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="bureautique" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -610,8 +674,7 @@
                     <h3>Infographie</h3>
                     <p>Concevez des visuels professionnels et développez votre créativité graphique.</p>
                 </div>
-                <button type="button" data-course-syllabus="design"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="design" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -622,8 +685,7 @@
                     <h3>Photographie</h3>
                     <p>Maîtrisez la lumière, le cadrage et la composition d’images de qualité.</p>
                 </div>
-                <button type="button" data-course-syllabus="photographie"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="photographie" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -634,8 +696,7 @@
                     <h3>Vidéographie</h3>
                     <p>Réalisez des vidéos soignées grâce aux techniques essentielles de tournage.</p>
                 </div>
-                <button type="button" data-course-syllabus="videographie"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="videographie" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -646,8 +707,7 @@
                     <h3>Montage Vidéo</h3>
                     <p>Assemblez vos séquences et donnez du rythme à vos projets vidéo.</p>
                 </div>
-                <button type="button" data-course-syllabus="montage"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="montage" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -658,8 +718,7 @@
                     <h3>QuickBooks</h3>
                     <p>Organisez les opérations comptables et le suivi financier avec QuickBooks.</p>
                 </div>
-                <button type="button" data-course-syllabus="quickbooks"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="quickbooks" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -670,8 +729,7 @@
                     <h3>Caméra de surveillance</h3>
                     <p>Installez et configurez les éléments d’un système de vidéosurveillance.</p>
                 </div>
-                <button type="button" data-course-syllabus="surveillance"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="surveillance" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -682,8 +740,7 @@
                     <h3>Réseaux</h3>
                     <p>Apprenez à installer, configurer et maintenir des réseaux informatiques.</p>
                 </div>
-                <button type="button" data-course-syllabus="reseaux"><span class="syllabus-button-label">Voir le
-                        syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="reseaux" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
 
             <article class="card course-card">
@@ -694,8 +751,7 @@
                     <h3>Dépannage d'ordinateur</h3>
                     <p>Diagnostiquez les pannes courantes et maîtrisez les réparations de base.</p>
                 </div>
-                <button type="button" data-course-syllabus="depannage-ordinateur"><span
-                        class="syllabus-button-label">Voir le syllabus</span> <span aria-hidden="true">→</span></button>
+                <a data-course-syllabus="depannage-ordinateur" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
             </article>
         </div>
 
@@ -1140,7 +1196,6 @@
             <p class="footer-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arcahaie, Haïti</p>
         </div>
     </footer>
-    <script src="pdf-viewer.js"></script>
     <script>
         const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
             ? 'http://localhost:5000/api'
@@ -1151,7 +1206,7 @@
                 'bureautique', 'design', 'photographie', 'videographie',
                 'montage', 'quickbooks', 'surveillance', 'reseaux', 'depannage-ordinateur'
             ]);
-            const buttons = Array.from(document.querySelectorAll('[data-course-syllabus]'));
+            const syllabusLinks = Array.from(document.querySelectorAll('[data-course-syllabus]'));
             let apiBase;
             try {
                 apiBase = new URL(API_BASE_URL);
@@ -1161,21 +1216,27 @@
                 }
             } catch (error) {
                 console.error('Configuration de l’API syllabus invalide.', error);
-                buttons.forEach(setSyllabusUnavailable);
+                syllabusLinks.forEach(setSyllabusUnavailable);
                 return;
             }
 
-            function setButton(button, label, state, url) {
-                const labelElement = button.querySelector('.syllabus-button-label');
+            function setSyllabusLink(link, label, state, url) {
+                const labelElement = link.querySelector('.syllabus-button-label');
                 if (labelElement) labelElement.textContent = label;
-                button.dataset.syllabusState = state;
-                button.dataset.syllabusUrl = url || '';
-                button.disabled = state === 'loading' || state === 'unavailable';
-                button.setAttribute('aria-label', label);
+                link.dataset.syllabusState = state;
+                link.dataset.syllabusUrl = url || '';
+                link.setAttribute('aria-label', label);
+                link.setAttribute('aria-disabled', String(state !== 'published'));
+                link.tabIndex = state === 'published' ? 0 : -1;
+                if (state === 'published') {
+                    link.href = url;
+                } else {
+                    link.removeAttribute('href');
+                }
             }
 
-            function setSyllabusUnavailable(button) {
-                setButton(button, 'Syllabus indisponible', 'unavailable', '');
+            function setSyllabusUnavailable(link) {
+                setSyllabusLink(link, 'Syllabus indisponible', 'unavailable', '');
             }
 
             function getTrustedDownloadUrl(courseId) {
@@ -1189,62 +1250,43 @@
                 return downloadUrl.href;
             }
 
-            buttons.forEach(function (button) {
-                setButton(button, 'Chargement du syllabus…', 'loading', '');
-                button.addEventListener('click', function () {
-                    if (button.dataset.syllabusState === 'published') {
-                        try {
-                            const url = new URL(button.dataset.syllabusUrl);
-                            const expectedUrl = getTrustedDownloadUrl(button.dataset.courseSyllabus);
-                            if (url.href !== expectedUrl || url.origin !== apiBase.origin
-                                || !['https:', 'http:'].includes(url.protocol)) {
-                                throw new Error('URL du syllabus refusée.');
-                            }
-                            if (typeof window.openPdf !== 'function') {
-                                throw new Error('Le lecteur PDF n’est pas disponible.');
-                            }
-                            window.openPdf(url.href, button.dataset.courseSyllabus)
-                                .catch((openError) => console.error('Échec du chargement du syllabus.', openError));
-                        } catch (error) {
-                            console.error('Impossible d’ouvrir le syllabus publié.', error);
-                        }
-                    }
-                });
+            syllabusLinks.forEach(function (link) {
+                setSyllabusLink(link, 'Chargement du syllabus…', 'loading', '');
             });
 
             const listUrl = new URL(`${apiBase.pathname.replace(/\/+$/, '')}/syllabi`, apiBase.origin);
             fetch(listUrl.href, { method: 'GET', cache: 'no-store', credentials: 'omit' })
                 .then(function (response) {
                     if (!response.ok) {
-                        buttons.forEach(setSyllabusUnavailable);
+                        syllabusLinks.forEach(setSyllabusUnavailable);
                         return null;
                     }
                     return response.json();
                 })
                 .then(function (data) {
                     if (!data || data.success !== true || !Array.isArray(data.syllabi)) {
-                        buttons.forEach(setSyllabusUnavailable);
+                        syllabusLinks.forEach(setSyllabusUnavailable);
                         return;
                     }
                     const publishedCourses = new Set(data.syllabi
                         .map((syllabus) => syllabus && syllabus.courseId)
                         .filter((courseId) => allowedCourseIds.has(courseId)));
-                    buttons.forEach(function (button) {
-                        const courseId = button.dataset.courseSyllabus;
+                    syllabusLinks.forEach(function (link) {
+                        const courseId = link.dataset.courseSyllabus;
                         if (!allowedCourseIds.has(courseId)) {
-                            setSyllabusUnavailable(button);
+                            setSyllabusUnavailable(link);
                         } else if (publishedCourses.has(courseId)) {
-                            setButton(button, 'Voir le syllabus', 'published', getTrustedDownloadUrl(courseId));
+                            setSyllabusLink(link, 'Voir le syllabus', 'published', getTrustedDownloadUrl(courseId));
                         } else {
-                            setSyllabusUnavailable(button);
+                            setSyllabusUnavailable(link);
                         }
                     });
                 })
                 .catch(function () {
-                    buttons.forEach(setSyllabusUnavailable);
+                    syllabusLinks.forEach(setSyllabusUnavailable);
                 });
         })();
     </script>
 </body>
-</html>
 
+</html>
