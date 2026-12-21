@@ -288,17 +288,11 @@
       return;
     }
 
-    const connection = navigator.connection;
-    const navigation = performance.getEntriesByType('navigation')[0];
-    const domContentLoadedMs = navigation?.domContentLoadedEventEnd || performance.now() - startedAt;
-    const fastNetwork = connection?.effectiveType === '4g'
-      || (Number.isFinite(connection?.rtt) && connection.rtt > 0 && connection.rtt < 120)
-      || domContentLoadedMs < 400;
-    const targetDuration = fastNetwork ? 2000 : 3000;
+    const targetDuration = 1500;
     const elapsed = performance.now() - startedAt;
     const fadeDuration = reducedMotion ? 0 : 280;
     const targetDelay = Math.max(0, targetDuration - elapsed - fadeDuration);
-    const safetyDelay = Math.max(0, 3200 - elapsed - fadeDuration);
+    const safetyDelay = Math.max(0, 2000 - elapsed);
     splashTimer = window.setTimeout(finishSplash, Math.min(targetDelay, safetyDelay));
   }
 
@@ -355,7 +349,10 @@
   window.addEventListener('DOMContentLoaded', initializeSplash, { once: true });
   if (document.readyState !== 'loading') initializeSplash();
   scheduleBanner();
-  window.setTimeout(hideSplashImmediately, Math.max(0, 3200 - (performance.now() - startedAt) - 280));
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) hideSplashImmediately();
+  });
+  window.setTimeout(hideSplashImmediately, Math.max(0, 2000 - (performance.now() - startedAt)));
 
   if (window.__deferredInstall) {
     deferredInstall = window.__deferredInstall;
