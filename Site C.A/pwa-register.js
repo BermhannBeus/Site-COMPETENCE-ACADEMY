@@ -87,7 +87,7 @@
     connectionDialog.querySelector('[data-ca-connection-close]').addEventListener('click', () => {
       connectionDialog.close();
     });
-    connectionDialog.querySelector('[data-ca-connection-retry]').addEventListener('click', async (event) => {
+    connectionDialog.querySelector('[data-ca-connection-retry]').addEventListener('click', (event) => {
       const button = event.currentTarget;
       button.disabled = true;
       button.textContent = 'Vérification…';
@@ -99,7 +99,9 @@
           return;
         }
         if (pendingNavigation) {
-          await checkNavigation(pendingNavigation);
+          const target = pendingNavigation;
+          connectionDialog.close();
+          window.location.assign(target);
           return;
         }
         connectionDialog.close();
@@ -121,50 +123,28 @@
     dialog.querySelector('[data-ca-connection-retry]').focus({ preventScroll: true });
   }
 
-  async function checkNavigation(target) {
-    const url = new URL(target, window.location.href);
+  function showOfflineDialog() {
     if (!navigator.onLine) {
-      pendingNavigation = url.href;
-      showConnectionInterruptedDialog();
-      return;
-    }
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-    try {
-      const response = await fetch(url.href, {
-        method: 'HEAD',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal
-      });
-      if (response.status >= 500) throw new Error('Navigation check failed');
-      window.location.assign(url.href);
-    } catch (error) {
-      pendingNavigation = url.href;
-      showConnectionInterruptedDialog();
-    } finally {
-      window.clearTimeout(timeoutId);
+      showConnectionInterruptedDialog(() => window.location.reload());
     }
   }
 
-  document.addEventListener('click', (event) => {
-    if (!event.isTrusted || event.defaultPrevented
-      || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const link = event.target.closest('a[href]');
-    if (!link || link.hasAttribute('download') || (link.target && link.target !== '_self')) return;
+  window.addEventListener('offline', showOfflineDialog);
+  if (!navigator.onLine) showOfflineDialog();
 
-    const url = new URL(link.href, window.location.href);
-    if (url.origin !== window.location.origin || url.protocol !== 'http:' && url.protocol !== 'https:') return;
-    const path = url.pathname.toLowerCase().replace(/\/+$/, '');
-    if (!path || path === '/index' || path === '/index.html' || path.endsWith('/index.html')) return;
-    if (/\/api(?:\/|$)/i.test(url.pathname)) return;
-    const extension = path.match(/\.[^/]+$/)?.[0];
-    if (extension && !/\.html?$/.test(extension)) return;
-
-    event.preventDefault();
-    void checkNavigation(url.href);
-  });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type !== 'CA_NAVIGATION_NETWORK_FAILURE') return;
+      try {
+        const target = new URL(event.data.url, window.location.href);
+        if (target.origin !== window.location.origin) return;
+        pendingNavigation = target.href;
+        showConnectionInterruptedDialog();
+      } catch (error) {
+        console.error('Échec de lecture de la destination hors connexion.', error);
+      }
+    });
+  }
 
   window.showConnectionInterruptedDialog = showConnectionInterruptedDialog;
 
