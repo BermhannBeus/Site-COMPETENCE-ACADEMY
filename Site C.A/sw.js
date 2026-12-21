@@ -1,6 +1,6 @@
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE_NAME = `competence-academy-${VERSION}`;
-const NETWORK_TIMEOUT_MS = 15000;
+const NETWORK_TIMEOUT_MS = 10000;
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -88,6 +88,21 @@ async function navigationFallback(request) {
   });
 }
 
+async function notifyNavigationNetworkFailure(request) {
+  if (!request.clientId) return;
+  try {
+    const client = await self.clients.get(request.clientId);
+    if (client) {
+      client.postMessage({
+        type: 'CA_NAVIGATION_NETWORK_FAILURE',
+        url: request.url
+      });
+    }
+  } catch (error) {
+    console.warn('Unable to notify the page about a navigation network failure.', error);
+  }
+}
+
 async function fetchWithTimeout(request) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), NETWORK_TIMEOUT_MS);
@@ -111,6 +126,7 @@ async function networkFirstNavigation(request) {
     }
     return response;
   } catch (error) {
+    await notifyNavigationNetworkFailure(request);
     return await navigationFallback(request);
   }
 }
