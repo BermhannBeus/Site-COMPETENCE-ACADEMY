@@ -15,6 +15,7 @@
     "express": "^4.22.3",
     "express-rate-limit": "^8.7.0",
     "google-auth-library": "^11.1.0",
+    "helmet": "^9.0.0",
     "jsonwebtoken": "^9.0.3",
     "libphonenumber-js": "1.13.19",
     "mongoose": "^9.10.1",
