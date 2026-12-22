@@ -89,7 +89,7 @@
     window.__CA_CONFIG__ = window.__CA_CONFIG__ || {};
     window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
-        : 'https://site-competence-academy-backend.onrender.com/api';
+        : 'https://api.competenceacademyht.com/api';
     window.__CA_CONFIG__.coursePageInitialized = false;
     window.__CA_CONFIG__.courseSessionVerified = false;
     const COURSE_SESSION_TIMEOUT_MS = 15000;
@@ -173,6 +173,23 @@
         }
 
         throw lastError || new Error('Le serveur est temporairement indisponible.');
+    }
+
+    async function fetchCourseSessionWithRefresh(options) {
+        let response = await fetchBackendWithRetry(
+            `${window.__CA_CONFIG__.apiBaseUrl}/me`,
+            options
+        );
+        if (response.status !== 401) return response;
+        try {
+            await window.caRefreshStudentSession(window.__CA_CONFIG__.apiBaseUrl);
+        } catch (error) {
+            return response;
+        }
+        return fetchBackendWithRetry(
+            `${window.__CA_CONFIG__.apiBaseUrl}/me`,
+            options
+        );
     }
 
     function showCourseConnectionNotice(error) {
@@ -373,10 +390,12 @@
         const requestTimeoutId = window.setTimeout(() => requestController.abort(), COURSE_SESSION_TIMEOUT_MS);
         const token = getStudentSessionToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const sessionPromise = fetchBackendWithRetry(
-            `${window.__CA_CONFIG__.apiBaseUrl}/me`,
-            { credentials: 'include', headers, signal: requestController.signal, maxAttempts: 1 }
-        )
+        const sessionPromise = fetchCourseSessionWithRefresh({
+            credentials: 'include',
+            headers,
+            signal: requestController.signal,
+            maxAttempts: 1
+        })
         .then(async response => {
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
@@ -439,6 +458,7 @@
 </script>
 
 
+    <script src="/session-refresh.js"></script>
     <link rel="stylesheet" href="cours-en-ligne.css?v=20261220-dashboard-logo">
     <link rel="stylesheet" href="student-dashboard.css">
     <link rel="stylesheet" href="pdf-viewer.css">
@@ -1069,11 +1089,11 @@
     // ==========================================================================
     window.__CA_CONFIG__.courseApiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
-        : 'https://site-competence-academy-backend.onrender.com/api';
+        : 'https://api.competenceacademyht.com/api';
     window.COURSE_API_BASE_URL = window.__CA_CONFIG__.courseApiBaseUrl;
     window.COURSE_QUIZ_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5100'
-        : 'https://competence-academy-quiz.onrender.com';
+        : 'https://quiz.competenceacademyht.com';
     const courseProgress = { unlockedVideoIds: [], completedVideoIds: [] };
     const furthestWatchedByVideo = new Map();
     const watchSessionByVideo = new Map();
@@ -1667,7 +1687,7 @@
         const localHost = ['localhost', '127.0.0.1'].includes(apiUrl.hostname);
         const validOrigin = localHost
             ? ['http:', 'https:'].includes(apiUrl.protocol)
-            : apiUrl.origin === 'https://site-competence-academy-backend.onrender.com';
+            : apiUrl.origin === 'https://api.competenceacademyht.com';
         const basePath = apiUrl.pathname.replace(/\/+$/, '');
         if (!validOrigin || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash
             || !basePath.endsWith('/api')) {
@@ -2080,13 +2100,13 @@
 
 </script>
 
-<script defer src="https://site-competence-academy-backend.onrender.com/socket.io/socket.io.js"></script>
+<script defer src="https://api.competenceacademyht.com/socket.io/socket.io.js"></script>
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         window.__CA_CONFIG__.isLocalCoursePreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
         if (!window.__CA_CONFIG__.isLocalCoursePreview && window.location.protocol !== 'file:'
             && typeof window.io === 'function') {
-            courseSocket = window.io('https://site-competence-academy-backend.onrender.com', {
+            courseSocket = window.io('https://api.competenceacademyht.com', {
                 withCredentials: true
             });
 
