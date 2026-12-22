@@ -54,7 +54,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
 const ADMIN_JWT_SECRET = process.env.ADMIN_JWT_SECRET;
 const JWT_EXPIRES_IN = '1h';
 const ADMIN_JWT_EXPIRES_IN = '1h';
-const ADMIN_REFRESH_JWT_EXPIRES_IN = '7d';
+const ADMIN_REFRESH_JWT_EXPIRES_IN = '15d';
 const ADMIN_OTP_TTL_MS = 2 * 60 * 1000;
 const ADMIN_OTP_RESEND_INTERVAL_MS = ADMIN_OTP_TTL_MS;
 const ADMIN_OTP_MAX_ATTEMPTS = 5;
@@ -73,8 +73,8 @@ const PASSWORD_RESET_MAX_ATTEMPTS = 3;
 const PASSWORD_RESET_LOCKOUT_MS = 10 * 60 * 1000;
 const PASSWORD_RESET_CODE_TTL_MS = 15 * 60 * 1000;
 const ADMIN_BLOCKED_ACCOUNT_MESSAGE = "Votre compte est bloqué, demandez de l'assistance à l'accueil.";
-const SESSION_IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const SESSION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
+const STUDENT_REFRESH_LIFETIME_MS = 15 * 24 * 60 * 60 * 1000;
 const STUDENT_PRESENCE_RETENTION_DAYS = 180;
 
 const getCaptchaConfig = () => {
@@ -143,7 +143,7 @@ const verifyCaptchaToken = async (token, remoteIp) => {
 const MONGODB_URI = process.env.MONGODB_URI;
 const QUIZ_BACKEND_URL = String(process.env.QUIZ_BACKEND_URL
     || (process.env.NODE_ENV === 'production'
-        ? 'https://competence-academy-quiz.onrender.com'
+        ? 'https://quiz.competenceacademyht.com'
         : 'http://localhost:5100')).replace(/\/+$/, '');
 const FRONTEND_URLS = String(process.env.FRONTEND_URLS || process.env.FRONTEND_URL || '')
     .split(',')
@@ -157,8 +157,23 @@ const developmentOrigins = [
     'http://127.0.0.1:5000'
 ];
 const isDevelopmentHostname = (hostname) => /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(hostname);
-const canonicalFrontendOrigins = ['https://competenceacademy.netlify.app'];
-const productionOrigins = canonicalFrontendOrigins;
+const canonicalFrontendOrigins = [
+    'https://app.competenceacademyht.com',
+    'https://competenceacademyht.com',
+    'https://www.competenceacademyht.com',
+    'https://competenceacademy.netlify.app'
+];
+const configuredFrontendOrigins = FRONTEND_URLS
+    .map((url) => {
+        try {
+            const parsed = new URL(url);
+            return parsed.protocol === 'https:' ? parsed.origin : null;
+        } catch (error) {
+            return null;
+        }
+    })
+    .filter(Boolean);
+const productionOrigins = [...new Set([...canonicalFrontendOrigins, ...configuredFrontendOrigins])];
 const allowedOrigins = process.env.NODE_ENV === 'production'
     ? productionOrigins
     : [...new Set([...productionOrigins, ...developmentOrigins])];
@@ -187,20 +202,17 @@ io.use(async (socket, next) => {
             return next(new Error('Authentication required'));
         }
         const user = await User.findById(decoded.id)
-            .select('tokenVersion activeSessionId activeSessionExpiresAt activeSessionTokenExpiresAt');
+            .select('tokenVersion activeSessionId activeSessionExpiresAt');
         if (!user || decoded.tokenVersion !== user.tokenVersion
             || decoded.sessionId !== user.activeSessionId
             || !user.activeSessionExpiresAt
-            || user.activeSessionExpiresAt <= new Date()
-            || (user.activeSessionTokenExpiresAt && user.activeSessionTokenExpiresAt <= new Date())) {
+            || user.activeSessionExpiresAt <= new Date()) {
             return next(new Error('Authentication required'));
         }
         socket.data.userId = String(decoded.id);
         socket.data.sessionId = decoded.sessionId;
         socket.data.tokenVersion = decoded.tokenVersion;
         socket.data.sessionExpiresAt = user.activeSessionExpiresAt.getTime();
-        socket.data.sessionTokenExpiresAt = user.activeSessionTokenExpiresAt?.getTime()
-            || user.activeSessionExpiresAt.getTime();
         await socket.join(socket.data.userId);
         next();
     } catch (error) {
@@ -259,13 +271,30 @@ const setAuthCookie = (res, token) => {
     res.cookie('ca_token', token, {
         httpOnly: true,
         secure: isProduction,
-        sameSite: isProduction ? 'None' : 'Lax',
+        sameSite: 'Lax',
         maxAge: 60 * 60 * 1000,
+        path: '/'
+    });
+};
+const setStudentRefreshCookie = (res, token) => {
+    const isProduction = process.env.NODE_ENV === 'production';
+    res.cookie('ca_refresh_token', token, {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: 'Lax',
+        maxAge: STUDENT_REFRESH_LIFETIME_MS,
         path: '/'
     });
 };
 const clearAuthCookie = (res) => {
     res.clearCookie('ca_token', { path: '/' });
+};
+const clearStudentRefreshCookie = (res) => {
+    res.clearCookie('ca_refresh_token', { path: '/' });
+};
+const clearAuthCookies = (res) => {
+    clearAuthCookie(res);
+    clearStudentRefreshCookie(res);
 };
 const ACTIVE_SESSION_CONFLICT_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
 const hasActiveSession = (userId) => {
@@ -274,12 +303,7 @@ const hasActiveSession = (userId) => {
         _id: userId,
         activeSessionId: { $nin: [null, ''] },
         activeSessionExpiresAt: { $gt: now },
-        isLoggedIn: { $ne: false },
-        $or: [
-            { activeSessionTokenExpiresAt: { $gt: now } },
-            { activeSessionTokenExpiresAt: { $exists: false } },
-            { activeSessionTokenExpiresAt: null }
-        ]
+        isLoggedIn: { $ne: false }
     });
 };
 const respondWithBlockedAccount = (res) => res.status(403).json({
@@ -398,7 +422,11 @@ const recordFailedLoginAttempt = async (user, res) => {
             },
             { new: true }
         ).select('_id');
-        if (blockedUser) return respondWithBlockedAccount(res);
+        if (blockedUser) {
+            await StudentRefreshToken.deleteMany({ userId: blockedUser._id });
+            io.in(String(blockedUser._id)).disconnectSockets(true);
+            return respondWithBlockedAccount(res);
+        }
     }
 
     const latestUser = await User.findById(user._id)
@@ -439,7 +467,7 @@ const sendAuthenticatedSession = async (res, user) => {
         $set: {
             isLoggedIn: true,
             activeSessionId: sessionId,
-            activeSessionExpiresAt: new Date(Math.min(now.getTime() + SESSION_IDLE_TIMEOUT_MS, tokenExpiresAt.getTime())),
+            activeSessionExpiresAt: new Date(now.getTime() + STUDENT_REFRESH_LIFETIME_MS),
             activeSessionTokenExpiresAt: tokenExpiresAt,
             last_seen: now,
             failedLoginAttempts: 0,
@@ -479,6 +507,13 @@ const sendAuthenticatedSession = async (res, user) => {
         { expiresIn: JWT_EXPIRES_IN }
     );
     setAuthCookie(res, token);
+    await StudentRefreshToken.deleteMany({ userId: activeUser._id });
+    const refreshToken = await createStudentRefreshToken({
+        userId: activeUser._id,
+        sessionId,
+        tokenVersion: activeUser.tokenVersion
+    });
+    setStudentRefreshCookie(res, refreshToken);
     const serializedUser = {
         id: activeUser.id,
         name: activeUser.name,
@@ -647,7 +682,7 @@ const getFrontendUrl = (path, fragmentValues = {}) => {
             && /\.[a-z]{2,}$/i.test(candidate.hostname)
             && !candidate.hostname.endsWith('.local')
             && !/^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(candidate.hostname))
-        ?.origin || 'https://competenceacademy.netlify.app';
+        ?.origin || 'https://app.competenceacademyht.com';
     const url = new URL(path, `${configuredOrigin.replace(/\/+$/, '')}/`);
     const fragment = new URLSearchParams(fragmentValues).toString();
     if (fragment) url.hash = fragment;
@@ -855,8 +890,22 @@ const corsOptions = {
 };
 app.options('*', cors(corsOptions));
 app.use(cors(corsOptions));
+const COOKIE_MUTATION_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 app.use((req, res, next) => {
-    if (!isAllowedOrigin(req.get('Origin'))) {
+    const hasSessionCookie = Boolean(req.cookies?.ca_token || req.cookies?.ca_refresh_token);
+    if (!COOKIE_MUTATION_METHODS.has(req.method) || !hasSessionCookie) return next();
+    const origin = req.get('Origin');
+    if (!origin || !isAllowedOrigin(origin)) {
+        return res.status(403).json({ success: false, message: 'Origine non autorisée.' });
+    }
+    return next();
+});
+app.use((req, res, next) => {
+    const origin = req.get('Origin');
+    const hasBearerToken = /^Bearer\s+\S+$/i.test(req.get('Authorization') || '');
+    const isHealthCheck = req.method === 'GET' && req.path === '/api/ping';
+    if (!origin && (hasBearerToken || isHealthCheck)) return next();
+    if (!isAllowedOrigin(origin)) {
         return res.status(403).json({ success: false, message: 'Origine non autorisée.' });
     }
     return next();
@@ -1020,6 +1069,18 @@ const resetCodeSchema = new mongoose.Schema({
     lastSentAt: { type: Date, default: null },
     expiresAt: { type: Date, required: true, index: { expires: 0 } }
 });
+const studentRefreshTokenSchema = new mongoose.Schema({
+    jti: { type: String, required: true, unique: true, index: true },
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+    sessionId: { type: String, required: true },
+    tokenVersion: { type: Number, required: true },
+    expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } },
+    usedAt: { type: Date, default: null }
+}, { timestamps: true });
+const adminRevokedTokenSchema = new mongoose.Schema({
+    jti: { type: String, required: true, unique: true, index: true },
+    expiresAt: { type: Date, required: true, index: { expireAfterSeconds: 0 } }
+}, { timestamps: true });
 const courseProgressSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true, index: true },
     unlockedVideoIds: { type: [String], default: [] },
@@ -1191,6 +1252,8 @@ const accessConfirmationSchema = new mongoose.Schema({
 }, { timestamps: true });
 const User = mongoose.model('User', userSchema);
 const ResetCode = mongoose.model('ResetCode', resetCodeSchema);
+const StudentRefreshToken = mongoose.model('StudentRefreshToken', studentRefreshTokenSchema);
+const AdminRevokedToken = mongoose.model('AdminRevokedToken', adminRevokedTokenSchema);
 const CourseProgress = mongoose.model('CourseProgress', courseProgressSchema);
 const QuizModule = mongoose.model('QuizModule', quizModuleSchema);
 const QuizModuleProgress = mongoose.model('QuizModuleProgress', quizModuleProgressSchema);
@@ -1872,12 +1935,12 @@ const authenticate = async (req, res, next) => {
 
     try {
         const user = await User.findById(decoded.id)
-            .select('tokenVersion activeSessionId activeSessionExpiresAt isBlockedByAdmin');
+            .select('email tokenVersion activeSessionId activeSessionExpiresAt isBlockedByAdmin');
         if (!user) {
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
         }
         if (user.isBlockedByAdmin) {
-            clearAuthCookie(res);
+            clearAuthCookies(res);
             return respondWithBlockedAccount(res);
         }
         if (decoded.tokenVersion !== user.tokenVersion) {
@@ -1885,29 +1948,20 @@ const authenticate = async (req, res, next) => {
         }
         const now = new Date();
         if (decoded.sessionId !== user.activeSessionId) {
-            clearAuthCookie(res);
+            clearAuthCookies(res);
             return res.status(401).json({ success: false, message: ACTIVE_SESSION_CONFLICT_MESSAGE });
         }
-        if (!user.activeSessionExpiresAt || user.activeSessionExpiresAt <= now
-            || (user.activeSessionTokenExpiresAt && user.activeSessionTokenExpiresAt <= now)) {
+        if (!user.activeSessionExpiresAt || user.activeSessionExpiresAt <= now) {
             clearAuthCookie(res);
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
         }
 
-        const refreshedSessionExpiresAt = new Date(Math.min(
-            now.getTime() + SESSION_IDLE_TIMEOUT_MS,
-            user.activeSessionTokenExpiresAt
-                ? user.activeSessionTokenExpiresAt.getTime()
-                : now.getTime() + SESSION_IDLE_TIMEOUT_MS
-        ));
-        const refreshedSession = await User.findOneAndUpdate({
+        const refreshedSession = await User.findOne({
             _id: user._id,
             tokenVersion: decoded.tokenVersion,
             activeSessionId: decoded.sessionId,
             activeSessionExpiresAt: { $gt: now }
-        }, {
-            $set: { activeSessionExpiresAt: refreshedSessionExpiresAt }
-        }, { returnDocument: 'after' }).select('_id');
+        }).select('_id');
         if (!refreshedSession) {
             clearAuthCookie(res);
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
@@ -2111,6 +2165,89 @@ const sanitizeStudentAssignmentName = (value) => path.basename(String(value || '
     .trim()
     .slice(0, 120) || 'devoir';
 
+const createStudentRefreshToken = async ({ userId, sessionId, tokenVersion }) => {
+    const jti = crypto.randomUUID();
+    const expiresAt = new Date(Date.now() + STUDENT_REFRESH_LIFETIME_MS);
+    const token = jwt.sign(
+        {
+            id: String(userId),
+            accessConfirmed: true,
+            tokenVersion,
+            sessionId,
+            purpose: 'student-refresh',
+            jti
+        },
+        JWT_SECRET,
+        { expiresIn: '15d' }
+    );
+    await StudentRefreshToken.create({
+        jti,
+        userId,
+        sessionId,
+        tokenVersion,
+        expiresAt
+    });
+    return token;
+};
+
+const isAdminTokenRevoked = async (jti) => {
+    if (typeof jti !== 'string' || !jti) return true;
+    return Boolean(await AdminRevokedToken.exists({ jti }));
+};
+
+const consumeAdminRefreshToken = async (decoded) => {
+    if (!decoded?.jti || !Number.isFinite(decoded.exp)) {
+        throw new Error('Jeton administrateur invalide.');
+    }
+    const result = await AdminRevokedToken.updateOne(
+        { jti: decoded.jti },
+        {
+            $setOnInsert: {
+                jti: decoded.jti,
+                expiresAt: new Date(decoded.exp * 1000)
+            }
+        },
+        { upsert: true }
+    );
+    if (result.upsertedCount !== 1) {
+        throw new Error('Jeton de renouvellement déjà utilisé.');
+    }
+};
+
+const revokeAdminTokenPair = async (accessToken, refreshToken) => {
+    const verifyForRevocation = (token, audience, purpose) => {
+        const decoded = jwt.verify(token, ADMIN_JWT_SECRET, {
+            issuer: 'competence-academy',
+            audience,
+            ignoreExpiration: true
+        });
+        if (decoded.role !== 'admin' || decoded.purpose !== purpose
+            || !isAllowedAdminEmail(decoded.email) || !decoded.jti
+            || !Number.isFinite(decoded.exp)) {
+            throw new Error('Jeton administrateur invalide.');
+        }
+        return decoded;
+    };
+    const accessDecoded = verifyForRevocation(accessToken, 'competence-academy-admin', 'admin-session');
+    const refreshDecoded = verifyForRevocation(refreshToken, 'competence-academy-admin-refresh', 'admin-refresh');
+    if (sanitizeEmail(accessDecoded.email) !== sanitizeEmail(refreshDecoded.email)) {
+        throw new Error('Les jetons administrateur ne correspondent pas.');
+    }
+    const entries = [accessDecoded, refreshDecoded].map((decoded) => ({
+        updateOne: {
+            filter: { jti: decoded.jti },
+            update: {
+                $setOnInsert: {
+                    jti: decoded.jti,
+                    expiresAt: new Date(decoded.exp * 1000)
+                }
+            },
+            upsert: true
+        }
+    }));
+    await AdminRevokedToken.bulkWrite(entries, { ordered: false });
+};
+
 const createAdminSessionTokens = (email) => ({
     token: jwt.sign(
         { email, role: 'admin', purpose: 'admin-session' },
@@ -2118,7 +2255,8 @@ const createAdminSessionTokens = (email) => ({
         {
             expiresIn: ADMIN_JWT_EXPIRES_IN,
             issuer: 'competence-academy',
-            audience: 'competence-academy-admin'
+            audience: 'competence-academy-admin',
+            jwtid: crypto.randomUUID()
         }
     ),
     refreshToken: jwt.sign(
@@ -2127,7 +2265,8 @@ const createAdminSessionTokens = (email) => ({
         {
             expiresIn: ADMIN_REFRESH_JWT_EXPIRES_IN,
             issuer: 'competence-academy',
-            audience: 'competence-academy-admin-refresh'
+            audience: 'competence-academy-admin-refresh',
+            jwtid: crypto.randomUUID()
         }
     )
 });
@@ -2235,7 +2374,7 @@ app.post('/api/admin/verify-link', adminOtpVerifyLimiter, (req, res) => {
         success: true,
         ...tokens,
         expiresIn: 60 * 60,
-        refreshExpiresIn: 7 * 24 * 60 * 60,
+        refreshExpiresIn: 15 * 24 * 60 * 60,
         email: matchedEmail
     });
 });
@@ -2269,12 +2408,12 @@ app.post('/api/admin/verify-otp', adminOtpVerifyLimiter, (req, res) => {
         success: true,
         ...tokens,
         expiresIn: 60 * 60,
-        refreshExpiresIn: 7 * 24 * 60 * 60,
+        refreshExpiresIn: 15 * 24 * 60 * 60,
         email
     });
 });
 
-app.get('/api/admin/session', (req, res) => {
+app.get('/api/admin/session', async (req, res) => {
     const authorization = String(req.get('authorization') || '');
     const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
@@ -2286,7 +2425,8 @@ app.get('/api/admin/session', (req, res) => {
             audience: 'competence-academy-admin'
         });
         if (decoded.role !== 'admin' || decoded.purpose !== 'admin-session'
-            || !isAllowedAdminEmail(decoded.email)) {
+            || !isAllowedAdminEmail(decoded.email) || !decoded.jti
+            || await isAdminTokenRevoked(decoded.jti)) {
             return res.status(401).json({ success: false, message: 'Session administrateur invalide.' });
         }
         return res.json({ success: true, email: sanitizeEmail(decoded.email) });
@@ -2299,7 +2439,7 @@ app.get('/api/admin/session', (req, res) => {
     }
 });
 
-app.post('/api/admin/session/refresh', (req, res) => {
+app.post('/api/admin/session/refresh', async (req, res) => {
     const refreshToken = String(req.body?.refreshToken || '');
     if (!refreshToken) {
         return res.status(401).json({ success: false, message: 'Session de renouvellement requise.' });
@@ -2310,22 +2450,23 @@ app.post('/api/admin/session/refresh', (req, res) => {
             audience: 'competence-academy-admin-refresh'
         });
         if (decoded.role !== 'admin' || decoded.purpose !== 'admin-refresh'
-            || !isAllowedAdminEmail(decoded.email)) {
+            || !isAllowedAdminEmail(decoded.email) || !decoded.jti
+            || await isAdminTokenRevoked(decoded.jti)) {
             return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
         }
-        const token = jwt.sign(
-            { email: sanitizeEmail(decoded.email), role: 'admin', purpose: 'admin-session' },
-            ADMIN_JWT_SECRET,
-            {
-                expiresIn: ADMIN_JWT_EXPIRES_IN,
-                issuer: 'competence-academy',
-                audience: 'competence-academy-admin'
-            }
-        );
+        await consumeAdminRefreshToken(decoded);
+        const tokens = createAdminSessionTokens(sanitizeEmail(decoded.email));
         res.set('Cache-Control', 'no-store');
-        return res.json({ success: true, token, expiresIn: 60 * 60 });
+        return res.json({
+            success: true,
+            token: tokens.token,
+            refreshToken: tokens.refreshToken,
+            expiresIn: 60 * 60,
+            refreshExpiresIn: 15 * 24 * 60 * 60
+        });
     } catch (error) {
-        if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError') {
+        if (error.name !== 'JsonWebTokenError' && error.name !== 'TokenExpiredError'
+            && error.message !== 'Jeton de renouvellement déjà utilisé.') {
             console.error('Admin session refresh failed:', error);
             return res.status(500).json({ success: false, message: 'Impossible de renouveler la session administrateur.' });
         }
@@ -2333,7 +2474,29 @@ app.post('/api/admin/session/refresh', (req, res) => {
     }
 });
 
-const requireCourseAdmin = (req, res, next) => {
+app.post('/api/admin/session/logout', async (req, res) => {
+    const authorization = String(req.get('authorization') || '');
+    const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
+    const refreshToken = String(req.body?.refreshToken || '');
+    if (!tokenMatch || !refreshToken) {
+        return res.status(401).json({ success: false, message: 'Session administrateur requise.' });
+    }
+    try {
+        await revokeAdminTokenPair(tokenMatch[1], refreshToken);
+        res.set('Cache-Control', 'no-store');
+        return res.json({ success: true, message: 'Session administrateur révoquée.' });
+    } catch (error) {
+        if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError'
+            || error.message === 'Jeton administrateur invalide.'
+            || error.message === 'Les jetons administrateur ne correspondent pas.') {
+            return res.status(401).json({ success: false, message: 'Session administrateur invalide.' });
+        }
+        console.error('Admin session logout failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de révoquer la session administrateur.' });
+    }
+});
+
+const requireCourseAdmin = async (req, res, next) => {
     const authorization = String(req.get('authorization') || '');
     const tokenMatch = authorization.match(/^Bearer\s+(.+)$/i);
     if (!tokenMatch) {
@@ -2345,7 +2508,8 @@ const requireCourseAdmin = (req, res, next) => {
             audience: 'competence-academy-admin'
         });
         if (decoded.role !== 'admin' || decoded.purpose !== 'admin-session'
-            || !isAllowedAdminEmail(decoded.email)) {
+            || !isAllowedAdminEmail(decoded.email) || !decoded.jti
+            || await isAdminTokenRevoked(decoded.jti)) {
             return res.status(401).json({ success: false, message: 'Session administrateur invalide.' });
         }
         req.admin = { email: sanitizeEmail(decoded.email) };
@@ -2445,7 +2609,6 @@ app.get('/api/admin/accounts', requireCourseAdmin, async (req, res) => {
                 isLoggedIn: account.isLoggedIn === true
                     && Boolean(account.activeSessionExpiresAt)
                     && account.activeSessionExpiresAt.getTime() > now
-                    && (!account.activeSessionTokenExpiresAt || account.activeSessionTokenExpiresAt.getTime() > now)
             }))
         });
     } catch (error) {
@@ -2456,18 +2619,11 @@ app.get('/api/admin/accounts', requireCourseAdmin, async (req, res) => {
 
 const dashboardOnlineExpression = (prefix = '', now = new Date()) => {
     const field = (name) => `$${prefix}${name}`;
-    const tokenExpiresAt = field('activeSessionTokenExpiresAt');
     return {
         $and: [
             { $eq: [field('isLoggedIn'), true] },
             { $gt: [field('activeSessionExpiresAt'), now] },
-            { $gt: [field('last_seen'), new Date(now.getTime() - 90 * 1000)] },
-            {
-                $or: [
-                    { $eq: [{ $ifNull: [tokenExpiresAt, null] }, null] },
-                    { $gt: [tokenExpiresAt, now] }
-                ]
-            }
+            { $gt: [field('last_seen'), new Date(now.getTime() - 90 * 1000)] }
         ]
     };
 };
@@ -4862,7 +5018,11 @@ app.post('/api/forgot-password', rejectBlockedPasswordReset, resetRequestLimiter
                 },
                 { new: true }
             ).select('_id');
-            if (blockedUser) return respondWithBlockedAccount(res);
+            if (blockedUser) {
+                await StudentRefreshToken.deleteMany({ userId: blockedUser._id });
+                io.in(String(blockedUser._id)).disconnectSockets(true);
+                return respondWithBlockedAccount(res);
+            }
             const latestUser = await User.findById(user._id).select('isBlockedByAdmin');
             if (latestUser?.isBlockedByAdmin) return respondWithBlockedAccount(res);
         }
@@ -5027,9 +5187,17 @@ app.post('/api/reset-password-code', rejectBlockedPasswordReset, resetVerificati
         user.password = await bcrypt.hash(newPassword, 10);
         user.loginFailedAttempts = 0;
         user.loginBlockedUntil = null;
+        user.tokenVersion = (Number.isFinite(user.tokenVersion) ? user.tokenVersion : 0) + 1;
+        user.activeSessionId = null;
+        user.activeSessionExpiresAt = null;
+        user.activeSessionTokenExpiresAt = null;
+        user.isLoggedIn = false;
+        user.last_seen = null;
         await user.save();
+        await StudentRefreshToken.deleteMany({ userId: user._id });
 
         await ResetCode.deleteOne({ email });
+        io.in(String(user._id)).disconnectSockets(true);
 
         res.json({ success: true, message: 'Votre mot de passe a été modifié avec succès !' });
 
@@ -6329,6 +6497,10 @@ app.post('/api/pay-tranzak', authenticate, async (req, res) => {
             currencyCode: COURSE_PAYMENT_CURRENCY,
             mchTransactionRef
         });
+        const courseReturnUrl = new URL(getFrontendUrl('/cours%20en%20ligne.html'));
+        courseReturnUrl.searchParams.set('reference', mchTransactionRef);
+        const courseCancelUrl = new URL(courseReturnUrl);
+        courseCancelUrl.searchParams.set('payment', 'cancel');
 
         let tranzakResponse;
         try {
@@ -6343,6 +6515,8 @@ app.post('/api/pay-tranzak', authenticate, async (req, res) => {
                     customer_email: user.email,
                     reference: mchTransactionRef,
                     description: `Paiement du cours ${COURSE_TITLES[courseId]}`,
+                    return_url: courseReturnUrl.toString(),
+                    cancel_url: courseCancelUrl.toString(),
                     metadata: {
                         user_id: String(user._id),
                         course_id: courseId
@@ -6754,6 +6928,96 @@ app.post('/api/auth/heartbeat', express.urlencoded({ extended: false, limit: '4k
     }
 });
 
+app.post('/api/auth/refresh', async (req, res) => {
+    const refreshToken = req.cookies?.ca_refresh_token || '';
+    if (!refreshToken) {
+        return res.status(401).json({ success: false, message: 'Session de renouvellement requise.' });
+    }
+    try {
+        const decoded = jwt.verify(refreshToken, JWT_SECRET);
+        if (decoded.purpose !== 'student-refresh' || decoded.accessConfirmed !== true
+            || !decoded.id || !decoded.sessionId || !Number.isFinite(decoded.tokenVersion)
+            || !decoded.jti) {
+            clearAuthCookies(res);
+            return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
+        }
+        const now = new Date();
+        const user = await User.findById(decoded.id)
+            .select('email tokenVersion activeSessionId activeSessionExpiresAt isBlockedByAdmin');
+        if (!user || user.isBlockedByAdmin
+            || decoded.tokenVersion !== user.tokenVersion
+            || decoded.sessionId !== user.activeSessionId
+            || !user.activeSessionExpiresAt
+            || user.activeSessionExpiresAt <= now) {
+            clearAuthCookies(res);
+            return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
+        }
+        const consumed = await StudentRefreshToken.findOneAndUpdate({
+            jti: decoded.jti,
+            userId: user._id,
+            sessionId: decoded.sessionId,
+            tokenVersion: decoded.tokenVersion,
+            usedAt: null,
+            expiresAt: { $gt: now }
+        }, {
+            $set: { usedAt: now }
+        }, { new: true }).select('_id');
+        if (!consumed) {
+            clearAuthCookies(res);
+            return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
+        }
+        const accessExpiresAt = new Date(now.getTime() + SESSION_TOKEN_LIFETIME_MS);
+        const sessionExpiresAt = new Date(now.getTime() + STUDENT_REFRESH_LIFETIME_MS);
+        const updatedUser = await User.findOneAndUpdate({
+            _id: user._id,
+            tokenVersion: decoded.tokenVersion,
+            activeSessionId: decoded.sessionId,
+            activeSessionExpiresAt: { $gt: now }
+        }, {
+            $set: {
+                activeSessionExpiresAt: sessionExpiresAt,
+                activeSessionTokenExpiresAt: accessExpiresAt,
+                last_seen: now
+            }
+        }, { new: true }).select('_id');
+        if (!updatedUser) {
+            clearAuthCookies(res);
+            return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
+        }
+        const accessToken = jwt.sign(
+            {
+                id: String(user._id),
+                email: user.email,
+                accessConfirmed: true,
+                tokenVersion: decoded.tokenVersion,
+                sessionId: decoded.sessionId
+            },
+            JWT_SECRET,
+            { expiresIn: JWT_EXPIRES_IN }
+        );
+        const nextRefreshToken = await createStudentRefreshToken({
+            userId: user._id,
+            sessionId: decoded.sessionId,
+            tokenVersion: decoded.tokenVersion
+        });
+        setAuthCookie(res, accessToken);
+        setStudentRefreshCookie(res, nextRefreshToken);
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({
+            success: true,
+            message: 'Session renouvelée.',
+            accessToken
+        });
+    } catch (error) {
+        if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {
+            clearAuthCookies(res);
+            return res.status(401).json({ success: false, message: 'Session de renouvellement expirée ou invalide.' });
+        }
+        console.error('Student session refresh failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de renouveler la session.' });
+    }
+});
+
 app.post('/api/logout', async (req, res) => {
     const token = req.cookies?.ca_token || req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (token) {
@@ -6775,17 +7039,18 @@ app.post('/api/logout', async (req, res) => {
                     }
                 }).select('_id');
                 if (releasedUser) io.in(String(releasedUser._id)).disconnectSockets(true);
+                await StudentRefreshToken.deleteMany({ userId: decoded.id });
             }
         } catch (error) {
             console.error('Logout session release failed:', error);
-            clearAuthCookie(res);
+            clearAuthCookies(res);
             return res.status(500).json({
                 success: false,
                 message: 'Impossible de fermer complètement la session. Réessayez.'
             });
         }
     }
-    clearAuthCookie(res);
+    clearAuthCookies(res);
     res.json({ success: true, message: 'Déconnexion réussie' });
 });
 
@@ -6805,7 +7070,8 @@ app.post('/api/auth/logout', authenticate, async (req, res) => {
             }
         }).select('_id');
 
-        clearAuthCookie(res);
+        await StudentRefreshToken.deleteMany({ userId: req.user.id });
+        clearAuthCookies(res);
         if (!releasedUser) {
             return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
         }
@@ -6814,7 +7080,7 @@ app.post('/api/auth/logout', authenticate, async (req, res) => {
         return res.json({ success: true, message: 'Déconnexion réussie' });
     } catch (error) {
         console.error('Authenticated logout failed:', error);
-        clearAuthCookie(res);
+        clearAuthCookies(res);
         return res.status(500).json({ success: false, message: 'Impossible de fermer complètement la session.' });
     }
 });
@@ -6841,20 +7107,12 @@ io.on('connection', (socket) => {
     socket.on('sessionHeartbeat', async () => {
         try {
             const now = new Date();
-            const refreshedUser = await User.findOneAndUpdate({
+            const refreshedUser = await User.findOne({
                 _id: userId,
                 tokenVersion: socket.data.tokenVersion,
                 activeSessionId: socket.data.sessionId,
-                activeSessionExpiresAt: { $gt: now },
-                activeSessionTokenExpiresAt: { $gt: now }
-            }, {
-                $set: {
-                    activeSessionExpiresAt: new Date(Math.min(
-                        now.getTime() + SESSION_IDLE_TIMEOUT_MS,
-                        socket.data.sessionTokenExpiresAt
-                    ))
-                }
-            }, { new: true }).select('activeSessionExpiresAt');
+                activeSessionExpiresAt: { $gt: now }
+            }).select('activeSessionExpiresAt');
             if (!refreshedUser) {
                 socket.disconnect(true);
                 return;
@@ -6966,5 +7224,3 @@ startServer().catch((error) => {
     console.error('Server startup failed:', error.message);
     process.exit(1);
 });
-
-
