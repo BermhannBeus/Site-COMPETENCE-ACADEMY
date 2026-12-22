@@ -3,7 +3,7 @@
 
     const apiBase = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:5000/api'
-        : 'https://site-competence-academy-backend.onrender.com/api');
+        : 'https://api.competenceacademyht.com/api');
     const quizApiBase = `${apiBase.replace(/\/+$/, '')}/quiz-proxy`;
     const courses = [
         { id: 'bureautique', name: 'Informatique Bureautique', description: 'Introduction à Microsoft Word Professionnel', videoIds: ['bureautique-word'], quiz: 'informatique' },
@@ -133,7 +133,8 @@
     }
 
     function authHeaders(identity = getStudentIdentity()) {
-        return identity.token ? { Authorization: `Bearer ${identity.token}` } : {};
+        const token = window.caStudentAccessToken || identity.token;
+        return token ? { Authorization: `Bearer ${token}` } : {};
     }
 
     async function apiRequest(path, options = {}) {
@@ -146,12 +147,21 @@
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), 25000);
         try {
-            const response = await fetch(`${apiBase}${path}`, {
+            let response = await fetch(`${apiBase}${path}`, {
                 ...options,
                 credentials: 'include',
                 headers,
                 signal: controller.signal
             });
+            if (response.status === 401 && window.caRefreshStudentSession) {
+                await window.caRefreshStudentSession(apiBase);
+                response = await fetch(`${apiBase}${path}`, {
+                    ...options,
+                    credentials: 'include',
+                    headers,
+                    signal: controller.signal
+                });
+            }
             const data = await response.json().catch(() => ({}));
             if (!response.ok || data.success === false) {
                 const error = new Error(data.message || '');
@@ -170,13 +180,24 @@
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 25000);
         try {
-            const response = await fetch(`${quizApiBase}${path}`, {
+            let response = await fetch(`${quizApiBase}${path}`, {
                 ...options,
                 cache: options.cache || 'no-store',
                 credentials: 'include',
                 headers,
                 signal: options.signal || controller.signal
             });
+            if (response.status === 401 && window.caRefreshStudentSession) {
+                await window.caRefreshStudentSession(apiBase);
+                const refreshedHeaders = authHeaders();
+                response = await fetch(`${quizApiBase}${path}`, {
+                    ...options,
+                    cache: options.cache || 'no-store',
+                    credentials: 'include',
+                    headers: { Accept: 'application/json', ...refreshedHeaders, ...options.headers },
+                    signal: options.signal || controller.signal
+                });
+            }
             const data = await response.json().catch(() => ({}));
             if (!response.ok || data.success !== true) {
                 const error = new Error(data.message || '');
@@ -262,7 +283,7 @@
         const isLocalApi = ['localhost', '127.0.0.1'].includes(baseUrl.hostname);
         const validOrigin = isLocalApi
             ? ['http:', 'https:'].includes(baseUrl.protocol)
-            : baseUrl.origin === 'https://site-competence-academy-backend.onrender.com';
+            : baseUrl.origin === 'https://api.competenceacademyht.com';
         if (!validOrigin
             || baseUrl.username || baseUrl.password || baseUrl.search || baseUrl.hash) {
             throw new Error('Adresse sécurisée du document invalide.');
