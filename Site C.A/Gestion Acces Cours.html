@@ -1042,7 +1042,7 @@
     </div>
 
     <script>
-        const API_BASE_URL = 'https://site-competence-academy-backend.onrender.com/api';
+        const API_BASE_URL = 'https://api.competenceacademyht.com/api';
         const ADMIN_TOKEN_STORAGE_KEY = 'competence_academy_admin_token';
         const ADMIN_REFRESH_TOKEN_STORAGE_KEY = 'competence_academy_admin_refresh_token';
         const ADMIN_EMAIL_STORAGE_KEY = 'competence_academy_admin_email';
@@ -1198,7 +1198,7 @@
         const dashboardAccountDialogNotice = document.getElementById('dashboardAccountDialogNotice');
         const dashboardDisconnectAccountButton = document.getElementById('dashboardDisconnectAccount');
         const dashboardDeleteAccountButton = document.getElementById('dashboardDeleteAccount');
-        const QUIZ_API_BASE_URL = 'https://competence-academy-quiz.onrender.com';
+        const QUIZ_API_BASE_URL = 'https://quiz.competenceacademyht.com';
         let busy = false;
         let adminToken = '';
         let adminRefreshToken = '';
@@ -1416,8 +1416,8 @@
         function getAdminToken() {
             if (adminToken) return adminToken;
             try {
-                adminToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
-                adminRefreshToken = sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
+                adminToken = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+                adminRefreshToken = localStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
                 return adminToken;
             } catch (error) {
                 console.error('Impossible de lire la session administrateur sauvegardée.', error);
@@ -1462,8 +1462,8 @@
         function saveAdminTokens(token, refreshToken) {
             adminToken = token;
             if (refreshToken) adminRefreshToken = refreshToken;
-            sessionStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
-            if (adminRefreshToken) sessionStorage.setItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY, adminRefreshToken);
+            localStorage.setItem(ADMIN_TOKEN_STORAGE_KEY, adminToken);
+            if (adminRefreshToken) localStorage.setItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY, adminRefreshToken);
         }
 
         function scheduleAdminTokenRefresh() {
@@ -1491,7 +1491,7 @@
         async function refreshAdminAccessToken() {
             if (adminRefreshPromise) return adminRefreshPromise;
             const refreshToken = adminRefreshToken
-                || sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY)
+                || localStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY)
                 || '';
             if (!refreshToken) {
                 const error = new Error('La session doit être renouvelée par un nouveau code de confirmation.');
@@ -1499,6 +1499,15 @@
                 throw error;
             }
             adminRefreshPromise = (async function() {
+                const performRefresh = async function() {
+                    const latestRefreshToken = localStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
+                    if (latestRefreshToken) adminRefreshToken = latestRefreshToken;
+                    const currentRefreshToken = adminRefreshToken;
+                    if (!currentRefreshToken) {
+                        const error = new Error('La session doit être renouvelée par un nouveau code de confirmation.');
+                        error.status = 401;
+                        throw error;
+                    }
                 let response;
                 let data;
                 try {
@@ -1506,7 +1515,7 @@
                         method: 'POST',
                         cache: 'no-store',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ refreshToken })
+                        body: JSON.stringify({ refreshToken: currentRefreshToken })
                     });
                     data = await response.json().catch(() => ({}));
                 } catch (error) {
@@ -1528,10 +1537,18 @@
                     }
                     throw error;
                 }
-                saveAdminTokens(data.token, refreshToken);
+                if (!data.refreshToken) {
+                    throw new Error('Le serveur n’a pas fourni un nouveau jeton de renouvellement.');
+                }
+                saveAdminTokens(data.token, data.refreshToken);
                 clearAdminSessionNotice();
                 scheduleAdminTokenRefresh();
                 return adminToken;
+                };
+                if (window.navigator?.locks?.request) {
+                    return window.navigator.locks.request('competence-academy-admin-refresh', performRefresh);
+                }
+                return performRefresh();
             })().finally(function() {
                 adminRefreshPromise = null;
             });
@@ -1643,18 +1660,11 @@
             clearAdminSessionNotice();
             closeAdminSidebar();
             try {
-                sessionStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
-                sessionStorage.removeItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY);
-                sessionStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
-            } catch (error) {
-                console.error('Impossible de supprimer la session administrateur de cet onglet.', error);
-            }
-            try {
                 localStorage.removeItem(ADMIN_TOKEN_STORAGE_KEY);
                 localStorage.removeItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY);
                 localStorage.removeItem(ADMIN_EMAIL_STORAGE_KEY);
             } catch (error) {
-                console.error('Impossible de supprimer une ancienne session administrateur persistante.', error);
+                console.error('Impossible de supprimer la session administrateur de cet onglet.', error);
             }
             adminTabsContainer.hidden = true;
             adminLogoutButton.hidden = true;
@@ -1724,7 +1734,7 @@
             }
             try {
                 saveAdminTokens(adminToken, adminRefreshToken);
-                sessionStorage.setItem(ADMIN_EMAIL_STORAGE_KEY, data.email);
+                localStorage.setItem(ADMIN_EMAIL_STORAGE_KEY, data.email);
             } catch (error) {
                 closeAdminSession('Impossible de sauvegarder la session dans ce navigateur.');
                 return false;
@@ -1808,15 +1818,56 @@
         });
         adminOtpForm.addEventListener('submit', verifyAdminOtp);
         resendAdminOtpButton.addEventListener('click', requestAdminOtp);
-        adminLogoutButton.addEventListener('click', function() {
-            closeAdminSession('Vous êtes déconnecté de l’administration.');
+        adminLogoutButton.addEventListener('click', async function() {
+            let accessToken = adminToken;
+            let refreshToken = adminRefreshToken;
+            try {
+                accessToken = accessToken || localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+                refreshToken = refreshToken
+                    || localStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY)
+                    || '';
+            } catch (error) {
+                accessToken = '';
+                refreshToken = '';
+            }
+            if (!accessToken || !refreshToken) {
+                closeAdminSession('Vous êtes déconnecté de l’administration.');
+                return;
+            }
+            adminLogoutButton.disabled = true;
+            let logoutMessage = 'Vous êtes déconnecté de l’administration.';
+            try {
+                const response = await fetch(`${API_BASE_URL}/admin/session/logout`, {
+                    method: 'POST',
+                    cache: 'no-store',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ refreshToken })
+                });
+                const data = await response.json().catch(() => ({}));
+                if (!response.ok || !data.success) {
+                    if (response.status === 401) {
+                        closeAdminSession(logoutMessage);
+                        return;
+                    }
+                    throw new Error(data.message || 'Impossible de révoquer la session administrateur.');
+                }
+                logoutMessage = data.message || logoutMessage;
+            } catch (error) {
+                logoutMessage = error.message || 'Impossible de révoquer la session administrateur.';
+            } finally {
+                adminLogoutButton.disabled = false;
+                closeAdminSession(logoutMessage);
+            }
         });
 
         async function restoreAdminSession() {
             let savedToken = '';
             try {
-                savedToken = sessionStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
-                adminRefreshToken = sessionStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
+                savedToken = localStorage.getItem(ADMIN_TOKEN_STORAGE_KEY) || '';
+                adminRefreshToken = localStorage.getItem(ADMIN_REFRESH_TOKEN_STORAGE_KEY) || '';
             } catch (error) {
                 console.error('Impossible de lire la session administrateur sauvegardée.', error);
                 showNotice(adminLoginNotice, 'Impossible de lire la session sauvegardée dans ce navigateur.', true);
