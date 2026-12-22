@@ -3,7 +3,7 @@
 
     const PDFJS_VERSION = '3.11.174';
     const PDFJS_BASE = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${PDFJS_VERSION}`;
-    const COURSE_API_ORIGIN = 'https://site-competence-academy-backend.onrender.com';
+    const COURSE_API_ORIGIN = 'https://api.competenceacademyht.com';
     const COURSE_IDS = new Set([
         'bureautique', 'photographie', 'design', 'videographie',
         'montage', 'quickbooks', 'surveillance', 'reseaux',
@@ -40,13 +40,7 @@
     const pdfMemoryCache = new Map();
 
     function accessToken() {
-        try {
-            const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
-            return token && token !== 'undefined' ? token : '';
-        } catch (error) {
-            console.warn('Le jeton de session PDF ne peut pas être lu depuis le stockage local.', error);
-            return '';
-        }
+        return '';
     }
 
     function cacheKey(url) {
@@ -545,6 +539,19 @@
         });
     }
 
+    async function fetchProtectedPdf(url, options) {
+        let response = await fetch(url, options);
+        if (response.status === 401 && window.caRefreshStudentSession) {
+            try {
+                await window.caRefreshStudentSession(COURSE_API_ORIGIN + '/api');
+                response = await fetch(url, options);
+            } catch (error) {
+                return response;
+            }
+        }
+        return response;
+    }
+
     async function downloadSource() {
         if (!sourceUrl) return;
         viewer.download.disabled = true;
@@ -554,7 +561,7 @@
             if (!cachedPdf) {
                 const controller = new AbortController();
                 activeFetchController = controller;
-                const response = await fetch(sourceUrl.href, {
+                const response = await fetchProtectedPdf(sourceUrl.href, {
                     method: 'GET',
                     credentials: fetchCredentials(sourceUrl),
                     cache: 'no-store',
@@ -714,7 +721,7 @@
             if (!cachedPdf) {
                 const controller = new AbortController();
                 activeFetchController = controller;
-                const response = await fetch(target.href, {
+                const response = await fetchProtectedPdf(target.href, {
                     method: 'GET',
                     credentials: fetchCredentials(target),
                     cache: 'no-store',
