@@ -15,7 +15,6 @@
   let bannerLabel = null;
   let bannerInstallButton = null;
   let bannerResizeObserver = null;
-  let guideShown = false;
 
   function debug(message, details) {
     if (debugEnabled) console.info(`[PWA] ${message}`, details || '');
@@ -45,25 +44,15 @@
       || window.navigator.standalone === true;
   }
 
-  function getInstallGuide() {
-    const userAgent = window.navigator.userAgent || '';
-    const isIos = /iPhone|iPad|iPod/i.test(userAgent)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (isIos) {
-      return 'Touchez Partager, puis « Sur l’écran d’accueil ».';
-    }
-    return 'Ouvrez le menu du navigateur, puis choisissez « Installer » ou « Ajouter à l’écran d’accueil ».';
+  function isLoginPage() {
+    const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    return path === '/login' || path === '/login.html';
   }
 
   function getBannerText() {
     return window.matchMedia('(max-width: 480px)').matches
       ? 'Competence Academy'
       : 'Competence Academy — Vos cours en un clic.';
-  }
-
-  function setBannerMessage(message) {
-    if (!bannerLabel) return;
-    bannerLabel.textContent = message;
   }
 
   function syncBannerHeight(element) {
@@ -86,7 +75,6 @@
     banner = null;
     bannerLabel = null;
     bannerInstallButton = null;
-    guideShown = false;
     removingBanner.style.height = `${removingBanner.getBoundingClientRect().height}px`;
     removingBanner.style.overflow = 'hidden';
     removingBanner.style.transition = `height ${duration}ms ease, opacity ${duration}ms ease, padding ${duration}ms ease, border-width ${duration}ms ease`;
@@ -160,24 +148,16 @@
     installButton.type = 'button';
     installButton.textContent = 'Installer';
     installButton.addEventListener('click', async () => {
-      if (guideShown) {
-        removeBanner();
-        return;
-      }
       if (detectInstalled()) {
         installed = true;
-        setBannerMessage("L'application est déjà installée sur votre appareil.");
-        installButton.textContent = 'Déjà installée';
-        installButton.disabled = true;
+        document.documentElement.classList.add('pwa-banner-hidden');
+        removeBanner();
         debug('installation ignorée au clic : application déjà installée');
         return;
       }
 
       if (!deferredInstall) {
-        setBannerMessage(getInstallGuide());
-        installButton.textContent = 'Compris';
-        guideShown = true;
-        debug('aucune invite native : guide d’installation affiché');
+        removeBanner();
         return;
       }
 
@@ -185,26 +165,21 @@
       try {
         const installEvent = deferredInstall;
         deferredInstall = null;
-        await installEvent.prompt();
+        window.__deferredInstall = null;
+        installEvent.prompt();
         const choice = await installEvent.userChoice;
         debug('résultat de la demande d’installation', choice);
         if (choice?.outcome === 'accepted') {
           writeStorage('local', 'pwa_installed', '1');
           installed = true;
+          document.documentElement.classList.add('pwa-banner-hidden');
         } else {
-          setBannerMessage(getInstallGuide());
-          installButton.textContent = 'Compris';
-          installButton.disabled = false;
-          guideShown = true;
-          return;
+          debug('demande d’installation refusée par l’utilisateur');
         }
         removeBanner();
       } catch (error) {
         console.error('Échec de la demande d’installation PWA.', error);
-        setBannerMessage(getInstallGuide());
-        installButton.textContent = 'Compris';
-        installButton.disabled = false;
-        guideShown = true;
+        removeBanner();
       }
     });
 
@@ -221,7 +196,6 @@
     banner = installBanner;
     bannerLabel = label;
     bannerInstallButton = installButton;
-    guideShown = false;
     document.body.classList.add('ca-pwa-banner-visible');
     syncBannerHeight(installBanner);
     if (typeof ResizeObserver === 'function') {
@@ -233,10 +207,23 @@
   }
 
   function scheduleBanner() {
+    if (isLoginPage()) {
+      document.documentElement.classList.add('pwa-banner-hidden');
+      removeBanner();
+      debug('affichage ignoré : page de connexion');
+      return;
+    }
+
     if (detectInstalled()) {
       installed = true;
       document.documentElement.classList.add('pwa-banner-hidden');
       debug('affichage ignoré : application déjà installée');
+      return;
+    }
+    if (!deferredInstall) {
+      document.documentElement.classList.add('pwa-banner-hidden');
+      removeBanner();
+      debug('affichage ignoré : invite beforeinstallprompt indisponible');
       return;
     }
     if (Number(readStorage('local', dismissedKey) || 0) > Date.now()) {
@@ -297,12 +284,13 @@
   }
 
   function onInstallReady(event) {
-    deferredInstall = event?.detail || window.__deferredInstall || deferredInstall;
+    const installEvent = event?.detail || window.__deferredInstall;
+    if (!installEvent || isLoginPage()) return;
+    deferredInstall = installEvent;
     if (banner && bannerLabel && bannerInstallButton) {
       bannerLabel.textContent = getBannerText();
       bannerInstallButton.textContent = 'Installer';
       bannerInstallButton.disabled = false;
-      guideShown = false;
     }
     scheduleBanner();
   }
@@ -310,17 +298,13 @@
   function onAppInstalled() {
     installed = true;
     deferredInstall = null;
+    document.documentElement.classList.add('pwa-banner-hidden');
     writeStorage('local', 'pwa_installed', '1');
     removeBanner();
     debug('bannière masquée : événement appinstalled reçu');
   }
 
   window.addEventListener('ca:install-ready', onInstallReady);
-  window.addEventListener('beforeinstallprompt', event => {
-    if (!event.defaultPrevented) return;
-    deferredInstall = window.__deferredInstall || event;
-    scheduleBanner();
-  });
   window.addEventListener('appinstalled', onAppInstalled);
   window.addEventListener('resize', () => {
     if (banner && bannerLabel) bannerLabel.textContent = getBannerText();
