@@ -1,14 +1,26 @@
 (() => {
   'use strict';
 
+  const CONNECTION_CHECK_TIMEOUT_MS = 10000;
+  const CONNECTION_SLOW_THRESHOLD_MS = 8000;
+  const CONNECTION_CHECK_INTERVAL_MS = 20000;
+  const CONNECTION_RETRY_INTERVAL_MS = 5000;
+  const SLOW_DELAY_MS = 120000;
+  const OFFLINE_CONFIRMATION_DELAY_MS = 3000;
+  const VISIBILITY_GRACE_PERIOD_MS = 5000;
+  const DIALOG_DISMISS_SUPPRESSION_MS = 5 * 60 * 1000;
+
   let connectionDialog;
-  let pendingNavigation = '';
-  let pendingRetryAction = null;
-  let consecutiveBadChecks = 0;
   let connectionCheckRunning = false;
   let connectionCheckTimer = 0;
+  let offlineCheckTimer = 0;
   let retryRequested = false;
   let suppressDialogUntil = 0;
+  let offlineStartedAt = 0;
+  let badConnectionStartedAt = 0;
+  let visibilityGraceUntil = 0;
+  let visibilityChangeCount = 0;
+  let pageLoaded = document.readyState === 'complete';
 
   function scheduleConnectionCheck(delay) {
     window.clearTimeout(connectionCheckTimer);
@@ -18,8 +30,26 @@
   }
 
   function checkConnectionImmediately() {
-    window.clearTimeout(connectionCheckTimer);
-    void checkConnection(true);
+    scheduleConnectionCheck(0);
+  }
+
+  function canRunConnectionCheck() {
+    return pageLoaded
+      && document.visibilityState === 'visible'
+      && Date.now() >= visibilityGraceUntil;
+  }
+
+  function scheduleOfflineCheck() {
+    if (!offlineStartedAt) return;
+    window.clearTimeout(offlineCheckTimer);
+    if (!pageLoaded || document.visibilityState !== 'visible') return;
+    const delay = Math.max(
+      offlineStartedAt + OFFLINE_CONFIRMATION_DELAY_MS,
+      visibilityGraceUntil
+    ) - Date.now();
+    offlineCheckTimer = window.setTimeout(() => {
+      void checkConnection();
+    }, Math.max(0, delay));
   }
 
   function getConnectionDialog() {
@@ -54,148 +84,179 @@
       }
     });
     connectionDialog.addEventListener('close', () => {
-      pendingNavigation = '';
-      pendingRetryAction = null;
-      scheduleConnectionCheck(20000);
+      scheduleConnectionCheck(CONNECTION_CHECK_INTERVAL_MS);
     });
     connectionDialog.querySelector('[data-ca-connection-close]').addEventListener('click', () => {
       dismissConnectionDialog();
     });
     connectionDialog.querySelector('[data-ca-connection-retry]').addEventListener('click', async (event) => {
       const button = event.currentTarget;
-      if (pendingRetryAction) {
-        const retryAction = pendingRetryAction;
-        connectionDialog.close();
-        retryAction();
-        return;
-      }
-      if (pendingNavigation) {
-        const target = pendingNavigation;
-        connectionDialog.close();
-        window.location.assign(target);
-        return;
-      }
-
       retryRequested = true;
       button.disabled = true;
       button.textContent = 'Vérification...';
-      await checkConnection(true);
+      await checkConnection();
     });
     document.body.appendChild(connectionDialog);
     return connectionDialog;
   }
 
   function dismissConnectionDialog() {
-    suppressDialogUntil = Date.now() + 60 * 1000;
+    suppressDialogUntil = Date.now() + DIALOG_DISMISS_SUPPRESSION_MS;
     if (connectionDialog?.open) connectionDialog.close();
   }
 
-  function showConnectionInterruptedDialog(retryAction, title = 'Connexion faible') {
-    if (Date.now() < suppressDialogUntil) return;
-    pendingRetryAction = typeof retryAction === 'function' ? retryAction : null;
-    if (pendingRetryAction) pendingNavigation = '';
+  function showConnectionInterruptedDialog(title = 'Connexion faible', isConfirmedOffline = false) {
+    if (!isConfirmedOffline && Date.now() < suppressDialogUntil) return;
     const dialog = getConnectionDialog();
     dialog.querySelector('#caConnectionTitle').textContent = title;
     if (!dialog.open) {
       dialog.showModal();
-      scheduleConnectionCheck(1000);
     }
     dialog.querySelector('[data-ca-connection-retry]').focus({ preventScroll: true });
   }
 
-  function showOfflineDialog() {
-    if (!navigator.onLine) {
-      consecutiveBadChecks = 2;
-      showConnectionInterruptedDialog(null, 'Pas de connexion');
+  function closeConnectionDialogImmediately() {
+    if (!connectionDialog?.open) return;
+    connectionDialog.style.animation = 'none';
+    connectionDialog.close();
+    window.requestAnimationFrame(() => connectionDialog.style.removeProperty('animation'));
+  }
+
+  function resetRetryButton() {
+    if (!retryRequested) return;
+    retryRequested = false;
+    const retryButton = connectionDialog?.querySelector('[data-ca-connection-retry]');
+    if (retryButton) {
+      retryButton.disabled = false;
+      retryButton.textContent = 'Réessayer';
     }
   }
 
-  function hasSlowConnectionType() {
-    const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-    return ['2g', 'slow-2g'].includes(String(connection?.effectiveType || '').toLowerCase());
+  async function testConnection() {
+    const startedAt = performance.now();
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), CONNECTION_CHECK_TIMEOUT_MS);
+    try {
+      const response = await fetch(`/ping.txt?t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: controller.signal
+      });
+      const body = await response.text();
+      return response.ok
+        && body.trim() === 'ok'
+        && performance.now() - startedAt <= CONNECTION_SLOW_THRESHOLD_MS;
+    } catch (error) {
+      return false;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
   }
 
-  async function checkConnection(force = false) {
-    if (connectionCheckRunning || (!force && document.visibilityState === 'hidden')) return;
-    connectionCheckRunning = true;
-    let healthy = false;
-    try {
-      if (navigator.onLine) {
-        const startedAt = performance.now();
-        const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 3000);
-        try {
-          const response = await fetch(`/ping.txt?t=${Date.now()}`, {
-            cache: 'no-store',
-            signal: controller.signal
-          });
-          const body = await response.text();
-          healthy = response.ok
-            && body.trim() === 'ok'
-            && performance.now() - startedAt <= 2500
-            && !hasSlowConnectionType()
-            && navigator.onLine;
-        } finally {
-          window.clearTimeout(timeoutId);
-        }
+  async function checkConnection() {
+    if (connectionCheckRunning) {
+      resetRetryButton();
+      return;
+    }
+    if (!canRunConnectionCheck()) {
+      resetRetryButton();
+      if (offlineStartedAt) scheduleOfflineCheck();
+      else if (pageLoaded && document.visibilityState === 'visible') {
+        scheduleConnectionCheck(Math.max(0, visibilityGraceUntil - Date.now()));
       }
-    } catch (error) {
-      healthy = false;
+      return;
+    }
+    if (!offlineStartedAt && !navigator.onLine) {
+      offlineStartedAt = Date.now();
+      scheduleOfflineCheck();
+      return;
+    }
+
+    const outageStartedAt = offlineStartedAt;
+    const visibilityChangeCountAtStart = visibilityChangeCount;
+    if (outageStartedAt
+      && Date.now() - outageStartedAt < OFFLINE_CONFIRMATION_DELAY_MS) {
+      scheduleOfflineCheck();
+      return;
+    }
+
+    const connectionTestStartedAt = Date.now();
+    connectionCheckRunning = true;
+    let healthy;
+    try {
+      healthy = await testConnection();
     } finally {
       connectionCheckRunning = false;
-      if (retryRequested) {
-        retryRequested = false;
-        const retryButton = connectionDialog?.querySelector('[data-ca-connection-retry]');
-        if (retryButton) {
-          retryButton.disabled = false;
-          retryButton.textContent = 'Réessayer';
-        }
-      }
+      resetRetryButton();
     }
 
-    if (!navigator.onLine) {
-      consecutiveBadChecks = 2;
-      showConnectionInterruptedDialog(null, 'Pas de connexion');
-    } else if (healthy) {
-      consecutiveBadChecks = 0;
-      if (connectionDialog?.open) {
-        connectionDialog.style.animation = 'none';
-        connectionDialog.close();
+    if (!healthy
+      && (visibilityChangeCount !== visibilityChangeCountAtStart || !canRunConnectionCheck())) {
+      if (offlineStartedAt) scheduleOfflineCheck();
+      else if (document.visibilityState === 'visible') {
+        scheduleConnectionCheck(Math.max(0, visibilityGraceUntil - Date.now()));
       }
+      return;
+    }
+
+    if (healthy) {
+      offlineStartedAt = 0;
+      badConnectionStartedAt = 0;
+      window.clearTimeout(offlineCheckTimer);
+      closeConnectionDialogImmediately();
     } else {
-      consecutiveBadChecks += 1;
-      if (consecutiveBadChecks >= 2) {
-        showConnectionInterruptedDialog(null, 'Connexion faible');
+      if (offlineStartedAt !== outageStartedAt) {
+        if (offlineStartedAt) scheduleOfflineCheck();
+        else scheduleConnectionCheck(0);
+        return;
+      }
+      if (!badConnectionStartedAt) {
+        badConnectionStartedAt = outageStartedAt || connectionTestStartedAt;
+      }
+      const badDuration = Date.now() - badConnectionStartedAt;
+      if (badDuration >= SLOW_DELAY_MS) {
+        const title = outageStartedAt ? 'Pas de connexion' : 'Connexion faible';
+        showConnectionInterruptedDialog(title, Boolean(outageStartedAt));
       }
     }
-    scheduleConnectionCheck(connectionDialog?.open ? 1000 : 20000);
+    scheduleConnectionCheck(badConnectionStartedAt
+      ? CONNECTION_RETRY_INTERVAL_MS
+      : CONNECTION_CHECK_INTERVAL_MS);
   }
 
-  window.addEventListener('offline', showOfflineDialog);
-  window.addEventListener('online', checkConnectionImmediately);
+  window.addEventListener('offline', () => {
+    offlineStartedAt = Date.now();
+    window.clearTimeout(connectionCheckTimer);
+    scheduleOfflineCheck();
+  });
+  window.addEventListener('online', () => {
+    offlineStartedAt = 0;
+    window.clearTimeout(offlineCheckTimer);
+    checkConnectionImmediately();
+  });
   const networkConnection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
   networkConnection?.addEventListener('change', checkConnectionImmediately);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkConnectionImmediately();
+    visibilityChangeCount += 1;
+    if (document.visibilityState === 'visible') {
+      visibilityGraceUntil = Date.now() + VISIBILITY_GRACE_PERIOD_MS;
+      if (offlineStartedAt) scheduleOfflineCheck();
+      else scheduleConnectionCheck(VISIBILITY_GRACE_PERIOD_MS);
+    } else {
+      window.clearTimeout(connectionCheckTimer);
+      window.clearTimeout(offlineCheckTimer);
+    }
   });
-  if (!navigator.onLine) showOfflineDialog();
-  void checkConnection(true);
-
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', (event) => {
-      if (event.data?.type !== 'CA_NAVIGATION_NETWORK_FAILURE') return;
-      try {
-        const target = new URL(event.data.url, window.location.href);
-        if (target.origin !== window.location.origin) return;
-        pendingNavigation = target.href;
-        showConnectionInterruptedDialog();
-      } catch (error) {
-        console.error('Échec de lecture de la destination hors connexion.', error);
-      }
-    });
+  window.addEventListener('load', () => {
+    pageLoaded = true;
+    if (!navigator.onLine && !offlineStartedAt) offlineStartedAt = Date.now();
+    if (offlineStartedAt) scheduleOfflineCheck();
+    else checkConnectionImmediately();
+  }, { once: true });
+  if (!navigator.onLine) offlineStartedAt = Date.now();
+  if (pageLoaded) {
+    if (offlineStartedAt) scheduleOfflineCheck();
+    else checkConnectionImmediately();
   }
-
-  window.showConnectionInterruptedDialog = showConnectionInterruptedDialog;
 
   if (!('serviceWorker' in navigator)) {
     console.warn('Ce navigateur ne prend pas en charge les Service Workers.');
