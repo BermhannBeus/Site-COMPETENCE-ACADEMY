@@ -3,10 +3,10 @@
 
   const QUIZ_BACKEND_URL = window.COURSE_QUIZ_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5100'
-    : 'https://competence-academy-quiz.onrender.com');
+    : 'https://quiz.competenceacademyht.com');
   const ACCOUNT_API_URL = window.COURSE_API_BASE_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
     ? 'http://localhost:5000/api'
-    : 'https://site-competence-academy-backend.onrender.com/api');
+    : 'https://api.competenceacademyht.com/api');
   const QUESTION_SECONDS = 25;
   const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil.';
   let singleSessionRedirectStarted = false;
@@ -82,9 +82,12 @@
   async function quizApiRequest(path, body) {
     let response;
     try {
-      const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
+      const token = window.caStudentAccessToken
+        || localStorage.getItem('ca_token')
+        || sessionStorage.getItem('ca_token');
       response = await fetch(`${QUIZ_BACKEND_URL}${path}`, {
         method: 'POST',
+        credentials: 'omit',
         headers: {
           Accept: 'application/json',
           'Content-Type': 'application/json',
@@ -97,7 +100,30 @@
       requestError.cause = error;
       throw requestError;
     }
-    const data = await response.json().catch(() => ({}));
+    let data = await response.json().catch(() => ({}));
+    if (response.status === 401 && window.caRefreshStudentSession) {
+      try {
+        await window.caRefreshStudentSession(ACCOUNT_API_URL);
+        const token = window.caStudentAccessToken
+          || localStorage.getItem('ca_token')
+          || sessionStorage.getItem('ca_token');
+        response = await fetch(`${QUIZ_BACKEND_URL}${path}`, {
+          method: 'POST',
+          credentials: 'omit',
+          headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+            ...(token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {})
+          },
+          body: JSON.stringify(body)
+        });
+        data = await response.json().catch(() => ({}));
+      } catch (error) {
+        const requestError = new Error('Quiz momentanément indisponible. Vérifiez votre connexion et réessayez.');
+        requestError.cause = error;
+        throw requestError;
+      }
+    }
     if (!response.ok) {
       const error = new Error(data.message || '');
       error.status = response.status;
@@ -305,11 +331,28 @@
       console.error('Could not load the saved student profile:', error);
     }
     try {
-      const token = localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token');
-      const response = await fetch(`${ACCOUNT_API_URL}/me`, {
+      const token = window.caStudentAccessToken
+        || localStorage.getItem('ca_token')
+        || sessionStorage.getItem('ca_token');
+      let response = await fetch(`${ACCOUNT_API_URL}/me`, {
         credentials: 'include',
         headers: token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {}
       });
+      if (response.status === 401 && window.caRefreshStudentSession) {
+        try {
+          await window.caRefreshStudentSession(ACCOUNT_API_URL);
+          response = await fetch(`${ACCOUNT_API_URL}/me`, {
+            credentials: 'include',
+            headers: window.caStudentAccessToken
+              ? { Authorization: `Bearer ${window.caStudentAccessToken}` }
+              : token && token !== 'undefined'
+                ? { Authorization: `Bearer ${token}` }
+                : {}
+          });
+        } catch (error) {
+          return;
+        }
+      }
       if (!response.ok) {
         if (response.status === 401) {
           const data = await response.json().catch(() => ({}));
