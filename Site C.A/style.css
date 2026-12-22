@@ -7734,7 +7734,6 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
   visibility: visible;
   transform: translateY(0);
   transition: opacity 250ms ease, transform 250ms ease, visibility 0s linear 250ms;
-  animation: ca-splash-safety 2s linear forwards;
   will-change: transform, opacity;
 }
 
@@ -7873,21 +7872,6 @@ html:not(.ca-splash-seen):has(.goodlock-splash:not(.hide)) {
 @keyframes splashProgress {
   from {
     transform: translateX(0);
-  }
-
-  @keyframes ca-splash-safety {
-    0%,
-    99.99% {
-      opacity: 1;
-      visibility: visible;
-      pointer-events: auto;
-    }
-
-    100% {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
   }
 
   to {
