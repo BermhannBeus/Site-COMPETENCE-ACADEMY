@@ -159,20 +159,6 @@
         );
     }
 
-    function showCourseConnectionNotice(error) {
-        if (window.__CA_CONFIG__.coursePageInitialized) return;
-        if (navigator.onLine || (error && !isCourseNetworkFailure(error))) return;
-        const showDialog = () => {
-            if (typeof window.showConnectionInterruptedDialog === 'function') {
-                window.showConnectionInterruptedDialog(() => window.location.reload());
-            }
-        };
-        if (typeof window.showConnectionInterruptedDialog === 'function') {
-            showDialog();
-        } else {
-            document.addEventListener('DOMContentLoaded', showDialog, { once: true });
-        }
-    }
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
 
     function concealCoursePage() {
@@ -1159,17 +1145,11 @@
         const headers = { 'Content-Type': 'application/json' };
         if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
 
-        let response;
-        try {
-            response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}${path}`, {
-                ...options,
-                headers: { ...headers, ...(options && options.headers) },
-                credentials: 'include'
-            });
-        } catch (error) {
-            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
-            throw error;
-        }
+        const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}${path}`, {
+            ...options,
+            headers: { ...headers, ...(options && options.headers) },
+            credentials: 'include'
+        });
         const data = await response.json().catch(() => ({}));
         if (!response.ok || !data.success) {
             if ([401, 403].includes(response.status)) {
@@ -1177,7 +1157,6 @@
             }
             const error = new Error(data.message || 'Une erreur est survenue lors de la mise à jour de votre progression.');
             error.status = response.status;
-            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
             throw error;
         }
         return data;
@@ -2008,7 +1987,7 @@
                     }
                 });
             }).catch(function(error) {
-                if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
+                console.warn('Impossible de charger les informations du tableau de bord étudiant.', error);
             })
         ]);
         courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
@@ -2063,7 +2042,7 @@
             await initializeCourseVideosAndProgress();
             await traiterRetourPaiement();
         } catch (error) {
-            showCourseConnectionNotice(error);
+            console.error('Échec du chargement des données du cours.', error);
         } finally {
             if (sessionVerified && !sessionRedirectStarted && window.__CA_CONFIG__.courseSessionVerified) {
                 window.__CA_CONFIG__.coursePageInitialized = true;
