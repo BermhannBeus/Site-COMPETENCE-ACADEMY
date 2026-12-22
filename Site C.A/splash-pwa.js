@@ -6,6 +6,7 @@
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const debugEnabled = new URLSearchParams(window.location.search).get('pwa-debug') === '1';
   const dismissedKey = 'ca-install-dismissed-until';
+  const homeRestoreReloadKey = 'ca-home-bfcache-reload';
   let deferredInstall = window.__deferredInstall || null;
   let splashClosed = !splash || document.documentElement.classList.contains('ca-splash-seen');
   let installed = false;
@@ -47,6 +48,11 @@
   function isLoginPage() {
     const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
     return path === '/login' || path === '/login.html';
+  }
+
+  function isHomePage() {
+    const path = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+    return path === '/' || path === '/index.html';
   }
 
   function getBannerText() {
@@ -240,6 +246,10 @@
 
   function finishSplash() {
     if (splashClosed) return;
+    if (performance.now() - startedAt >= 3720) {
+      hideSplashImmediately();
+      return;
+    }
     splashClosed = true;
     window.clearTimeout(splashTimer);
     splash.classList.add('hide');
@@ -268,19 +278,19 @@
     scheduleBanner();
   }
 
-  function initializeSplash() {
-    if (splashClosed) {
-      window.dispatchEvent(new CustomEvent('ca:splash-hidden'));
-      scheduleBanner();
-      return;
+  function clearHomeRestoreReloadFlag() {
+    try {
+      window.sessionStorage.removeItem(homeRestoreReloadKey);
+    } catch (error) {
+      console.warn('Impossible de réinitialiser le marqueur de restauration de l’accueil.', error);
     }
+  }
 
-    const targetDuration = 1500;
-    const elapsed = performance.now() - startedAt;
-    const fadeDuration = reducedMotion ? 0 : 280;
-    const targetDelay = Math.max(0, targetDuration - elapsed - fadeDuration);
-    const safetyDelay = Math.max(0, 2000 - elapsed);
-    splashTimer = window.setTimeout(finishSplash, Math.min(targetDelay, safetyDelay));
+  function showSplashForReload() {
+    if (!splash) return;
+    splash.hidden = false;
+    splash.classList.remove('hide');
+    splashClosed = false;
   }
 
   function onInstallReady(event) {
@@ -317,26 +327,28 @@
   installed = detectInstalled();
   if (installed) debug('affichage ignoré : application déjà installée');
 
-  if (splash) {
-    splash.addEventListener('pointerdown', event => {
-      if (!event.target.closest('#splash-screen')) return;
-      event.preventDefault();
-      finishSplash();
-    });
-    splash.addEventListener('keydown', event => {
-      if (!['Enter', ' '].includes(event.key)) return;
-      event.preventDefault();
-      finishSplash();
-    });
-  }
-
-  window.addEventListener('DOMContentLoaded', initializeSplash, { once: true });
-  if (document.readyState !== 'loading') initializeSplash();
+  window.addEventListener('load', finishSplash, { once: true });
+  if (document.readyState === 'complete') finishSplash();
   scheduleBanner();
   window.addEventListener('pageshow', event => {
-    if (event.persisted) hideSplashImmediately();
+    if (!event.persisted) {
+      if (isHomePage()) clearHomeRestoreReloadFlag();
+      return;
+    }
+    if (!isHomePage()) {
+      hideSplashImmediately();
+      return;
+    }
+    if (readStorage('session', homeRestoreReloadKey) === '1') {
+      clearHomeRestoreReloadFlag();
+      hideSplashImmediately();
+      return;
+    }
+    writeStorage('session', homeRestoreReloadKey, '1');
+    showSplashForReload();
+    window.location.reload();
   });
-  window.setTimeout(hideSplashImmediately, Math.max(0, 2000 - (performance.now() - startedAt)));
+  splashTimer = window.setTimeout(hideSplashImmediately, Math.max(0, 4000 - (performance.now() - startedAt)));
 
   if (window.__deferredInstall) {
     deferredInstall = window.__deferredInstall;
