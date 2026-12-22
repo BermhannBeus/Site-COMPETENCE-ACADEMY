@@ -21,6 +21,7 @@ const { OAuth2Client } = require('google-auth-library');
 const nodemailer = require('nodemailer');
 const PDFDocument = require('pdfkit');
 const path = require('path');
+const { validateRegistrationPhone } = require('./registration-phone-validation');
 
 const getTranzakApiBaseUrl = () => {
     const configuredUrl = String(process.env.TRANZAK_API_URL || 'https://api.tranzak.co').trim();
@@ -975,7 +976,9 @@ const COURSE_VIDEO_SEQUENCES = {
     videographie: ['videographie-cadrage'],
     montage: ['montage-rythmique'],
     quickbooks: ['quickbooks-introduction'],
-    surveillance: ['surveillance-installation']
+    surveillance: ['surveillance-installation'],
+    reseaux: [],
+    'depannage-ordinateur': []
 };
 const COURSE_TITLES = {
     bureautique: 'Informatique Bureautique',
@@ -984,10 +987,8 @@ const COURSE_TITLES = {
     videographie: 'Vidéographie',
     montage: 'Montage Vidéo',
     quickbooks: 'QuickBooks',
-    surveillance: 'Surveillance'
-};
-const SYLLABUS_ONLY_COURSES = {
-    reseaux: 'Réseaux',
+    surveillance: 'Surveillance',
+    reseaux: 'Réseaux informatiques',
     'depannage-ordinateur': 'Dépannage d’ordinateur'
 };
 const REGISTRATION_COURSE_LABELS = {
@@ -997,16 +998,18 @@ const REGISTRATION_COURSE_LABELS = {
     videographie: 'Vidéographie',
     montage: 'Montage Vidéo',
     quickbooks: 'QuickBooks',
-    surveillance: 'Caméra de surveillance'
+    surveillance: 'Caméra de surveillance',
+    reseaux: 'Réseaux informatiques',
+    'depannage-ordinateur': 'Dépannage d’ordinateur'
 };
 const COURSE_ACCESS_CATEGORIES = Object.keys(COURSE_TITLES);
-const COURSE_SYLLABUS_CATEGORIES = [
-    ...COURSE_ACCESS_CATEGORIES,
-    ...Object.keys(SYLLABUS_ONLY_COURSES)
-];
+const COURSE_SYLLABUS_CATEGORIES = COURSE_ACCESS_CATEGORIES;
 const COURSE_DOCUMENT_CATEGORIES = COURSE_SYLLABUS_CATEGORIES;
-const getCourseSyllabusTitle = (courseId) => COURSE_TITLES[courseId] || SYLLABUS_ONLY_COURSES[courseId];
+const getCourseSyllabusTitle = (courseId) => COURSE_TITLES[courseId];
 const COURSE_PRICE_DEFAULT_AMOUNT = 5000;
+const COURSE_PRICE_DEFAULTED_CATEGORIES = COURSE_ACCESS_CATEGORIES.filter(
+    (courseId) => !['reseaux', 'depannage-ordinateur'].includes(courseId)
+);
 const COURSE_PAYMENT_CURRENCY = 'HTG';
 const getCourseForVideo = (videoId) => {
     const existingCourse = COURSE_ACCESS_CATEGORIES.find(
@@ -3869,7 +3872,9 @@ const REGISTRATION_FORMATIONS = [
     'Vidéographie',
     'Montage Vidéo',
     'QuickBooks',
-    'Caméra de surveillance'
+    'Caméra de surveillance',
+    'Réseaux informatiques',
+    'Dépannage d’ordinateur'
 ];
 
 const registrationPdfCache = new Map();
@@ -4104,6 +4109,24 @@ app.post('/api/registrations/payment', async (req, res) => {
             || !req.body?.emergencyAddress || !req.body?.emergencyPhone) {
             return res.status(400).json({ success: false, message: 'Veuillez remplir tous les champs obligatoires du formulaire.' });
         }
+        const primaryPhone = validateRegistrationPhone(req.body.phone, req.body.phoneCountry);
+        if (!primaryPhone.valid) {
+            return res.status(400).json({
+                success: false,
+                message: 'Le téléphone principal doit être valide pour le pays sélectionné.'
+            });
+        }
+        const secondaryPhone = validateRegistrationPhone(
+            req.body.secondaryPhone,
+            req.body.secondaryPhoneCountry,
+            true
+        );
+        if (!secondaryPhone.valid) {
+            return res.status(400).json({
+                success: false,
+                message: 'Le téléphone secondaire doit être valide pour le pays sélectionné.'
+            });
+        }
         if (!/^\S+@\S+\.\S+$/.test(email)) {
             return res.status(400).json({ success: false, message: 'Adresse e-mail invalide.' });
         }
@@ -4129,8 +4152,8 @@ app.post('/api/registrations/payment', async (req, res) => {
             firstName: String(req.body?.firstName || '').trim(),
             birthDate: String(req.body?.birthDate || ''),
             gender: String(req.body?.gender || '').trim(),
-            phone: String(req.body?.phone || '').trim(),
-            secondaryPhone: String(req.body?.secondaryPhone || '').trim(),
+            phone: primaryPhone.number,
+            secondaryPhone: secondaryPhone.number,
             address: String(req.body?.address || '').trim(),
             city: String(req.body?.city || '').trim(),
             department: String(req.body?.department || '').trim(),
@@ -6400,7 +6423,10 @@ app.get('/api/course-prices', async (req, res) => {
                 return {
                     courseId,
                     courseName: COURSE_TITLES[courseId],
-                    amount: price?.amount ?? COURSE_PRICE_DEFAULT_AMOUNT,
+                    amount: price?.amount ?? (COURSE_PRICE_DEFAULTED_CATEGORIES.includes(courseId)
+                        ? COURSE_PRICE_DEFAULT_AMOUNT
+                        : null),
+                    configured: Boolean(price) || COURSE_PRICE_DEFAULTED_CATEGORIES.includes(courseId),
                     currencyCode: COURSE_PAYMENT_CURRENCY
                 };
             })
@@ -6421,7 +6447,10 @@ app.get('/api/admin/course-prices', requireCourseAdmin, async (req, res) => {
                 return {
                     courseId,
                     courseName: COURSE_TITLES[courseId],
-                    amount: price?.amount ?? COURSE_PRICE_DEFAULT_AMOUNT,
+                    amount: price?.amount ?? (COURSE_PRICE_DEFAULTED_CATEGORIES.includes(courseId)
+                        ? COURSE_PRICE_DEFAULT_AMOUNT
+                        : null),
+                    configured: Boolean(price) || COURSE_PRICE_DEFAULTED_CATEGORIES.includes(courseId),
                     currencyCode: COURSE_PAYMENT_CURRENCY,
                     updatedAt: price?.updatedAt || null
                 };
@@ -7178,7 +7207,7 @@ const startServer = async () => {
         serverSelectionTimeoutMS: 10000
     });
     console.log('MongoDB connected');
-    await CoursePrice.bulkWrite(COURSE_ACCESS_CATEGORIES.map((courseId) => ({
+    await CoursePrice.bulkWrite(COURSE_PRICE_DEFAULTED_CATEGORIES.map((courseId) => ({
         updateOne: {
             filter: { courseId },
             update: {
