@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="course-loading">
+<html lang="fr" class="auth-pending">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -46,45 +46,12 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
 <style>
-    html.auth-pending,
-    html.course-loading,
-    html.auth-pending body,
-    html.course-loading body {
-        overflow: hidden;
-    }
-
-    html.auth-pending body > :not(#coursePreloader):not(.ca-connection-dialog),
-    html.course-loading body > :not(#coursePreloader):not(.ca-connection-dialog) {
+    html.auth-pending .course-card-wrapper {
         visibility: hidden;
-    }
-    html:not(.auth-pending):not(.course-loading) #coursePreloader {
-        display: none;
-    }
-    #coursePreloader {
-        position: fixed;
-        z-index: 2147483647;
-        inset: 0;
-        display: grid;
-        place-items: center;
-        padding: 0;
-        background: #F0F0FF;
-        color: #00033f;
-        font-family: "Plus Jakarta Sans", system-ui, sans-serif;
     }
 </style>
 <script>
     let sessionRedirectStarted = false;
-
-    function finishCoursePreloader() {
-        if (!window.__CA_CONFIG__.courseSessionVerified || sessionRedirectStarted) return;
-        document.documentElement.classList.remove('auth-pending', 'course-loading');
-        const preloader = document.getElementById('coursePreloader');
-        if (preloader) preloader.setAttribute('aria-busy', 'false');
-        if (window.__CA_CONFIG__?.courseLoadFallbackTimer) {
-            window.clearTimeout(window.__CA_CONFIG__.courseLoadFallbackTimer);
-            window.__CA_CONFIG__.courseLoadFallbackTimer = null;
-        }
-    }
 
     window.__CA_CONFIG__ = window.__CA_CONFIG__ || {};
     window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -209,12 +176,7 @@
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
 
     function concealCoursePage() {
-        document.documentElement.classList.add('auth-pending', 'course-loading');
-        const preloader = document.getElementById('coursePreloader');
-        if (preloader) {
-            preloader.hidden = false;
-            preloader.setAttribute('aria-busy', 'true');
-        }
+        document.documentElement.classList.add('auth-pending');
     }
 
     function redirectToLogin(clearSession) {
@@ -443,7 +405,16 @@
         return sessionPromise;
     }
 
-    window.__CA_CONFIG__.courseSessionPromise = verifyCourseSession();
+    window.__CA_CONFIG__.courseSessionPromise = new Promise((resolve) => {
+        const startVerification = () => {
+            void verifyCourseSession().then(resolve);
+        };
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startVerification, { once: true });
+        } else {
+            startVerification();
+        }
+    });
     window.addEventListener('pageshow', (event) => {
         if (!event.persisted) return;
         sessionRedirectStarted = false;
@@ -451,14 +422,13 @@
         void verifyCourseSession().then((isValid) => {
             if (!isValid || sessionRedirectStarted) return;
             window.__CA_CONFIG__.coursePageInitialized = true;
-            finishCoursePreloader();
         });
     });
 
 </script>
 
 
-    <script src="/session-refresh.js"></script>
+    <script defer src="/session-refresh.js"></script>
     <link rel="stylesheet" href="cours-en-ligne.css?v=20261220-dashboard-logo">
     <link rel="stylesheet" href="student-dashboard.css">
     <link rel="stylesheet" href="pdf-viewer.css">
@@ -471,15 +441,8 @@
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
-    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body class="course-pwa-banner-flow">
-    <div id="coursePreloader" class="course-preloader" role="status" aria-live="polite" aria-atomic="true" aria-busy="true">
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Vérification de la session</span>
-    </div>
     <nav class="navbar">
         <div class="logo">
             <img src="Logo.png" alt="Logo">
@@ -500,7 +463,7 @@
         <div class="online-panel-header">
             <div class="online-panel-title">
                 <span class="profile-avatar" aria-hidden="true">
-                    <img id="onlineAvatarImage" alt="" referrerpolicy="no-referrer" loading="eager" decoding="async" hidden>
+                    <img id="onlineAvatarImage" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async" hidden>
                     <span id="onlineAvatarFallback" hidden></span>
                 </span>
                 <div class="profile-identity">
@@ -541,7 +504,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="bureautique-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?q=80&w=600"></video>
+                        <video id="bureautique-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-bureautique">
                         <div class="lock-form-container">
@@ -598,7 +561,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="photo-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?q=80&w=600"></video>
+                        <video id="photo-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-photo">
                         <div class="lock-form-container">
@@ -655,7 +618,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="design-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1626785774573-4b799315345d?q=80&w=600"></video>
+                        <video id="design-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-design">
                         <div class="lock-form-container">
@@ -712,7 +675,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="video-vid" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?q=80&w=600"></video>
+                        <video id="video-vid" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-vid">
                         <div class="lock-form-container">
@@ -769,7 +732,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="montage-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?q=80&w=600"></video>
+                        <video id="montage-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-montage">
                         <div class="lock-form-container">
@@ -826,7 +789,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="quickbooks-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1554224155-6726b3ff858f?q=80&w=600"></video>
+                        <video id="quickbooks-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-quickbooks">
                         <div class="lock-form-container">
@@ -883,7 +846,7 @@
             <section class="course-card">
                 <div class="video-wrapper">
                     <div class="video-container">
-                        <video id="surveillance-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture poster="https://images.unsplash.com/photo-1557597774-9d273605dfa9?q=80&w=600"></video>
+                        <video id="surveillance-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&q=60&w=480"></video>
                     </div>
                     <div class="overlay-lock" id="lock-surveillance">
                         <div class="lock-form-container">
@@ -1020,7 +983,7 @@
     <aside class="sd-drawer" id="sdDrawer" role="dialog" aria-modal="true" aria-labelledby="sdTitle" aria-hidden="true" data-theme="light">
         <header class="sd-header">
             <span class="sd-avatar" aria-hidden="true">
-                <img id="sdAvatarImage" alt="" referrerpolicy="no-referrer" loading="eager" decoding="async" hidden>
+                <img id="sdAvatarImage" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async" hidden>
                 <span id="sdAvatarFallback">É</span>
             </span>
             <div class="sd-identity">
@@ -1256,6 +1219,13 @@
     let pendingTranzakCardPayment = null;
     let tranzakCardScriptPromise = null;
 
+    function coursePriceLabel(courseName, price) {
+        if (!price || price.amount == null || price.configured === false) {
+            return `${courseName} — Tarif à configurer`;
+        }
+        return `${courseName} — ${new Intl.NumberFormat('fr-HT').format(price.amount)} ${price.currencyCode}`;
+    }
+
     function ouvrirChoixPaiement(courseId) {
         selectedPaymentCourseId = courseId;
         pendingTranzakCardPayment = null;
@@ -1266,9 +1236,7 @@
         const price = coursePrices.get(courseId);
         const courseName = document.querySelector(`.course-card-wrapper[data-category="${courseId}"] .category-badge`)?.textContent.trim()
             || courseId;
-        paymentMethodCourse.textContent = price
-            ? `${courseName} — ${new Intl.NumberFormat('fr-HT').format(price.amount)} ${price.currencyCode}`
-            : courseName;
+        paymentMethodCourse.textContent = coursePriceLabel(courseName, price);
         paymentMethodNotice.hidden = true;
         paymentMethodDialog.showModal();
         if (!coursePricesLoaded) {
@@ -1307,6 +1275,13 @@
         button.disabled = true;
         paymentMethodNotice.hidden = true;
         try {
+            if (!coursePricesLoaded) await afficherTarifsCours();
+            const price = coursePrices.get(courseId);
+            if (!price || price.amount == null || price.configured === false) {
+                paymentMethodNotice.textContent = 'Le tarif de cette formation doit être configuré avant le paiement.';
+                paymentMethodNotice.hidden = false;
+                return;
+            }
             const payment = await courseApiRequest('/pay-tranzak', {
                 method: 'POST',
                 body: JSON.stringify({ courseId, paymentMethod })
@@ -1424,9 +1399,7 @@
                     const courseName = document.querySelector(`.course-card-wrapper[data-category="${selectedPaymentCourseId}"] .category-badge`)?.textContent.trim()
                         || selectedPaymentCourseId;
                     const price = coursePrices.get(selectedPaymentCourseId);
-                    if (price) {
-                        paymentMethodCourse.textContent = `${courseName} — ${new Intl.NumberFormat('fr-HT').format(price.amount)} ${price.currencyCode}`;
-                    }
+                    paymentMethodCourse.textContent = coursePriceLabel(courseName, price);
                     paymentMethodNotice.hidden = true;
                 }
             })();
@@ -1845,6 +1818,7 @@
     }
 
     async function selectionnerVideo(videoId) {
+        if (!window.__CA_CONFIG__.courseSessionVerified) return;
         const item = document.querySelector(`.course-video-item[data-video-id="${videoId}"]`);
         if (!item) return;
 
@@ -1866,6 +1840,9 @@
             return;
         }
 
+        if (video.dataset.poster && video.poster !== video.dataset.poster) {
+            video.poster = video.dataset.poster;
+        }
         const videoUrl = new URL(item.dataset.videoSrc, document.baseURI).href;
         if (video.dataset.selectedSource !== videoUrl) {
             video.dataset.selectedSource = videoUrl;
@@ -2020,22 +1997,24 @@
         if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
         syncCourseProgress();
 
-        const progressResult = await courseApiRequest('/course-progress', { method: 'GET' });
+        const [progressResult] = await Promise.all([
+            courseApiRequest('/course-progress', { method: 'GET' }),
+            courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
+                (data.documents || []).forEach(function(documentInfo) {
+                    const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
+                    const documentName = wrapper?.querySelector('.document-list .doc-name');
+                    if (documentName && typeof documentInfo.fileName === 'string') {
+                        documentName.textContent = documentInfo.fileName;
+                    }
+                });
+            }).catch(function(error) {
+                if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
+            })
+        ]);
         courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
         courseProgress.completedVideoIds = progressResult.progress.completedVideoIds;
         initializeCourseVideos();
         syncCourseProgress();
-        courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
-            (data.documents || []).forEach(function(documentInfo) {
-                const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
-                const documentName = wrapper?.querySelector('.document-list .doc-name');
-                if (documentName && typeof documentInfo.fileName === 'string') {
-                    documentName.textContent = documentInfo.fileName;
-                }
-            });
-        }).catch(function(error) {
-            if (isCourseNetworkFailure(error)) showCourseConnectionNotice(error);
-        });
 
         if (pendingEmailCourseAccess) {
             const pendingAccess = pendingEmailCourseAccess;
@@ -2088,7 +2067,6 @@
         } finally {
             if (sessionVerified && !sessionRedirectStarted && window.__CA_CONFIG__.courseSessionVerified) {
                 window.__CA_CONFIG__.coursePageInitialized = true;
-                finishCoursePreloader();
             }
         }
     }
@@ -2123,6 +2101,5 @@
 <script defer src="pdf-viewer.js"></script>
 <script defer src="student-dashboard.js"></script>
 
-    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
