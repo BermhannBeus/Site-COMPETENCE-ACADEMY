@@ -502,6 +502,21 @@ body {
     box-sizing: border-box;
 }
 
+.signup-grid > #signupSubmitButton {
+    display: block;
+    width: min(100%, 400px);
+    margin-inline: auto;
+}
+
+.signup-captcha-frame #signupCaptchaWidget.is-compact {
+    display: flex;
+    justify-content: center;
+}
+
+.signup-captcha-frame #signupCaptchaWidget.is-compact > * {
+    margin-inline: auto;
+}
+
 .social-btn {
     flex: 1;
     display: flex;
@@ -1516,8 +1531,8 @@ body * {
     width: 100%;
     min-width: 0;
     justify-items: stretch;
-    gap: 10px;
-    margin: 4px 0 18px;
+    gap: 16px;
+    margin: 16px 0 18px;
     color: #64748b;
     font-size: .86rem;
     text-align: center;
@@ -1751,7 +1766,7 @@ body,
     flex-wrap: nowrap;
     width: 100%;
     min-width: 0;
-    min-height: 42px;
+    min-height: 44px;
     align-items: center;
     gap: 12px;
     padding: 8px 14px;
@@ -1776,6 +1791,7 @@ body,
     min-width: 0;
     overflow-wrap: anywhere;
     white-space: normal;
+    line-height: 1.25;
 }
 
 .signup-course-option > input {
@@ -1889,13 +1905,15 @@ body,
     color: #00033f;
 }
 
-@media (max-width: 480px) {
+@media (min-width: 480px) {
+    .signup-course-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 479px) {
     .signup-course-options {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .signup-course-option {
-        min-height: 42px;
     }
 }
 
@@ -1909,15 +1927,18 @@ body,
     }
 }
 
+@media (max-width: 480px) {
+    .auth-wrapper.signup-layout .auth-container {
+        padding: 4px;
+    }
+
+    .auth-wrapper.signup-layout .auth-panel {
+        padding-right: 0;
+        padding-left: 0;
+    }
+}
+
 @media (max-width: 600px) {
-    .signup-grid > .signup-captcha {
-        padding: 0;
-    }
-
-    .signup-google-option {
-        gap: 8px;
-    }
-
     #googleSignupSignInButton {
         min-height: 46px;
     }
@@ -1965,4 +1986,73 @@ body,
         padding-right: 12px;
         padding-left: 12px;
     }
+}
+
+.auth-wrapper:has(#loginForm.active),
+.auth-panel:has(#loginForm.active),
+#loginForm.active {
+    overflow-x: visible;
+}
+
+.auth-container:has(#loginForm.active) {
+    box-shadow: none;
+}
+
+#loginForm .btn-submit {
+    display: block;
+    width: min(100%, 400px);
+    height: 44px;
+    min-height: 44px;
+    margin-inline: auto;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 4px;
+    background: #000641;
+    box-shadow: none;
+    filter: none;
+    transform: none;
+    transition: background-color .18s ease;
+}
+
+#loginForm .btn-submit:hover {
+    background: #111b75;
+    box-shadow: none;
+    filter: none;
+    transform: none;
+}
+
+#loginForm .btn-submit:active {
+    background: #000641;
+    box-shadow: none;
+    filter: none;
+    transform: none;
+}
+
+#loginForm .btn-submit:focus {
+    box-shadow: none;
+    filter: none;
+}
+
+#loginForm .btn-submit:focus-visible {
+    outline: 2px solid #0056b3;
+    outline-offset: 2px;
+}
+
+#loginForm .btn-submit::before,
+#loginForm .btn-submit::after {
+    content: none;
+    box-shadow: none;
+    filter: none;
+}
+
+#googleSignInButton {
+    width: min(100%, 400px);
+}
+
+#googleSignInButton iframe {
+    display: block;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    filter: none;
 }
