@@ -1,13 +1,17 @@
-const VERSION = 'v12';
+const VERSION = 'v16';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 10000;
 const APP_SHELL = [
   '/',
   '/index.html',
+  '/Login.html',
+  '/Login.css',
+  '/global-loading.css',
+  '/global-loading.js',
   '/offline.html',
   '/manifest.webmanifest?v=5',
   '/style.css',
-  '/pwa-ui.css?v=5',
+  '/pwa-ui.css?v=6',
   '/splash-pwa.js',
   '/pwa-register.js',
   '/Logo.png',
@@ -48,6 +52,7 @@ self.addEventListener('message', event => {
 });
 
 function isExcludedRequest(request, url) {
+  if (url.pathname === '/ping.txt') return true;
   const requestedHeaders = request.headers.get('access-control-request-headers') || '';
   const hasAuthorization = request.headers.has('authorization')
     || /(?:^|,\s*)authorization(?:\s*,|$)/i.test(requestedHeaders);
@@ -148,6 +153,24 @@ async function networkOnly(request) {
   }
 }
 
+async function protectedCourseNavigation(request) {
+  try {
+    return await fetchWithTimeout(request);
+  } catch (error) {
+    return Response.redirect(new URL('/Login.html', self.location.origin).href, 302);
+  }
+}
+
+function isProtectedCoursePage(url) {
+  let pathname;
+  try {
+    pathname = decodeURIComponent(url.pathname).toLowerCase();
+  } catch (error) {
+    return false;
+  }
+  return pathname.endsWith('/cours en ligne.html');
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const requestUrl = new URL(request.url);
@@ -157,6 +180,10 @@ self.addEventListener('fetch', event => {
   if (requestUrl.origin !== self.location.origin) return;
 
   if (request.mode === 'navigate') {
+    if (isProtectedCoursePage(requestUrl)) {
+      event.respondWith(protectedCourseNavigation(request));
+      return;
+    }
     event.respondWith(networkFirstNavigation(request));
     return;
   }
