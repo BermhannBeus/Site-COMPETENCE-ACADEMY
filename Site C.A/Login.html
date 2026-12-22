@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="ca-global-loading-active">
+<html lang="fr">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -44,15 +44,8 @@
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
-    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body>
-    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Chargement en cours</span>
-    </div>
 
     <div class="auth-wrapper">
         <div class="auth-container">
@@ -230,8 +223,8 @@
                                 <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="montage"><span class="signup-course-check" aria-hidden="true"></span><span>Montage Vidéo</span></label>
                                 <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="quickbooks"><span class="signup-course-check" aria-hidden="true"></span><span>QuickBooks</span></label>
                                 <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="surveillance"><span class="signup-course-check" aria-hidden="true"></span><span>Surveillance</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="depannage-ordinateur"><span class="signup-course-check" aria-hidden="true"></span><span>Dépannage d'ordinateur</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="reseaux"><span class="signup-course-check" aria-hidden="true"></span><span>Réseaux</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="depannage-ordinateur"><span class="signup-course-check" aria-hidden="true"></span><span>Dépannage d’ordinateur</span></label>
+                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="reseaux"><span class="signup-course-check" aria-hidden="true"></span><span>Réseaux informatiques</span></label>
                             </div>
                             <button type="button" class="signup-course-clear">Tout effacer</button>
                             <p id="signupCoursesError" class="signup-courses-error" role="alert" hidden>Choisissez au moins une formation.</p>
@@ -301,6 +294,8 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
+                                <option value="reseaux">Réseaux informatiques</option>
+                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
                     </div>
@@ -427,6 +422,9 @@
        let signupCaptchaScriptPromise = null;
        let signupCaptchaScriptProvider = '';
        let signupCaptchaLoading = false;
+       let signupTurnstileSize = '';
+       let signupCaptchaResizeObserver = null;
+       let signupCaptchaResizeHandler = null;
        let signupRegistrationOpen = true;
        let signupAvailabilityCheck = null;
        let authToastHideTimer = null;
@@ -599,6 +597,45 @@
            }
        }
 
+       function renderSignupTurnstile(widget, callbacks) {
+           const size = widget.getBoundingClientRect().width >= 300 ? 'flexible' : 'compact';
+           widget.classList.toggle('is-compact', size === 'compact');
+           widget.dataset.size = size;
+           widget.setAttribute('data-size', size);
+           signupTurnstileSize = size;
+           signupCaptchaWidgetId = window.turnstile.render(widget, {
+               sitekey: signupCaptchaConfig.siteKey,
+               language: 'fr',
+               size,
+               ...callbacks
+           });
+       }
+
+       function observeSignupTurnstileSize(captchaContainer, widget, callbacks) {
+           if (signupCaptchaResizeObserver || signupCaptchaResizeHandler) return;
+           const updateSize = () => {
+               if (signupCaptchaConfig?.provider !== 'turnstile'
+                   || signupCaptchaWidgetId === null
+                   || !window.turnstile) return;
+
+               const nextSize = widget.getBoundingClientRect().width >= 300 ? 'flexible' : 'compact';
+               if (nextSize === signupTurnstileSize) return;
+
+               window.turnstile.remove(signupCaptchaWidgetId);
+               signupCaptchaWidgetId = null;
+               clearSignupCaptchaToken();
+               widget.replaceChildren();
+               renderSignupTurnstile(widget, callbacks);
+           };
+           if ('ResizeObserver' in window) {
+               signupCaptchaResizeObserver = new ResizeObserver(updateSize);
+               signupCaptchaResizeObserver.observe(captchaContainer);
+           } else {
+               signupCaptchaResizeHandler = updateSize;
+               window.addEventListener('resize', signupCaptchaResizeHandler);
+           }
+       }
+
        async function loadSignupCaptcha() {
            const captchaContainer = document.getElementById('signupCaptcha');
            const widget = document.getElementById('signupCaptchaWidget');
@@ -653,18 +690,16 @@
                    'expired-callback': clearSignupCaptchaToken,
                    'error-callback': onSignupCaptchaError
                };
-               signupCaptchaWidgetId = isTurnstile
-                   ? window.turnstile.render(widget, {
-                       sitekey: signupCaptchaConfig.siteKey,
-                       language: 'fr',
-                       size: widget.getBoundingClientRect().width < 300 ? 'compact' : 'flexible',
-                       ...callbacks
-                   })
-                   : window.grecaptcha.render(widget, {
+               if (isTurnstile) {
+                   renderSignupTurnstile(widget, callbacks);
+                   observeSignupTurnstileSize(captchaContainer, widget, callbacks);
+               } else {
+                   signupCaptchaWidgetId = window.grecaptcha.render(widget, {
                        sitekey: signupCaptchaConfig.siteKey,
                        size: window.matchMedia('(max-width: 600px)').matches ? 'compact' : 'normal',
                        ...callbacks
                    });
+               }
                fallback.hidden = true;
                status.hidden = true;
                retry.hidden = true;
@@ -1034,9 +1069,9 @@
 
        function getCourseAccessUrl() {
            const pending = getPendingCourseAccess();
-           if (!pending) return 'Cours en Ligne.html';
+           const url = new URL('/cours%20en%20ligne', window.location.origin);
+           if (!pending) return url.href;
            sessionStorage.removeItem('ca_pending_course_access');
-           const url = new URL('Cours en Ligne.html', window.location.href);
            url.hash = new URLSearchParams({
                'access-code': pending.code,
                course: pending.course
@@ -1633,6 +1668,5 @@
         initializeSignupPhoneField();
         applyEmailCodeLink();
     </script>
-    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
