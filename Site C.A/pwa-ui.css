@@ -146,6 +146,122 @@
     display: none !important;
 }
 
+.ca-connection-dialog {
+    position: fixed;
+    z-index: 100002;
+    width: min(320px, calc(100vw - 48px));
+    max-width: 320px;
+    margin: auto;
+    padding: 24px;
+    border: 1px solid #e5e7eb;
+    border-radius: 24px;
+    background: #fff;
+    color: #334155;
+    box-shadow: 0 18px 48px rgba(15, 23, 42, .2);
+    font: 400 15px/1.5 "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+    animation: ca-connection-in .25s ease-out both;
+}
+
+.ca-connection-dialog::backdrop {
+    background: rgba(0, 0, 0, .12);
+    animation: ca-connection-backdrop-in .25s ease-out both;
+}
+
+.ca-connection-dialog-inner {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    text-align: center;
+}
+
+.ca-connection-close {
+    position: absolute;
+    top: -18px;
+    right: -18px;
+    display: grid;
+    width: 36px;
+    height: 36px;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: #fff;
+    color: #64748b;
+    font: 400 25px/1 system-ui, sans-serif;
+    cursor: pointer;
+}
+
+.ca-connection-icon {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    margin: 4px 0 14px;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(247, 107, 0, .12);
+    background: color-mix(in srgb, var(--academy-orange, var(--accent-orange, var(--orange, var(--ca-accent, #f76b00)))) 12%, white);
+    color: var(--academy-orange, var(--accent-orange, var(--orange, var(--ca-accent, #f76b00))));
+}
+
+.ca-connection-icon svg {
+    width: 30px;
+    height: 30px;
+}
+
+.ca-connection-dialog h2 {
+    margin: 0 0 6px;
+    color: var(--academy-blue, var(--primary-color, var(--navy, var(--ca-blue, #000641))));
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1.3;
+}
+
+.ca-connection-dialog p {
+    margin: 0;
+    color: #475569;
+}
+
+.ca-connection-retry {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 22px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 10px;
+    background: var(--academy-blue, var(--primary-color, var(--navy, var(--ca-blue, #000641))));
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ca-connection-retry:focus-visible,
+.ca-connection-close:focus-visible {
+    outline: 3px solid var(--academy-orange, var(--accent-orange, var(--orange, var(--ca-accent, #f76b00))));
+    outline-offset: 3px;
+}
+
+.ca-connection-retry:disabled {
+    cursor: wait;
+    opacity: .7;
+}
+
+@keyframes ca-connection-in {
+    from { opacity: 0; transform: scale(.94); }
+    to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes ca-connection-backdrop-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ca-connection-dialog,
+    .ca-connection-dialog::backdrop {
+        animation-duration: .01ms;
+    }
+}
+
 :where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .logo,
 :where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .brand-logo,
 :where(nav, header, [role="banner"], .navbar, .topbar, .top, .quiz-header) .registration-logo,
