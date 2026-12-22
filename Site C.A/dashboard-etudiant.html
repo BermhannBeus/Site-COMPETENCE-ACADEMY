@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="ca-global-loading-active">
+<html lang="fr">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -132,15 +132,8 @@ h5{font-size:12.5px;font-weight:700;color:var(--muted);margin:6px 0 -2px}
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
-    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body>
-    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Chargement en cours</span>
-    </div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
 <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
@@ -288,6 +281,5 @@ const setIcon=()=>tbtn.innerHTML=ic(dark()?"sun":"moon");
 tbtn.onclick=()=>{root.dataset.theme=dark()?"light":"dark";setIcon()};
 setIcon();render();open();
 </script>
-    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
