@@ -11,7 +11,7 @@ const app = express();
 const PORT = Number(process.env.PORT || 5100);
 const ACCOUNT_API_URL = String(process.env.ACCOUNT_API_URL
   || (process.env.NODE_ENV === 'production'
-    ? 'https://site-competence-academy-backend.onrender.com/api'
+    ? 'https://api.competenceacademyht.com/api'
     : 'http://localhost:5000/api')).replace(/\/+$/, '');
 app.set('trust proxy', 1);
 app.use(express.json({ limit: '512kb' }));
@@ -19,7 +19,12 @@ app.use(cors({
   origin: (origin, callback) => {
     const localDevelopmentOrigin = process.env.NODE_ENV !== 'production'
       && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(String(origin || ''));
-    if (!origin || origin === 'https://competenceacademy.netlify.app' || localDevelopmentOrigin) {
+    if (!origin || [
+      'https://app.competenceacademyht.com',
+      'https://competenceacademyht.com',
+      'https://www.competenceacademyht.com',
+      'https://competenceacademy.netlify.app'
+    ].includes(origin) || localDevelopmentOrigin) {
       return callback(null, true);
     }
     return callback(new Error('Origin non autorisée.'));
