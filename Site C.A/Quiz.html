@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr" class="ca-global-loading-active">
+<html lang="fr">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -42,15 +42,8 @@
   <link rel="stylesheet" href="./pwa-ui.css?v=6">
   <script defer src="/splash-pwa.js"></script>
   <script defer src="/pwa-register.js"></script>
-    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body>
-    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Chargement en cours</span>
-    </div>
   <header class="quiz-header">
     <a class="brand" href="index.html" aria-label="Retour à l'accueil">
       <img class="brand-logo" src="Logo.png" alt="Logo Competence Academy">
@@ -75,6 +68,8 @@
         <option value="montage">Montage vidéo</option>
         <option value="quickbooks">QuickBooks</option>
         <option value="surveillance">Caméra de surveillance</option>
+        <option value="reseaux">Réseaux informatiques</option>
+        <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
       </select>
       <button id="startButton" class="primary-button" type="button">Commencer le quiz</button>
     </section>
@@ -166,7 +161,7 @@
     </section>
 
     <p id="errorMessage" class="error-message" role="alert" hidden></p>
-    <a class="quiz-home-link" href="Cours en Ligne.html">
+    <a class="quiz-home-link" href="/cours%20en%20ligne">
       <i class="fa fa-arrow-left" aria-hidden="true"></i>
       Retour aux cours en ligne
     </a>
@@ -175,6 +170,5 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
   <script src="session-refresh.js" defer></script>
   <script src="Quiz.js" defer></script>
-    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
