@@ -1,6 +1,14 @@
 <!doctype html>
 <html lang="fr" class="ca-global-loading-active">
 <head>
+    <script>
+        window.__deferredInstall = null;
+        window.addEventListener('beforeinstallprompt', function (event) {
+            event.preventDefault();
+            window.__deferredInstall = event;
+            window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
+        });
+    </script>
   <meta name="theme-color" content="#dbeafe">
   <link rel="manifest" href="./manifest.webmanifest?v=5">
   <script>
@@ -20,14 +28,6 @@
           }
       })();
   </script>
-  <script>
-    window.__deferredInstall = null;
-    window.addEventListener('beforeinstallprompt', function (event) {
-      event.preventDefault();
-      window.__deferredInstall = event;
-      window.dispatchEvent(new CustomEvent('ca:install-ready', { detail: event }));
-    });
-  </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Quiz de compétences numériques de Competence Academy.">
@@ -39,7 +39,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="./ico/favicon-48x48.png?v=5">
   <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
   <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
-  <link rel="stylesheet" href="./pwa-ui.css?v=5">
+  <link rel="stylesheet" href="./pwa-ui.css?v=6">
   <script defer src="/splash-pwa.js"></script>
   <script defer src="/pwa-register.js"></script>
     <link rel="stylesheet" href="/global-loading.css?v=20261221">
@@ -173,6 +173,7 @@
   </main>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" defer></script>
+  <script src="session-refresh.js" defer></script>
   <script src="Quiz.js" defer></script>
     <script defer src="/global-loading.js?v=20261221"></script>
 </body>
