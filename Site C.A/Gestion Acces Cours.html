@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="ca-global-loading-active">
+<html lang="fr">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -336,15 +336,8 @@
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
-    <link rel="stylesheet" href="/global-loading.css?v=20261221">
 </head>
 <body>
-    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Chargement en cours</span>
-    </div>
     <div id="adminApp" class="admin-app is-unauthenticated">
         <aside id="adminSidebar" class="admin-sidebar" aria-label="Navigation principale">
             <div class="sidebar-brand">
@@ -488,6 +481,8 @@
                             <option value="montage">Montage Vidéo</option>
                             <option value="quickbooks">QuickBooks</option>
                             <option value="surveillance">Surveillance</option>
+                            <option value="reseaux">Réseaux informatiques</option>
+                            <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                         </select>
                     </label>
                     <button class="primary" type="submit"><i class="fa-solid fa-filter" aria-hidden="true"></i> Filtrer</button>
@@ -556,6 +551,8 @@
                         <option value="montage">Montage Vidéo</option>
                         <option value="quickbooks">QuickBooks</option>
                         <option value="surveillance">Surveillance</option>
+                        <option value="reseaux">Réseaux informatiques</option>
+                        <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                     </select>
                 </div>
             </div>
@@ -587,7 +584,7 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
-                                <option value="reseaux">Réseaux</option>
+                                <option value="reseaux">Réseaux informatiques</option>
                                 <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
@@ -619,7 +616,7 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Caméra de surveillance</option>
-                                <option value="reseaux">Réseaux</option>
+                                <option value="reseaux">Réseaux informatiques</option>
                                 <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
@@ -654,6 +651,8 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
+                                <option value="reseaux">Réseaux informatiques</option>
+                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
                         <div><label for="homeworkTitle">Titre du devoir</label><input id="homeworkTitle" maxlength="120" required></div>
@@ -689,6 +688,8 @@
                             <label><input type="checkbox" name="liveCourseIds" value="montage"> Montage Vidéo</label>
                             <label><input type="checkbox" name="liveCourseIds" value="quickbooks"> QuickBooks</label>
                             <label><input type="checkbox" name="liveCourseIds" value="surveillance"> Surveillance</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="reseaux"> Réseaux informatiques</label>
+                            <label><input type="checkbox" name="liveCourseIds" value="depannage-ordinateur"> Dépannage d’ordinateur</label>
                         </div>
                     </fieldset>
                     <div class="actions">
@@ -754,6 +755,8 @@
                             <option value="montage">Montage Vidéo</option>
                             <option value="quickbooks">QuickBooks</option>
                             <option value="surveillance">Surveillance</option>
+                            <option value="reseaux">Réseaux informatiques</option>
+                            <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                         </select>
                     </div>
                 </div>
@@ -813,6 +816,8 @@
                             <option value="montage">Montage Vidéo</option>
                             <option value="quickbooks">QuickBooks</option>
                             <option value="surveillance">Surveillance</option>
+                            <option value="reseaux">Réseaux informatiques</option>
+                            <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                         </select>
                     </div>
                     <div>
@@ -844,7 +849,7 @@
                         <option value="montage">Montage Vidéo</option>
                         <option value="quickbooks">QuickBooks</option>
                         <option value="surveillance">Surveillance</option>
-                        <option value="reseaux">Réseaux</option>
+                        <option value="reseaux">Réseaux informatiques</option>
                         <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                     </select>
                 </div>
@@ -988,7 +993,7 @@
                                 <option value="montage">Montage Vidéo</option>
                                 <option value="quickbooks">QuickBooks</option>
                                 <option value="surveillance">Surveillance</option>
-                                <option value="reseaux">Réseaux</option>
+                                <option value="reseaux">Réseaux informatiques</option>
                                 <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
@@ -2021,7 +2026,9 @@
         });
 
         function formatCoursePrice(amount) {
-            return `${new Intl.NumberFormat('fr-HT').format(amount)} HTG`;
+            return amount == null
+                ? 'À configurer'
+                : `${new Intl.NumberFormat('fr-HT').format(amount)} HTG`;
         }
 
         function formatAdminDate(value) {
@@ -3512,7 +3519,7 @@
                     editButton.innerHTML = '<i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier';
                     editButton.addEventListener('click', function() {
                         coursePriceCourseInput.value = price.courseId;
-                        coursePriceAmountInput.value = String(price.amount);
+                        coursePriceAmountInput.value = price.amount == null ? '' : String(price.amount);
                         coursePriceAmountInput.focus();
                     });
                     row.append(title, amount, editButton);
@@ -5046,6 +5053,5 @@
             if (!opened) restoreAdminSession();
         });
     </script>
-    <script defer src="/global-loading.js?v=20261221"></script>
 </body>
 </html>
