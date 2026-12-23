@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr" class="auth-pending">
+<html lang="fr" class="auth-pending ca-global-loading-active">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -52,6 +52,7 @@
 </style>
 <script>
     let sessionRedirectStarted = false;
+    let courseLoadRetryAction = null;
 
     window.__CA_CONFIG__ = window.__CA_CONFIG__ || {};
     window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -96,7 +97,12 @@
     };
 
     async function fetchBackendWithRetry(url, options = {}) {
-        const { timeoutMs = 10000, maxAttempts: requestedAttempts, ...fetchOptions } = options;
+        const {
+            timeoutMs = 10000,
+            maxAttempts: requestedAttempts,
+            retryNetworkErrors = false,
+            ...fetchOptions
+        } = options;
         if (window.location.protocol === 'file:') {
             throw new TypeError('Network unavailable');
         }
@@ -122,12 +128,13 @@
                 lastError = new Error(`Le serveur est temporairement indisponible (HTTP ${response.status}).`);
                 lastError.status = response.status;
             } catch (error) {
+                const isNetworkError = error.name === 'AbortError' || error.name === 'TypeError';
                 lastError = error.name === 'AbortError'
                     ? new TypeError('Network unavailable')
                     : error;
                 if (attempt === maxAttempts - 1
-                    || error.name === 'AbortError'
-                    || error.name === 'TypeError'
+                    || (isNetworkError && !retryNetworkErrors)
+                    || fetchOptions.signal?.aborted
                     || window.location.protocol === 'file:') {
                     throw lastError;
                 }
@@ -216,6 +223,25 @@
 
     function concealCoursePage() {
         document.documentElement.classList.add('auth-pending');
+    }
+
+    function showCourseLoadError(message, retryAction) {
+        const panel = document.getElementById('courseLoadError');
+        const messageElement = document.getElementById('courseLoadErrorMessage');
+        if (!panel || !messageElement || typeof retryAction !== 'function') {
+            console.error('Impossible d’afficher l’erreur de chargement du cours.', message);
+            return;
+        }
+        courseLoadRetryAction = retryAction;
+        messageElement.textContent = message;
+        panel.hidden = false;
+    }
+
+    async function retryCourseSessionVerification() {
+        sessionRedirectStarted = false;
+        const sessionPromise = verifyCourseSession();
+        window.__CA_CONFIG__.courseSessionPromise = sessionPromise;
+        await initializeCoursePage(sessionPromise);
     }
 
     function redirectToLogin(clearSession) {
@@ -389,21 +415,20 @@
     async function verifyCourseSession() {
         concealCoursePage();
         window.__CA_CONFIG__.courseSessionVerified = false;
-        const requestController = new AbortController();
-        const requestTimeoutId = window.setTimeout(() => requestController.abort(), COURSE_SESSION_TIMEOUT_MS);
         const token = getStudentSessionToken();
         const headers = token ? { Authorization: `Bearer ${token}` } : {};
         const sessionPromise = fetchCourseSessionWithRefresh({
             credentials: 'include',
             headers,
-            signal: requestController.signal,
-            maxAttempts: 1
+            timeoutMs: COURSE_SESSION_TIMEOUT_MS,
+            maxAttempts: 2,
+            retryNetworkErrors: true
         })
         .then(async response => {
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
                 if (handleSingleSessionConflict(data)) return null;
-                if ([401, 403, 404].includes(response.status)) {
+                if ([401, 403].includes(response.status)) {
                     await releaseExpiredServerSession();
                     return null;
                 }
@@ -412,8 +437,7 @@
                 throw error;
             }
             if (data.success !== true || !data.user || typeof data.user !== 'object') {
-                await releaseExpiredServerSession();
-                return null;
+                throw new Error('La réponse du serveur ne permet pas de vérifier la session.');
             }
             return data;
         })
@@ -437,10 +461,15 @@
             return true;
         })
         .catch((error) => {
-            redirectToLogin(false);
+            if (error instanceof TypeError || error.name === 'AbortError') {
+                redirectToLogin(false);
+            } else {
+                showCourseLoadError(
+                    'Impossible de vérifier la session. Actualisez pour réessayer.',
+                    retryCourseSessionVerification
+                );
+            }
             return false;
-        }).finally(() => {
-            window.clearTimeout(requestTimeoutId);
         });
         window.__CA_CONFIG__.courseSessionPromise = sessionPromise;
         return sessionPromise;
@@ -480,10 +509,17 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
+    <link rel="stylesheet" href="/global-loading.css?v=20261222">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
 <body class="course-pwa-banner-flow">
+    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Chargement en cours</span>
+    </div>
     <nav class="navbar">
         <div class="logo">
             <img src="Logo.png" alt="Logo">
@@ -519,6 +555,11 @@
                 <span>en ligne</span>
             </div>
         </div>
+    </section>
+
+    <section id="courseLoadError" class="course-load-error" role="alert" hidden>
+        <p id="courseLoadErrorMessage"></p>
+        <button id="courseLoadRefresh" type="button">Actualiser</button>
     </section>
 
     <header class="main-header">
@@ -1229,19 +1270,15 @@
     }
 
     function isCourseNetworkFailure(error) {
-        const message = String(error?.message || '').toLowerCase();
         return navigator.onLine === false
             || error?.name === 'TypeError'
-            || error?.name === 'AbortError'
-            || error?.status >= 500
-            || message.includes('failed to fetch')
-            || message.includes('networkerror')
-            || message.includes('connexion momentanément indisponible');
+            || error?.name === 'AbortError';
     }
 
     function courseUserErrorMessage(error, fallback) {
         const message = typeof error?.message === 'string' ? error.message : '';
         if (isCourseNetworkFailure(error)) return fallback || 'Cette action n’a pas pu aboutir. Réessayez.';
+        if (error?.status >= 500) return fallback || 'Cette section est momentanément indisponible.';
         return message || fallback || 'Une erreur est survenue. Réessayez.';
     }
 
@@ -1669,11 +1706,7 @@
     }
 
     window.addEventListener('course-module-progress-updated', function(event) {
-        courseApiRequest('/course-progress', { method: 'GET' }).then(function(result) {
-            courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-            courseProgress.completedVideoIds = result.progress.completedVideoIds;
-            syncCourseProgress();
-        }).catch(function(error) {
+        refreshCourseProgress().catch(function(error) {
             const courseId = event.detail?.courseId;
             const wrapper = courseId
                 ? Array.from(document.querySelectorAll('.course-card-wrapper'))
@@ -1682,6 +1715,14 @@
             if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
         });
     });
+
+    async function refreshCourseProgress() {
+        const result = await courseApiRequest('/course-progress', { method: 'GET' });
+        courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
+        courseProgress.completedVideoIds = result.progress.completedVideoIds;
+        syncCourseProgress();
+        return result;
+    }
 
     function showCourseError(wrapper, message) {
         let notice = wrapper.querySelector('.course-video-error');
@@ -2042,9 +2083,8 @@
         if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
         syncCourseProgress();
 
-        const [progressResult] = await Promise.all([
-            courseApiRequest('/course-progress', { method: 'GET' }),
-            courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
+        const dashboardPromise = courseApiRequest('/student/dashboard', { method: 'GET' })
+            .then(function(data) {
                 (data.documents || []).forEach(function(documentInfo) {
                     const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
                     const documentName = wrapper?.querySelector('.document-list .doc-name');
@@ -2054,10 +2094,19 @@
                 });
             }).catch(function(error) {
                 console.warn('Impossible de charger les informations du tableau de bord étudiant.', error);
-            })
-        ]);
-        courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
-        courseProgress.completedVideoIds = progressResult.progress.completedVideoIds;
+            });
+        try {
+            await refreshCourseProgress();
+        } catch (error) {
+            if (!isCourseNetworkFailure(error)) {
+                showCourseLoadError(
+                    'Impossible de charger la progression. Actualisez pour réessayer.',
+                    refreshCourseProgress
+                );
+            }
+            return;
+        }
+        await dashboardPromise;
         initializeCourseVideos();
         syncCourseProgress();
 
@@ -2116,6 +2165,26 @@
         }
     }
 
+    document.getElementById('courseLoadRefresh')?.addEventListener('click', async (event) => {
+        const button = event.currentTarget;
+        const retryAction = courseLoadRetryAction;
+        if (typeof retryAction !== 'function') return;
+        button.disabled = true;
+        document.getElementById('courseLoadError').hidden = true;
+        try {
+            await retryAction();
+        } catch (error) {
+            if (!isCourseNetworkFailure(error)) {
+                showCourseLoadError(
+                    'Impossible d’actualiser cette section. Réessayez.',
+                    retryAction
+                );
+            }
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     void initializeCoursePage(window.__CA_CONFIG__.courseSessionPromise);
 
 
@@ -2146,5 +2215,6 @@
 <script defer src="pdf-viewer.js"></script>
 <script defer src="student-dashboard.js"></script>
 
+    <script defer src="/global-loading.js?v=20261222"></script>
 </body>
 </html>
