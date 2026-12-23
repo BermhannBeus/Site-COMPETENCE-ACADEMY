@@ -993,6 +993,8 @@
                 if (certificateError?.status === 401) {
                     studentSessionState = 'expired';
                     quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
+                } else if (certificateError?.status === 404) {
+                    quizCertificatesError = 'Certificats momentanément indisponibles.';
                 } else {
                     quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
                 }
