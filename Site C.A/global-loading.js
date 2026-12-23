@@ -5,8 +5,9 @@
     const SHOW_DELAY_MS = 300;
     const MIN_VISIBLE_MS = 400;
     const SAFETY_TIMEOUT_MS = 15000;
+    const ACTION_WINDOW_MS = 5000;
     const BACKGROUND_PATH = /(?:^|\/)(?:auth\/heartbeat|heartbeat|presence|live-presence|online(?:-users?)?|poll(?:ing)?)(?:\/|$)|(?:^|\/)socket\.io(?:\/|$)/i;
-    let overlay;
+    let overlay = document.getElementById('caGlobalLoading');
     let showTimer = 0;
     let hideTimer = 0;
     let safetyTimer = 0;
@@ -16,11 +17,19 @@
     let activeRequests = 0;
     let userActionExpiresAt = 0;
 
+    function clearTimer(timer) {
+        if (timer) window.clearTimeout(timer);
+        return 0;
+    }
+
+    function pageHasOwnLoadingState() {
+        return document.documentElement.classList.contains('course-loading')
+            || document.documentElement.classList.contains('auth-pending')
+            || Boolean(document.querySelector('[data-ca-loading-owned]'));
+    }
+
     function ensureOverlay() {
-        if (overlay) return overlay;
-        overlay = document.getElementById('caGlobalLoading');
-        if (overlay) return overlay;
-        if (!document.body) return null;
+        if (overlay || !document.body) return overlay;
         overlay = document.createElement('div');
         overlay.id = 'caGlobalLoading';
         overlay.hidden = true;
@@ -43,136 +52,70 @@
         return overlay;
     }
 
-    function pageHasOwnLoadingState() {
-        return document.documentElement.classList.contains('course-loading')
-            || document.documentElement.classList.contains('auth-pending')
-            || Boolean(document.querySelector('[data-ca-loading-owned]'));
-    }
-
-    function clearTimer(timerName) {
-        if (timerName === 'show' && showTimer) {
-            window.clearTimeout(showTimer);
-            showTimer = 0;
-        } else if (timerName === 'hide' && hideTimer) {
-            window.clearTimeout(hideTimer);
-            hideTimer = 0;
-        } else if (timerName === 'safety' && safetyTimer) {
-            window.clearTimeout(safetyTimer);
-            safetyTimer = 0;
-        }
-    }
-
-    function resetOverlay() {
-        clearTimer('show');
-        clearTimer('hide');
-        clearTimer('safety');
+    function forceHide() {
+        showTimer = clearTimer(showTimer);
+        hideTimer = clearTimer(hideTimer);
+        safetyTimer = clearTimer(safetyTimer);
         document.documentElement.classList.remove('ca-global-loading-active');
-        navigationPending = false;
-        activeRequests = 0;
-        userActionExpiresAt = 0;
         if (overlay) {
-            overlay.classList.remove('is-visible');
             overlay.hidden = true;
+            overlay.removeAttribute('data-ca-loading-initial');
         }
         visible = false;
         visibleSince = 0;
-    }
-
-    function forceHideAfterSafetyTimeout() {
-        clearTimer('show');
-        clearTimer('hide');
-        safetyTimer = 0;
-        document.documentElement.classList.remove('ca-global-loading-active');
         navigationPending = false;
         activeRequests = 0;
         userActionExpiresAt = 0;
-        if (overlay) {
-            overlay.classList.remove('is-visible');
-            overlay.hidden = true;
-        }
-        visible = false;
-        visibleSince = 0;
     }
 
-    function hideWhenReady(force) {
-        clearTimer('show');
+    function hideWhenReady() {
         if (!visible || !overlay) return;
         const remaining = MIN_VISIBLE_MS - (Date.now() - visibleSince);
-        if (!force && remaining > 0) {
-            clearTimer('hide');
-            hideTimer = window.setTimeout(() => hideWhenReady(true), remaining);
+        if (remaining > 0) {
+            hideTimer = clearTimer(hideTimer);
+            hideTimer = window.setTimeout(hideWhenReady, remaining);
             return;
         }
-        clearTimer('hide');
-        clearTimer('safety');
-        overlay.classList.remove('is-visible');
-        overlay.hidden = true;
-        overlay.removeAttribute('data-ca-loading-initial');
-        document.documentElement.classList.remove('ca-global-loading-active');
-        visible = false;
-        visibleSince = 0;
+        forceHide();
+    }
+
+    function showNow() {
+        showTimer = 0;
+        if ((!navigationPending && activeRequests === 0) || pageHasOwnLoadingState()) return;
+        const element = ensureOverlay();
+        if (!element) return;
+        document.documentElement.classList.add('ca-global-loading-active');
+        element.hidden = false;
+        visible = true;
+        visibleSince = Date.now();
+        safetyTimer = window.setTimeout(forceHide, SAFETY_TIMEOUT_MS);
     }
 
     function scheduleShow() {
         if (visible || showTimer || pageHasOwnLoadingState()) return;
-        showTimer = window.setTimeout(() => {
-            showTimer = 0;
-            if ((!navigationPending && activeRequests === 0) || pageHasOwnLoadingState()) return;
-            const element = ensureOverlay();
-            if (!element) return;
-            document.documentElement.classList.add('ca-global-loading-active');
-            element.hidden = false;
-            element.classList.add('is-visible');
-            visible = true;
-            visibleSince = Date.now();
-            safetyTimer = window.setTimeout(forceHideAfterSafetyTimeout, SAFETY_TIMEOUT_MS);
-        }, SHOW_DELAY_MS);
-    }
-
-    function initializeInitialOverlay() {
-        overlay = document.getElementById('caGlobalLoading');
-        if (!overlay || !overlay.hasAttribute('data-ca-loading-initial')) return;
-        visible = true;
-        visibleSince = Date.now();
-        overlay.hidden = false;
-        overlay.classList.add('is-visible');
-        window.setTimeout(() => {
-            if (!overlay || !overlay.hasAttribute('data-ca-loading-initial')) return;
-            hideWhenReady(false);
-        }, MIN_VISIBLE_MS);
+        showTimer = window.setTimeout(showNow, SHOW_DELAY_MS);
     }
 
     function beginRequest() {
         activeRequests += 1;
-        clearTimer('hide');
+        hideTimer = clearTimer(hideTimer);
         scheduleShow();
     }
 
     function finishRequest() {
         activeRequests = Math.max(0, activeRequests - 1);
-        if (activeRequests === 0 && !navigationPending) hideWhenReady(false);
-    }
-
-    function markUserAction() {
-        userActionExpiresAt = Date.now() + SAFETY_TIMEOUT_MS;
-    }
-
-    function getRequestUrl(input) {
-        const value = typeof input === 'string' || input instanceof URL
-            ? input
-            : input && typeof input.url === 'string'
-                ? input.url
-                : '';
-        try {
-            return new URL(value, window.location.href);
-        } catch {
-            return null;
-        }
+        if (activeRequests === 0 && !navigationPending) hideWhenReady();
     }
 
     function isBackgroundRequest(input) {
-        const url = getRequestUrl(input);
-        return !url || BACKGROUND_PATH.test(url.pathname);
+        const value = typeof input === 'string' || input instanceof URL
+            ? input
+            : input && typeof input.url === 'string' ? input.url : '';
+        try {
+            return BACKGROUND_PATH.test(new URL(value, window.location.href).pathname);
+        } catch {
+            return true;
+        }
     }
 
     function shouldTrackRequest(input) {
@@ -180,69 +123,55 @@
     }
 
     function isDownloadAction(element) {
-        if (element.hasAttribute('download')) return true;
-        const accessibleName = element.getAttribute('aria-label') || '';
-        const label = element.innerText || element.value || '';
-        return /télécharg|download|export(?:er)?|imprimer|print\b/i.test(`${accessibleName} ${label}`);
+        const text = `${element.getAttribute('aria-label') || ''} ${element.innerText || element.value || ''}`;
+        return element.hasAttribute('download')
+            || /télécharg|download|export(?:er)?|imprimer|print\b/i.test(text);
     }
 
-    function isSamePageAnchor(link, url) {
-        return url.origin === window.location.origin
-            && url.pathname === window.location.pathname
-            && url.search === window.location.search;
-    }
-
-    function shouldTrackNavigation(link) {
-        if (link.hasAttribute('download') || isDownloadAction(link)) return false;
+    function isTrackableNavigation(link) {
+        const href = (link.getAttribute('href') || '').trim();
         const target = (link.getAttribute('target') || '').toLowerCase();
-        if (target && target !== '_self') return false;
-        const href = link.getAttribute('href');
-        if (!href || href.trim() === '#' || href.trim().startsWith('#')) return false;
-        if (/^(?:mailto:|tel:|javascript:|data:|blob:)/i.test(href.trim())) return false;
+        if (!href || href === '#' || href.startsWith('#') || isDownloadAction(link)
+            || (target && target !== '_self')
+            || /^(?:mailto:|tel:|javascript:|data:|blob:)/i.test(href)) return false;
         try {
             const url = new URL(href, window.location.href);
-            if (!['http:', 'https:'].includes(url.protocol)) return false;
-            return !isSamePageAnchor(link, url);
+            return ['http:', 'https:'].includes(url.protocol)
+                && !(url.origin === location.origin
+                    && url.pathname === location.pathname
+                    && url.search === location.search);
         } catch {
             return false;
         }
     }
 
-    document.addEventListener('click', (event) => {
+    document.addEventListener('click', event => {
         const target = event.target instanceof Element ? event.target : null;
-        const control = target && target.closest('a, area, button, input[type="button"], input[type="submit"], input[type="image"]');
+        const control = target?.closest('a, area, button, input[type="button"], input[type="submit"], input[type="image"]');
         if (!control || control.matches(':disabled,[aria-disabled="true"]')) return;
         if (control.closest('#signupCaptcha, #googleSignInButton, #googleSignupSignInButton, .g_id_signin')) return;
-
         if (control.matches('a, area')) {
-            if (!shouldTrackNavigation(control)) return;
-            markUserAction();
-            const clickEvent = event;
+            if (!isTrackableNavigation(control)) return;
             queueMicrotask(() => {
-                if (clickEvent.defaultPrevented) return;
+                if (event.defaultPrevented) return;
                 navigationPending = true;
                 scheduleShow();
             });
             return;
         }
-
-        if (control.matches('button[type="submit"], input[type="submit"], input[type="image"]')) return;
         if (isDownloadAction(control)) return;
-        markUserAction();
+        userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
     }, true);
 
-    document.addEventListener('submit', (event) => {
+    document.addEventListener('submit', event => {
         const form = event.target;
-        if (!(form instanceof HTMLFormElement) || !form.checkValidity()) return;
-        if ((form.getAttribute('target') || '').toLowerCase() === '_blank'
+        if (!(form instanceof HTMLFormElement) || !form.checkValidity()
+            || (form.getAttribute('target') || '').toLowerCase() === '_blank'
             || (form.getAttribute('method') || 'get').toLowerCase() === 'dialog'
-            || isDownloadAction(form)) {
-            return;
-        }
-        markUserAction();
-        const submitEvent = event;
+            || isDownloadAction(form)) return;
+        userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
         queueMicrotask(() => {
-            if (submitEvent.defaultPrevented) return;
+            if (event.defaultPrevented) return;
             navigationPending = true;
             scheduleShow();
         });
@@ -263,36 +192,47 @@
     }
 
     if (window.XMLHttpRequest) {
-        const nativeXhrOpen = XMLHttpRequest.prototype.open;
-        const nativeXhrSend = XMLHttpRequest.prototype.send;
+        const nativeOpen = XMLHttpRequest.prototype.open;
+        const nativeSend = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function(method, url) {
-            this.__caGlobalLoadingUrl = url;
-            return nativeXhrOpen.apply(this, arguments);
+            this.__caLoadingUrl = url;
+            return nativeOpen.apply(this, arguments);
         };
         XMLHttpRequest.prototype.send = function() {
-            if (!shouldTrackRequest(this.__caGlobalLoadingUrl)) {
-                return nativeXhrSend.apply(this, arguments);
-            }
+            if (!shouldTrackRequest(this.__caLoadingUrl)) return nativeSend.apply(this, arguments);
             beginRequest();
-            let requestFinished = false;
-            const finishThisRequest = () => {
-                if (requestFinished) return;
-                requestFinished = true;
+            let finished = false;
+            const finish = () => {
+                if (finished) return;
+                finished = true;
                 finishRequest();
             };
-            this.addEventListener('loadend', finishThisRequest, { once: true });
+            this.addEventListener('loadend', finish, { once: true });
             try {
-                return nativeXhrSend.apply(this, arguments);
+                return nativeSend.apply(this, arguments);
             } catch (error) {
-                this.removeEventListener('loadend', finishThisRequest);
-                finishThisRequest();
+                this.removeEventListener('loadend', finish);
+                finish();
                 throw error;
             }
         };
     }
 
-    initializeInitialOverlay();
+    if (overlay?.hasAttribute('data-ca-loading-initial')) {
+        visible = true;
+        visibleSince = Date.now();
+        safetyTimer = window.setTimeout(forceHide, SAFETY_TIMEOUT_MS);
+        const hideInitialOverlay = () => {
+            if (overlay?.hasAttribute('data-ca-loading-initial')) hideWhenReady();
+        };
+        if (document.readyState === 'complete') {
+            hideInitialOverlay();
+        } else {
+            window.addEventListener('load', hideInitialOverlay, { once: true });
+        }
+    }
+
     window.addEventListener('pageshow', event => {
-        if (event.persisted) resetOverlay();
+        if (event.persisted) forceHide();
     });
 })();
