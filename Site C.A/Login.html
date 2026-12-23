@@ -34,7 +34,8 @@
     <link rel="stylesheet" href="Login.css?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet" media="print" onload="this.media='all'">
 
     <link rel="icon" type="image/png" sizes="16x16" href="./ico/favicon-16x16.png?v=5">
     <link rel="icon" type="image/png" sizes="32x32" href="./ico/favicon-32x32.png?v=5">
@@ -42,14 +43,14 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
-    <link rel="stylesheet" href="/global-loading.css?v=20261223">
-    <script defer src="/splash-pwa.js"></script>
-    <script defer src="/pwa-register.js"></script>
+    <link rel="stylesheet" href="/global-loading.css?v=20261223-perf1">
+    <script defer src="/splash-pwa.js?v=20261223-perf1"></script>
+    <script defer src="/pwa-register.js?v=20261223-perf1"></script>
 </head>
 <body>
     <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
         <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+            <img class="ca-global-loading-logo" src="/Logo.png?v=20261223-perf1" alt="">
         </span>
         <span class="ca-visually-hidden">Chargement en cours</span>
     </div>
@@ -62,7 +63,9 @@
                     <p>Développez des compétences utiles grâce à des formations conçues pour votre réussite.</p>
                 </div>
                 <figure class="auth-student-visual">
-                    <img src="/Logo/Login%20photo.png" alt="Apprenant utilisant un ordinateur pendant une formation en ligne" fetchpriority="high">
+                    <img src="/Logo/Login%20photo.perf.jpg?v=20261223-perf1" width="1254" height="1254"
+                        alt="Apprenant utilisant un ordinateur pendant une formation en ligne" fetchpriority="high"
+                        decoding="async">
                 </figure>
             </aside>
             <main class="auth-panel">
@@ -1676,6 +1679,6 @@
         initializeSignupPhoneField();
         applyEmailCodeLink();
     </script>
-    <script defer src="/global-loading.js?v=20261223"></script>
+    <script defer src="/global-loading.js?v=20261223-perf1"></script>
 </body>
 </html>
