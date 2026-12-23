@@ -200,7 +200,7 @@
             }
             const data = await response.json().catch(() => ({}));
             if (!response.ok || data.success !== true) {
-                const error = new Error(data.message || '');
+                const error = new Error(data.message || response.statusText || 'La requête a échoué.');
                 error.status = response.status;
                 error.code = data.code;
                 throw error;
@@ -208,7 +208,7 @@
             return data;
         } catch (error) {
             if (error.name === 'AbortError') {
-                error.message = 'Veuillez actualiser la page pour réessayer.';
+                error.message = 'Délai dépassé après 25 secondes lors de la requête au service Quiz.';
             }
             throw error;
         } finally {
@@ -216,8 +216,13 @@
         }
     }
 
-    function quizServiceErrorMessage() {
-        return 'Veuillez actualiser la page pour réessayer.';
+    function quizServiceErrorMessage(error, resource = 'le service Quiz') {
+        const detail = typeof error?.message === 'string' ? error.message.trim() : '';
+        const status = Number.isInteger(error?.status) ? ` (HTTP ${error.status})` : '';
+        if (detail) return `Erreur du service Quiz pour ${resource}${status} : ${detail}`;
+        if (status) return `Erreur du service Quiz pour ${resource}${status}.`;
+        const errorType = typeof error?.name === 'string' ? ` (${error.name})` : '';
+        return `Erreur du service Quiz pour ${resource}${errorType}.`;
     }
 
     async function downloadFile(path, fileName) {
@@ -483,7 +488,7 @@
         const certificates = [...certificateMap.values()];
         const statusMessage = quizCertificatesError
             ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
-            : quizCertificatesLoading && !quizCertificates.length
+            : quizCertificatesLoading
                 ? '<p class="sd-empty sd-status" role="status">Chargement des certificats…</p>'
                 : '';
         const refreshButtons = `<div class="sd-certificate-actions">
@@ -492,7 +497,10 @@
             </button>
             </div>`;
         if (!certificates.length) {
-            return `${statusMessage || '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'}${refreshButtons}`;
+            const emptyMessage = !quizCertificatesLoading && !quizCertificatesError
+                ? '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'
+                : '';
+            return `${statusMessage}${emptyMessage}${refreshButtons}`;
         }
         const courseNames = new Map(courses.map((course) => [course.id, course.name]));
         return certificates.map((certificate) => {
@@ -934,14 +942,9 @@
                     || getStudentIdentity().token !== identity.token) return;
                 if (certificateError?.status === 401) {
                     studentSessionState = 'expired';
-                    quizCertificatesError = 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.';
+                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
                 } else {
-                    const dashboardCertificates = Array.isArray(dashboard?.certificates)
-                        ? dashboard.certificates
-                        : [];
-                    quizCertificatesError = dashboardCertificates.length
-                        ? ''
-                        : quizServiceErrorMessage(certificateError, 'les certificats');
+                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
                 }
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
                     url: `${quizApiBase}/student/certificates`,
