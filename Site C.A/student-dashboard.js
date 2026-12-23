@@ -198,11 +198,34 @@
                     signal: options.signal || controller.signal
                 });
             }
-            const data = await response.json().catch(() => ({}));
+            const responseText = await response.text();
+            let data = {};
+            try {
+                data = responseText ? JSON.parse(responseText) : {};
+            } catch (error) {
+                data = {};
+            }
             if (!response.ok || data.success !== true) {
-                const error = new Error(data.message || response.statusText || 'La requête a échoué.');
+                const contentType = response.headers.get('content-type') || '';
+                const readableResponseText = responseText.trim()
+                    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+                    .replace(/<[^>]*>/g, ' ')
+                    .replace(/&nbsp;|&#160;/gi, ' ')
+                    .replace(/\s+/g, ' ')
+                    .trim();
+                const htmlTitle = /text\/html/i.test(contentType)
+                    ? responseText.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)?.[1]
+                        ?.replace(/<[^>]*>/g, '')
+                        .trim()
+                    : '';
+                const responseMessage = data.message || data.error || htmlTitle
+                    || readableResponseText.slice(0, 300);
+                const error = new Error(responseMessage
+                    || `Réponse HTTP sans message JSON${contentType ? ` (${contentType})` : ''}.`);
                 error.status = response.status;
                 error.code = data.code;
+                error.url = `${quizApiBase}${path}`;
+                error.method = options.method || 'GET';
                 throw error;
             }
             return data;
@@ -948,6 +971,7 @@
                 }
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
                     url: `${quizApiBase}/student/certificates`,
+                    method: 'GET',
                     status: certificateError?.status || null,
                     error: certificateError
                 });
