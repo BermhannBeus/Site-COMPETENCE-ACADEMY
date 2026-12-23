@@ -9,6 +9,7 @@
     const LONG_ACTION_TIMEOUT_MS = 180000;
     const BACKGROUND_PATH = /(?:^|\/)(?:auth\/heartbeat|heartbeat|presence|live-presence|online(?:-users?)?|poll(?:ing)?)(?:\/|$)|(?:^|\/)socket\.io(?:\/|$)/i;
     const longActions = new Map();
+    const controlStates = new WeakMap();
     let overlay = document.getElementById('caGlobalLoading');
     let showTimer = 0;
     let hideTimer = 0;
@@ -19,6 +20,7 @@
     let activeRequests = 0;
     let userActionExpiresAt = 0;
     let actionSequence = 0;
+    let activeActionScope = null;
 
     function clearTimer(timer) {
         if (timer) window.clearTimeout(timer);
@@ -27,6 +29,46 @@
 
     function dispatchActionEvent(name, detail) {
         window.dispatchEvent(new CustomEvent(name, { detail }));
+    }
+
+    function setControlLoading(scope) {
+        const control = scope?.control;
+        if (!control || controlStates.has(control)) return;
+        const state = {
+            disabled: 'disabled' in control ? control.disabled : null,
+            value: control.tagName === 'INPUT' ? control.value : null,
+            ariaBusy: control.getAttribute('aria-busy')
+        };
+        controlStates.set(control, state);
+        control.classList.add('ca-action-loading');
+        control.setAttribute('aria-busy', 'true');
+        if ('disabled' in control) control.disabled = true;
+        if (control.tagName === 'INPUT' && ['button', 'submit'].includes(control.type)) {
+            control.value = 'Chargement…';
+        }
+    }
+
+    function clearControlLoading(scope) {
+        const control = scope?.control;
+        const state = control && controlStates.get(control);
+        if (!state) return;
+        controlStates.delete(control);
+        control.classList.remove('ca-action-loading');
+        if (state.ariaBusy === null) control.removeAttribute('aria-busy');
+        else control.setAttribute('aria-busy', state.ariaBusy);
+        if (state.disabled !== null) control.disabled = state.disabled;
+        if (state.value !== null) control.value = state.value;
+    }
+
+    function createActionScope(control) {
+        const scope = {
+            id: `ca-user-action-${++actionSequence}`,
+            control: control || null,
+            requestCount: 0,
+            releaseTimer: 0
+        };
+        activeActionScope = scope;
+        return scope;
     }
 
     function createTrackedAction(options) {
@@ -45,6 +87,7 @@
         const record = {
             id,
             label: options.label || 'Cette action',
+            actionScope: options.actionScope || null,
             execute: options.execute,
             retrySafe: options.retrySafe === true,
             verify: typeof options.verify === 'function' ? options.verify : null,
@@ -107,7 +150,8 @@
                 result = record.execute({
                     signal: record.controller.signal,
                     attempt,
-                    id: record.id
+                    id: record.id,
+                    actionScope: record.actionScope
                 });
             } catch (error) {
                 settle('error', error);
@@ -209,6 +253,7 @@
         register: createTrackedAction,
         arm() {
             userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
+            return createActionScope(null);
         },
         retry(id) {
             return longActions.get(id)?.retry() || Promise.resolve(false);
@@ -238,7 +283,7 @@
         ring.setAttribute('aria-hidden', 'true');
         const logo = document.createElement('img');
         logo.className = 'ca-global-loading-logo';
-        logo.src = '/ico/icon-192.png?v=5';
+        logo.src = '/Logo.png';
         logo.alt = '';
         ring.appendChild(logo);
         const label = document.createElement('span');
@@ -293,14 +338,29 @@
         showTimer = window.setTimeout(showNow, SHOW_DELAY_MS);
     }
 
-    function beginRequest() {
+    function beginRequest(actionScope) {
         activeRequests += 1;
         hideTimer = clearTimer(hideTimer);
         scheduleShow();
+        if (actionScope) {
+            actionScope.releaseTimer = clearTimer(actionScope.releaseTimer);
+            actionScope.requestCount += 1;
+            setControlLoading(actionScope);
+        }
     }
 
-    function finishRequest() {
+    function finishRequest(actionScope) {
         activeRequests = Math.max(0, activeRequests - 1);
+        if (actionScope) {
+            actionScope.requestCount = Math.max(0, actionScope.requestCount - 1);
+            if (actionScope.requestCount === 0) {
+                actionScope.releaseTimer = window.setTimeout(() => {
+                    if (actionScope.requestCount !== 0) return;
+                    clearControlLoading(actionScope);
+                    if (activeActionScope === actionScope) activeActionScope = null;
+                }, 250);
+            }
+        }
         if (activeRequests === 0 && !navigationPending) hideWhenReady();
     }
 
@@ -347,6 +407,11 @@
         const target = event.target instanceof Element ? event.target : null;
         const control = target?.closest('a, area, button, input[type="button"], input[type="submit"], input[type="image"]');
         if (!control || control.matches(':disabled,[aria-disabled="true"]')) return;
+        if (control.classList.contains('ca-action-loading')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+        }
         if (control.closest('#signupCaptcha, #googleSignInButton, #googleSignupSignInButton, .g_id_signin')) return;
         if (control.matches('a, area')) {
             if (!isTrackableNavigation(control)) return;
@@ -357,7 +422,7 @@
             });
             return;
         }
-        if (isDownloadAction(control)) return;
+        activeActionScope = createActionScope(control);
         userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
     }, true);
 
@@ -367,6 +432,10 @@
             || (form.getAttribute('target') || '').toLowerCase() === '_blank'
             || (form.getAttribute('method') || 'get').toLowerCase() === 'dialog'
             || isDownloadAction(form)) return;
+        const submitter = event.submitter instanceof Element ? event.submitter : form;
+        if (!submitter.classList.contains('ca-action-loading')) {
+            activeActionScope = createActionScope(submitter);
+        }
         userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
         queueMicrotask(() => {
             if (event.defaultPrevented) return;
@@ -385,6 +454,7 @@
             const explicitlyRetrySafe = actionInit.caActionRetrySafe === true;
             const verify = actionInit.caActionVerify;
             const label = actionInit.caActionLabel || 'Cette action';
+            const actionScope = activeActionScope;
             delete actionInit.caActionRetrySafe;
             delete actionInit.caActionVerify;
             delete actionInit.caActionLabel;
@@ -400,23 +470,24 @@
                 || ['GET', 'HEAD'].includes(request.method.toUpperCase());
             const action = createTrackedAction({
                 label,
+                actionScope,
                 retrySafe,
                 verify,
                 signal: request.signal,
-                execute: ({ signal }) => {
-                    beginRequest();
+                execute: ({ signal, actionScope: requestScope }) => {
+                    beginRequest(requestScope);
                     let requestAttempt;
                     try {
                         requestAttempt = request.clone();
                     } catch (error) {
-                        finishRequest();
+                        finishRequest(requestScope);
                         throw error;
                     }
                     try {
                         return Promise.resolve(nativeFetch.call(fetchContext, requestAttempt, { signal }))
-                            .finally(finishRequest);
+                            .finally(() => finishRequest(requestScope));
                     } catch (error) {
-                        finishRequest();
+                        finishRequest(requestScope);
                         throw error;
                     }
                 }
@@ -434,12 +505,13 @@
         };
         XMLHttpRequest.prototype.send = function() {
             if (!shouldTrackRequest(this.__caLoadingUrl)) return nativeSend.apply(this, arguments);
-            beginRequest();
+            const actionScope = activeActionScope;
+            beginRequest(actionScope);
             let finished = false;
             const finish = () => {
                 if (finished) return;
                 finished = true;
-                finishRequest();
+                finishRequest(actionScope);
             };
             this.addEventListener('loadend', finish, { once: true });
             try {
@@ -474,4 +546,17 @@
             action.cancel(new DOMException('La page a été quittée.', 'AbortError'));
         });
     });
+
+    const currentPath = String(window.location.pathname || '/').toLowerCase().replace(/\/+$/, '') || '/';
+    if (currentPath !== '/' && currentPath !== '/index.html') {
+        let splashWasHidden = false;
+        document.querySelectorAll('.ca-page-splash').forEach((splash) => {
+            splashWasHidden = splashWasHidden || !splash.hidden;
+            splash.classList.add('hide');
+            splash.style.pointerEvents = 'none';
+            splash.style.display = 'none';
+            splash.hidden = true;
+        });
+        if (splashWasHidden) window.dispatchEvent(new CustomEvent('ca:splash-hidden'));
+    }
 })();
