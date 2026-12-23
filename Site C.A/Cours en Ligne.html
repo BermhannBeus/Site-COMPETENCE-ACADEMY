@@ -52,7 +52,6 @@
 </style>
 <script>
     let sessionRedirectStarted = false;
-    let courseLoadRetryAction = null;
 
     window.__CA_CONFIG__ = window.__CA_CONFIG__ || {};
     window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
@@ -220,28 +219,35 @@
     });
 
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
+    let pendingSessionConnectionListener = null;
 
     function concealCoursePage() {
         document.documentElement.classList.add('auth-pending');
     }
 
-    function showCourseLoadError(message, retryAction) {
-        const panel = document.getElementById('courseLoadError');
-        const messageElement = document.getElementById('courseLoadErrorMessage');
-        if (!panel || !messageElement || typeof retryAction !== 'function') {
-            console.error('Impossible d’afficher l’erreur de chargement du cours.', message);
+    function showCourseSessionError(message) {
+        const panel = document.getElementById('courseSessionError');
+        const messageElement = document.getElementById('courseSessionErrorMessage');
+        if (!panel || !messageElement) {
+            console.error('La vérification de session a échoué.', message);
             return;
         }
-        courseLoadRetryAction = retryAction;
-        messageElement.textContent = message;
+        messageElement.textContent = 'Impossible de vérifier la session. Sélectionnez Actualiser pour réessayer.';
         panel.hidden = false;
     }
 
-    async function retryCourseSessionVerification() {
-        sessionRedirectStarted = false;
-        const sessionPromise = verifyCourseSession();
-        window.__CA_CONFIG__.courseSessionPromise = sessionPromise;
-        await initializeCoursePage(sessionPromise);
+    function showCourseSessionNetworkErrorWhenOnline() {
+        if (pendingSessionConnectionListener) {
+            window.removeEventListener('ca:connection-check-result', pendingSessionConnectionListener);
+        }
+        pendingSessionConnectionListener = (event) => {
+            if (!event.detail?.available) return;
+            window.removeEventListener('ca:connection-check-result', pendingSessionConnectionListener);
+            pendingSessionConnectionListener = null;
+            showCourseSessionError();
+        };
+        window.addEventListener('ca:connection-check-result', pendingSessionConnectionListener);
+        window.dispatchEvent(new Event('ca:request-connection-check'));
     }
 
     function redirectToLogin(clearSession) {
@@ -461,13 +467,10 @@
             return true;
         })
         .catch((error) => {
-            if (error instanceof TypeError || error.name === 'AbortError') {
-                redirectToLogin(false);
+            if (error instanceof TypeError || error.name === 'AbortError' || navigator.onLine === false) {
+                showCourseSessionNetworkErrorWhenOnline();
             } else {
-                showCourseLoadError(
-                    'Impossible de vérifier la session. Actualisez pour réessayer.',
-                    retryCourseSessionVerification
-                );
+                showCourseSessionError();
             }
             return false;
         });
@@ -557,15 +560,15 @@
         </div>
     </section>
 
-    <section id="courseLoadError" class="course-load-error" role="alert" hidden>
-        <p id="courseLoadErrorMessage"></p>
-        <button id="courseLoadRefresh" type="button">Actualiser</button>
-    </section>
-
     <header class="main-header">
         <h1> PLATEFORME D'APPRENTISSAGE </h1>
         <p>Sélectionnez votre formation et commencez à apprendre dès aujourd'hui.</p>
     </header>
+
+    <section id="courseSessionError" class="course-session-error" role="alert" aria-live="polite" hidden>
+        <p id="courseSessionErrorMessage"></p>
+        <button id="courseSessionRetry" type="button">Actualiser</button>
+    </section>
 
     <div class="filter-container">
         <button class="filter-btn active" onclick="filtrerCours('tous')"><i class="fa-solid fa-border-all" aria-hidden="true"></i> Tout</button>
@@ -1270,15 +1273,19 @@
     }
 
     function isCourseNetworkFailure(error) {
+        const message = String(error?.message || '').toLowerCase();
         return navigator.onLine === false
             || error?.name === 'TypeError'
-            || error?.name === 'AbortError';
+            || error?.name === 'AbortError'
+            || error?.status >= 500
+            || message.includes('failed to fetch')
+            || message.includes('networkerror')
+            || message.includes('connexion momentanément indisponible');
     }
 
     function courseUserErrorMessage(error, fallback) {
         const message = typeof error?.message === 'string' ? error.message : '';
         if (isCourseNetworkFailure(error)) return fallback || 'Cette action n’a pas pu aboutir. Réessayez.';
-        if (error?.status >= 500) return fallback || 'Cette section est momentanément indisponible.';
         return message || fallback || 'Une erreur est survenue. Réessayez.';
     }
 
@@ -1706,7 +1713,11 @@
     }
 
     window.addEventListener('course-module-progress-updated', function(event) {
-        refreshCourseProgress().catch(function(error) {
+        courseApiRequest('/course-progress', { method: 'GET' }).then(function(result) {
+            courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
+            courseProgress.completedVideoIds = result.progress.completedVideoIds;
+            syncCourseProgress();
+        }).catch(function(error) {
             const courseId = event.detail?.courseId;
             const wrapper = courseId
                 ? Array.from(document.querySelectorAll('.course-card-wrapper'))
@@ -1715,14 +1726,6 @@
             if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
         });
     });
-
-    async function refreshCourseProgress() {
-        const result = await courseApiRequest('/course-progress', { method: 'GET' });
-        courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-        courseProgress.completedVideoIds = result.progress.completedVideoIds;
-        syncCourseProgress();
-        return result;
-    }
 
     function showCourseError(wrapper, message) {
         let notice = wrapper.querySelector('.course-video-error');
@@ -2083,8 +2086,9 @@
         if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
         syncCourseProgress();
 
-        const dashboardPromise = courseApiRequest('/student/dashboard', { method: 'GET' })
-            .then(function(data) {
+        const [progressResult] = await Promise.all([
+            courseApiRequest('/course-progress', { method: 'GET' }),
+            courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
                 (data.documents || []).forEach(function(documentInfo) {
                     const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
                     const documentName = wrapper?.querySelector('.document-list .doc-name');
@@ -2094,19 +2098,10 @@
                 });
             }).catch(function(error) {
                 console.warn('Impossible de charger les informations du tableau de bord étudiant.', error);
-            });
-        try {
-            await refreshCourseProgress();
-        } catch (error) {
-            if (!isCourseNetworkFailure(error)) {
-                showCourseLoadError(
-                    'Impossible de charger la progression. Actualisez pour réessayer.',
-                    refreshCourseProgress
-                );
-            }
-            return;
-        }
-        await dashboardPromise;
+            })
+        ]);
+        courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
+        courseProgress.completedVideoIds = progressResult.progress.completedVideoIds;
         initializeCourseVideos();
         syncCourseProgress();
 
@@ -2165,21 +2160,15 @@
         }
     }
 
-    document.getElementById('courseLoadRefresh')?.addEventListener('click', async (event) => {
+    document.getElementById('courseSessionRetry')?.addEventListener('click', async (event) => {
         const button = event.currentTarget;
-        const retryAction = courseLoadRetryAction;
-        if (typeof retryAction !== 'function') return;
         button.disabled = true;
-        document.getElementById('courseLoadError').hidden = true;
+        document.getElementById('courseSessionError').hidden = true;
+        sessionRedirectStarted = false;
+        const retryPromise = verifyCourseSession();
+        window.__CA_CONFIG__.courseSessionPromise = retryPromise;
         try {
-            await retryAction();
-        } catch (error) {
-            if (!isCourseNetworkFailure(error)) {
-                showCourseLoadError(
-                    'Impossible d’actualiser cette section. Réessayez.',
-                    retryAction
-                );
-            }
+            await initializeCoursePage(retryPromise);
         } finally {
             button.disabled = false;
         }
