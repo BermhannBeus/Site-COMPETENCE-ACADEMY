@@ -2,7 +2,6 @@
   'use strict';
 
   const CONNECTION_CHECK_TIMEOUT_MS = 10000;
-  const CONNECTION_SLOW_THRESHOLD_MS = 8000;
   const CONNECTION_CHECK_INTERVAL_MS = 20000;
   const CONNECTION_RETRY_INTERVAL_MS = 5000;
   const SLOW_DELAY_MS = 120000;
@@ -142,14 +141,18 @@
         signal: controller.signal
       });
       const body = await response.text();
-      return response.ok
-        && body.trim() === 'ok'
-        && performance.now() - startedAt <= CONNECTION_SLOW_THRESHOLD_MS;
+      return response.ok && body.trim() === 'ok';
     } catch (error) {
       return false;
     } finally {
       window.clearTimeout(timeoutId);
     }
+  }
+
+  async function testConnectionWithRetry() {
+    if (await testConnection()) return true;
+    await new Promise(resolve => window.setTimeout(resolve, 1000));
+    return testConnection();
   }
 
   async function checkConnection() {
@@ -183,7 +186,7 @@
     connectionCheckRunning = true;
     let healthy;
     try {
-      healthy = await testConnection();
+      healthy = await testConnectionWithRetry();
     } finally {
       connectionCheckRunning = false;
       resetRetryButton();
