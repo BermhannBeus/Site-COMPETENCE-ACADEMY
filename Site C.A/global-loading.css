@@ -32,6 +32,7 @@ html.ca-global-loading-active body {
     width: clamp(44px, 6vmin, 56px);
     height: clamp(44px, 6vmin, 56px);
     aspect-ratio: 1;
+    overflow: hidden;
 }
 
 .ca-global-loading-ring::before {
@@ -51,12 +52,33 @@ html.ca-global-loading-active body {
     left: 50%;
     z-index: 1;
     display: block;
-    width: 65%;
-    height: 65%;
+    width: clamp(79px, 10.8vmin, 101px);
+    height: clamp(79px, 10.8vmin, 101px);
     max-width: none;
     max-height: none;
     object-fit: contain;
     transform: translate(-50%, -50%);
+    transition: opacity 220ms ease, transform 220ms ease;
+}
+
+button.ca-action-loading,
+input.ca-action-loading {
+    position: relative;
+    pointer-events: none;
+    opacity: .78;
+}
+
+.ca-action-loading::after {
+    display: inline-block;
+    width: .9em;
+    height: .9em;
+    margin-inline-start: .55em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ca-action-loading-spin .8s linear infinite;
+    content: "";
+    vertical-align: -.1em;
 }
 
 .ca-visually-hidden {
@@ -76,8 +98,18 @@ html.ca-global-loading-active body {
     }
 }
 
+@keyframes ca-action-loading-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .ca-global-loading-ring::before {
+        animation-duration: 2.4s;
+    }
+
+    .ca-action-loading::after {
         animation-duration: 2.4s;
     }
 }
