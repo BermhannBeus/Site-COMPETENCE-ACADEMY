@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr" class="ca-global-loading-active">
 <head>
     <script>
@@ -28,14 +28,10 @@
             }
         })();
     </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COMPETENCE ACADEMY | Connexion</title>
-    <link rel="stylesheet" href="Login.css?v=8">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>COMPETENCE ACADEMY | Inscription</title>
+    <link rel="stylesheet" href="inscription.css">
     <link rel="icon" type="image/png" sizes="16x16" href="./ico/favicon-16x16.png?v=5">
     <link rel="icon" type="image/png" sizes="32x32" href="./ico/favicon-32x32.png?v=5">
     <link rel="icon" type="image/png" sizes="48x48" href="./ico/favicon-48x48.png?v=5">
@@ -53,1628 +49,1237 @@
         </span>
         <span class="ca-visually-hidden">Chargement en cours</span>
     </div>
-
-    <div class="auth-wrapper">
-        <div class="auth-container">
-            <aside class="auth-aside" aria-label="Competence Academy">
-                <div class="auth-aside-copy">
-                    <h1>Votre avenir commence par une compétence.</h1>
-                    <p>Développez des compétences utiles grâce à des formations conçues pour votre réussite.</p>
-                </div>
-                <figure class="auth-student-visual">
-                    <img src="/Logo/Login%20photo.png" alt="Apprenant utilisant un ordinateur pendant une formation en ligne" fetchpriority="high">
-                </figure>
-            </aside>
-            <main class="auth-panel">
-                <nav class="auth-tabs" aria-label="Accès au compte">
-                    <button class="auth-tab is-active" type="button" data-auth-tab="login"
-                        aria-controls="loginForm" aria-selected="true" onclick="switchView('login')">Connexion</button>
-                    <button class="auth-tab" type="button" data-auth-tab="signup"
-                        aria-controls="signupForm" aria-selected="false" onclick="switchView('signup')">Créer un compte</button>
-                </nav>
-
-            <!-- 1. LOGIN FORM -->
-            <div id="loginForm" class="form-box active">
-                <div class="form-header">
-                    <div class="avatar-icon login-avatar-icon">
-                        <svg viewBox="0 0 24 24" aria-hidden="true">
-                            <circle cx="12" cy="12" r="11" fill="currentColor"/>
-                            <circle cx="12" cy="9" r="3.25" fill="#fff"/>
-                            <path d="M5.5 18.2c.65-3 3.15-5 6.5-5s5.85 2 6.5 5a9.6 9.6 0 0 1-13 0Z" fill="#fff"/>
-                        </svg>
-                    </div>
-                    <h2>Connexion</h2>
-                </div>
-                <div id="loginSessionNotice" class="session-conflict-banner" role="alert" hidden>
-                    <span class="session-conflict-icon" aria-hidden="true">!</span>
-                    <span></span>
-                </div>
-                <form onsubmit="handleLoginOrSignup(event, 'login')">
-                    <div class="input-group">
-                        <label for="loginEmail">E-mail</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-                            <input type="email" id="loginEmail" placeholder="votre.email@academy.com" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="loginPassword">Mot de passe</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                            <input type="password" id="loginPassword" placeholder="••••••••" required>
-                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('loginPassword', this)">
-                                <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="forgot-pass">
-                        <a id="forgotPasswordLink" href="#" onclick="switchView('forgot'); return false;">Mot de passe oublié ?</a>
-                    </div>
-                    <p id="loginInlineError" class="login-inline-error" role="alert" aria-live="polite" hidden></p>
-                    <button type="submit" class="btn-submit">Se connecter</button>
-                </form>
-
-                <div class="divider"><span>Ou continuer avec</span></div>
-                
-                <div class="social-buttons">
-                    <div id="googleSignInButton"></div>
-                </div>
-                <p id="googleLocalFileWarning" class="google-local-file-warning" hidden>
-                    Pour vous connecter avec Google, ouvrez le site depuis son adresse HTTPS ou depuis localhost. N’ouvrez pas directement le fichier Login.html.
-                </p>
-
-                <div class="switch-text">
-                Vous n'avez pas de compte ? <a href="#" onclick="switchView('signup'); return false;">Créer un compte</a>
-                </div>
-                <div class="login-home-link">
-                    <a href="/index.html">← Retour à l’accueil</a>
-                </div>
+<main class="registration-page">
+    <div class="registration-shell">
+        <a class="registration-back" href="index.html" aria-label="Retourner à la page d'accueil">
+            <span aria-hidden="true">←</span> Retour à l'accueil
+        </a>
+        <header class="registration-header">
+            <img class="registration-logo" src="Logo.png" alt="Competence Academy">
+            <div>
+                <h1>Inscription</h1>
+                <p>Competence Academy - Inscrivez-vous à une formation professionnelle</p>
             </div>
+        </header>
 
-            <!-- 2. SIGN UP FORM -->
-            <div id="signupForm" class="form-box">
-                <div class="form-header">
-                    <div class="avatar-icon">
-                        <svg viewBox="0 0 24 24"><path d="M15 14c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4zm-9-4V7H4v3H1v2h3v3h2v-3h3v-2H6zm6 4c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4 z"/></svg>
-                    </div>
-                    <h2>Créer un Compte</h2>
-                </div>
-                <form class="signup-grid" onsubmit="handleLoginOrSignup(event, 'signup')">
-                    <p class="required-fields-note">Tous les champs sont obligatoires.</p>
-                    <p id="signupRegistrationStatus" class="access-confirmation-error" role="status" aria-live="polite" hidden></p>
-                    <div class="input-group">
-                        <label for="signupName">Nom complet pour le certificat</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <circle cx="12" cy="12" r="11" fill="currentColor"/>
-                                <circle cx="12" cy="9" r="3.25" fill="#fff"/>
-                                <path d="M5.5 18.2c.65-3 3.15-5 6.5-5s5.85 2 6.5 5a9.6 9.6 0 0 1-13 0Z" fill="#fff"/>
-                            </svg>
-                            <input type="text" id="signupName" placeholder="Nom et prénom tels qu’ils doivent apparaître sur le certificat" maxlength="100" autocomplete="name" required>
+        <section class="registration-card" id="registrationCard">
+            <form class="registration-form" id="registrationForm" novalidate>
+                <section class="form-section">
+                    <h2 data-step="1">Informations personnelles</h2>
+                    <div class="form-grid three-columns">
+                        <div class="field">
+                            <label for="lastName">Nom *</label>
+                            <input id="lastName" name="lastName" maxlength="50" required>
+                        </div>
+                        <div class="field">
+                            <label for="firstName">Prénom *</label>
+                            <input id="firstName" name="firstName" autocomplete="given-name" maxlength="50" required>
                         </div>
                     </div>
-                    <div class="input-group">
-                        <label for="signupLocation">Ville et pays</label>
-                        <div class="input-field-wrapper">
-                            <input type="text" id="signupLocation" placeholder="Ville, pays" maxlength="100" autocomplete="address-level2" required>
+                    <div class="form-grid three-columns">
+                        <div class="field birth-field full-birth">
+                            <label>Date de naissance *</label>
+                            <input id="birthDate" name="birthDate" type="date" required>
                         </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="signupEmail">E-mail</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-                            <input type="email" id="signupEmail" placeholder="votre.email@academy.com" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="signupPhone">Numéro de téléphone</label>
-                        <div class="signup-phone-control">
-                            <div class="signup-phone-country-picker">
-                                <button id="signupPhoneCountryToggle" class="signup-phone-country-toggle" type="button"
-                                    aria-label="Pays et indicatif" aria-haspopup="listbox" aria-expanded="false"
-                                    aria-controls="signupPhoneCountryOptions">
-                                    <span id="signupPhoneCountryLabel">HT +509</span>
-                                    <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                </button>
-                                <div id="signupPhoneCountryMenu" class="signup-phone-country-menu" hidden>
-                                    <label class="signup-phone-sr-only" for="signupPhoneCountrySearch">Rechercher un pays ou un indicatif</label>
-                                    <input id="signupPhoneCountrySearch" class="signup-phone-country-search" type="search"
-                                        placeholder="Pays, code ISO ou indicatif" autocomplete="off" spellcheck="false">
-                                    <div id="signupPhoneCountryOptions" class="signup-phone-country-options" role="listbox"
-                                        aria-label="Pays et indicatifs internationaux"></div>
-                                    <p id="signupPhoneCountryEmpty" class="signup-phone-country-empty" hidden>Aucun pays trouvé.</p>
-                                </div>
-                            </div>
-                            <span class="signup-phone-divider" aria-hidden="true"></span>
-                            <input type="tel" id="signupPhone" placeholder="3XXX XXXX" maxlength="8" inputmode="numeric" autocomplete="tel-national" aria-describedby="signupPhoneError" required>
-                        </div>
-                        <p id="signupPhoneError" class="signup-phone-error" role="alert" aria-live="polite" hidden></p>
-                    </div>
-                    <div class="input-group">
-                        <label for="signupPassword">Mot de passe</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                            <input type="password" id="signupPassword" placeholder="Créer un mot de passe" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre." autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('signupPassword', this)">
-                                <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                            </button>
-                        </div>
-                        <div class="password-strength" aria-live="polite">
-                            <div class="password-strength-track" aria-hidden="true"><span id="signupPasswordStrengthBar"></span></div>
-                            <p id="signupPasswordStrengthText">Utilisez au moins 8 caractères, une lettre et un chiffre.</p>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="signupPasswordConfirm">Confirmer le mot de passe</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                            <input type="password" id="signupPasswordConfirm" placeholder="Confirmer le mot de passe" autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('signupPasswordConfirm', this)">
-                                <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                            </button>
-                        </div>
-                        <p id="signupPasswordError" class="signup-password-error" role="alert" hidden>Les mots de passe ne correspondent pas.</p>
-                    </div>
-                    <div class="input-group signup-course-group">
-                        <fieldset class="signup-course-picker" aria-describedby="signupCoursesError">
-                            <legend>
-                                <span>Formation choisie</span>
-                                <span id="signupCoursesCount" class="signup-courses-count" aria-live="polite">0 / 9 sélectionnée(s)</span>
-                            </legend>
-                            <p class="signup-course-hint">Choisissez une ou plusieurs formations qui vous intéressent.</p>
-                            <div class="signup-course-options">
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="bureautique"><span class="signup-course-check" aria-hidden="true"></span><span>Informatique Bureautique</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="photographie"><span class="signup-course-check" aria-hidden="true"></span><span>Photographie</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="design"><span class="signup-course-check" aria-hidden="true"></span><span>Design Graphic</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="videographie"><span class="signup-course-check" aria-hidden="true"></span><span>Vidéographie</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="montage"><span class="signup-course-check" aria-hidden="true"></span><span>Montage Vidéo</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="quickbooks"><span class="signup-course-check" aria-hidden="true"></span><span>QuickBooks</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="surveillance"><span class="signup-course-check" aria-hidden="true"></span><span>Surveillance</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="depannage-ordinateur"><span class="signup-course-check" aria-hidden="true"></span><span>Dépannage d’ordinateur</span></label>
-                                <label class="signup-course-option formation-pill"><input type="checkbox" name="signupCourses" value="reseaux"><span class="signup-course-check" aria-hidden="true"></span><span>Réseaux informatiques</span></label>
-                            </div>
-                            <button type="button" class="signup-course-clear">Tout effacer</button>
-                            <p id="signupCoursesError" class="signup-courses-error" role="alert" hidden>Choisissez au moins une formation.</p>
-                        </fieldset>
-                    </div>
-                    <div id="signupCaptcha" class="signup-captcha" hidden>
-                        <div class="signup-captcha-frame">
-                            <div id="signupCaptchaWidget"></div>
-                            <p id="signupCaptchaFallback" role="status" aria-live="polite">Vérification de sécurité</p>
-                        </div>
-                        <p id="signupCaptchaStatus" class="signup-captcha-error" role="status" aria-live="polite" hidden></p>
-                        <button id="signupCaptchaRetry" class="signup-captcha-retry" type="button" hidden>Réessayer</button>
-                    </div>
-                    <label class="signup-consent">
-                        <input type="checkbox" id="signupConsent" required>
-                        <span>J'accepte les <a href="conditions.html" target="_blank" rel="noopener noreferrer">Conditions d'utilisation</a> et la <a href="privacy.html" target="_blank" rel="noopener noreferrer">Politique de confidentialité</a>.</span>
-                    </label>
-                    <button type="submit" id="signupSubmitButton" class="btn-submit" disabled>S'inscrire</button>
-                </form>
-
-                <div class="signup-google-option">
-                    <span>Ou créer un compte avec Google</span>
-                    <div id="googleSignupSignInButton"></div>
-                </div>
-                <div class="switch-text">
-                    Déjà un compte ? <a href="#" onclick="switchView('login'); return false;">Se connecter</a>
-                </div>
-            </div>
-
-            <div id="certificateProfileForm" class="form-box">
-                <div class="form-header">
-                    <div class="avatar-icon">
-                        <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-7 14H7v-2h5zm5-4H7v-2h10zm0-4H7V7h10z"/></svg>
-                    </div>
-                    <h2>Informations pour le certificat</h2>
-                    <p class="access-confirmation-message">Renseignez ces informations afin qu’elles apparaissent correctement sur votre certificat de formation.</p>
-                </div>
-                <form onsubmit="saveCertificateProfile(event)">
-                    <p class="required-fields-note">Tous les champs sont obligatoires.</p>
-                    <div class="input-group">
-                        <label for="certificateName">Nom complet tel qu’il doit apparaître sur le certificat</label>
-                        <div class="input-field-wrapper">
-                            <input type="text" id="certificateName" maxlength="100" autocomplete="name" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="certificatePhone">Numéro de téléphone</label>
-                        <div class="input-field-wrapper">
-                            <input type="tel" id="certificatePhone" maxlength="30" autocomplete="tel" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="certificateLocation">Ville et pays</label>
-                        <div class="input-field-wrapper">
-                            <input type="text" id="certificateLocation" maxlength="100" autocomplete="address-level2" required>
-                        </div>
-                    </div>
-                    <div class="input-group">
-                        <label for="certificateCourse">Formation choisie</label>
-                        <div class="input-field-wrapper">
-                            <select id="certificateCourse" required>
-                                <option value="" selected disabled>Choisissez une formation</option>
-                                <option value="bureautique">Informatique Bureautique</option>
-                                <option value="photographie">Photographie</option>
-                                <option value="design">Design Graphic</option>
-                                <option value="videographie">Vidéographie</option>
-                                <option value="montage">Montage Vidéo</option>
-                                <option value="quickbooks">QuickBooks</option>
-                                <option value="surveillance">Surveillance</option>
-                                <option value="reseaux">Réseaux informatiques</option>
-                                <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
+                        <div class="field">
+                            <label for="gender">Genre *</label>
+                            <select id="gender" name="gender" required>
+                                <option value="">Sélectionner</option>
+                                <option>Masculin</option>
+                                <option>Féminin</option>
+                                <option>Autre</option>
                             </select>
                         </div>
                     </div>
-                    <p id="certificateProfileError" class="access-confirmation-error" role="alert" hidden></p>
-                    <button type="submit" class="btn-submit">Enregistrer les informations et continuer</button>
-                </form>
-            </div>
-
-            <div id="accessConfirmationForm" class="form-box">
-                <div class="form-header">
-                    <div class="avatar-icon">
-                        <svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 15h-2v-2h2zm2.1-7.75-.9.92A3 3 0 0 0 13 12.5V13h-2v-1a4 4 0 0 1 1.2-2.8l1.2-1.22A1.98 1.98 0 0 0 14 6.5a2 2 0 0 0-4 0H8a4 4 0 1 1 8 0 3.9 3.9 0 0 1-.9 2.75z"/></svg>
-                    </div>
-                    <h2>En attente de confirmation</h2>
-                    <p id="accessConfirmationMessage" class="access-confirmation-message" role="status">Un code de confirmation sera envoyé à votre adresse e-mail. Il reste valide 10 minutes. Après 3 codes incorrects, un nouveau code est envoyé; réessayez après 10 minutes.</p>
-                </div>
-                <form onsubmit="confirmAccessCode(event)">
-                    <div class="input-group">
-                        <label for="accessConfirmationCode">Code de confirmation</label>
-                        <div class="input-field-wrapper">
-                            <input type="text" id="accessConfirmationCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+                    <div class="form-grid">
+                        <div class="field full">
+                            <label for="address">Adresse complète *</label>
+                            <input id="address" name="address" autocomplete="street-address" maxlength="200" placeholder="Adresse complète" required>
+                        </div>
+                        <div class="field">
+                            <label for="city">Ville *</label>
+                            <input id="city" name="city" autocomplete="address-level2" maxlength="80" required>
+                        </div>
+                        <div class="field">
+                            <label for="department">Département *</label>
+                            <input id="department" name="department" maxlength="80" required>
+                        </div>
+                        <div class="field">
+                            <label for="email">E-mail du postulant *</label>
+                            <input id="email" name="email" type="email" autocomplete="email" maxlength="150" placeholder="ex: nom@competenceacademie.com" required>
+                        </div>
+                        <div class="field">
+                            <label for="phone">Téléphone principal *</label>
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="phoneCountryDial" name="phoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone principal" aria-autocomplete="list" aria-expanded="false" aria-controls="phoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="phoneCountry" name="phoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="phoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="phone" name="phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="0000-0000" data-phone-input="phoneCountryDial" aria-describedby="phoneHint phoneError" required>
+                            </div>
+                            <small class="phone-validation-error" id="phoneError" aria-live="polite" hidden></small>
+                            <small class="phone-hint" id="phoneHint">Saisissez le numéro local ou un numéro international commençant par +.</small>
+                        </div>
+                        <div class="field">
+                            <label for="secondaryPhone">Téléphone secondaire</label>
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="secondaryPhoneCountryDial" name="secondaryPhoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone secondaire" aria-autocomplete="list" aria-expanded="false" aria-controls="secondaryPhoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="secondaryPhoneCountry" name="secondaryPhoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="secondaryPhoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="secondaryPhone" name="secondaryPhone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="16" placeholder="0000-0000" data-phone-input="secondaryPhoneCountryDial" aria-describedby="secondaryPhoneHint secondaryPhoneError">
+                            </div>
+                            <small class="phone-validation-error" id="secondaryPhoneError" aria-live="polite" hidden></small>
+                            <small class="phone-hint" id="secondaryPhoneHint">Saisissez le numéro local ou un numéro international commençant par +.</small>
+                        </div>
+                        <div class="field">
+                            <label for="educationLevel">Niveau d'études *</label>
+                            <select id="educationLevel" name="educationLevel" required>
+                                <option value="">Sélectionner</option>
+                                <option>Primaire</option>
+                                <option>Secondaire</option>
+                                <option>Universitaire</option>
+                                <option>Professionnel</option>
+                                <option>Autre</option>
+                            </select>
                         </div>
                     </div>
-                    <p id="accessConfirmationError" class="access-confirmation-error" role="alert" hidden></p>
-                    <button type="submit" class="btn-submit">Confirmer et accéder aux formations</button>
-                </form>
-                <div class="switch-text">
-                    <a href="#" onclick="switchView('login')">Retour à la connexion</a>
-                </div>
-            </div>
+                </section>
 
-            <!-- 3. FORGOT PASSWORD FORM -->
-            <div id="forgotForm" class="form-box">
-                <div class="form-header">
-                    <div class="avatar-icon">
-                        <svg viewBox="0 0 24 24"><path d="M12 17c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm6-9h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+                <section class="form-section">
+                    <h2 data-step="2">Formation choisie</h2>
+                    <div class="field">
+                        <label for="formationPickerButton">Formation</label>
+                        <select id="formation" name="formation" required>
+                            <option value="">Sélectionner une formation</option>
+                            <option>Informatique</option>
+                            <option>Infographie</option>
+                            <option>Photographie</option>
+                            <option>Vidéographie</option>
+                            <option>Montage Vidéo</option>
+                            <option>QuickBooks</option>
+                            <option>Caméra de surveillance</option>
+                            <option value="Réseaux informatiques">Réseaux informatiques</option>
+                            <option value="Dépannage d’ordinateur">Dépannage d’ordinateur</option>
+                        </select>
                     </div>
-                    <h2>Récupération</h2>
-                    <p style="font-size: 13px; color: #666; margin-top: 5px;">Entrez votre email pour recevoir votre code à 6 chiffres.</p>
-                </div>
-                <form onsubmit="handleForgotPassword(event)">
-                    <div class="input-group">
-                        <label>Email</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
-                            <input type="email" id="forgotEmail" placeholder="votre.email@academy.com" required>
+                </section>
+
+                <section class="form-section">
+                    <h2 data-step="3">Personne à contacter en cas d'urgence</h2>
+                    <div class="form-grid">
+                        <div class="field">
+                            <label for="emergencyLastName">Nom *</label>
+                            <input id="emergencyLastName" name="emergencyLastName" maxlength="50" required>
+                        </div>
+                        <div class="field">
+                            <label for="emergencyFirstName">Prénom *</label>
+                            <input id="emergencyFirstName" name="emergencyFirstName" maxlength="50" required>
+                        </div>
+                        <div class="field full">
+                            <label for="emergencyAddress">Adresse *</label>
+                            <input id="emergencyAddress" name="emergencyAddress" maxlength="200" required>
+                        </div>
+                        <div class="field">
+                            <label for="emergencyPhone">Téléphone *</label>
+                            <div class="phone-input-row">
+                                <div class="phone-country-picker" data-phone-picker>
+                                    <div class="phone-country-control">
+                                        <span class="phone-country-flag" data-phone-flag aria-hidden="true">🇭🇹</span>
+                                        <input id="emergencyPhoneCountryDial" name="emergencyPhoneCountryDial" type="text" value="+509" inputmode="tel" autocomplete="tel-country-code" maxlength="10" data-phone-country-dial aria-label="Indicatif du téléphone d'urgence" aria-autocomplete="list" aria-expanded="false" aria-controls="emergencyPhoneCountryOptions">
+                                        <span class="phone-country-name" data-phone-country-name>Haïti</span>
+                                        <input id="emergencyPhoneCountry" name="emergencyPhoneCountry" type="hidden" value="HT" data-phone-country>
+                                    </div>
+                                    <div class="phone-country-options" id="emergencyPhoneCountryOptions" role="listbox" aria-label="Pays et indicatifs" hidden></div>
+                                </div>
+                                <input id="emergencyPhone" name="emergencyPhone" type="tel" maxlength="30" placeholder="0000-0000" data-phone-input="emergencyPhoneCountryDial" required>
+                            </div>
+                            <small class="phone-hint">Saisissez le numéro local ou un numéro international commençant par +.</small>
                         </div>
                     </div>
-                    <button type="submit" class="btn-submit">Envoyer le code</button>
-                </form>
+                </section>
 
-                <div class="switch-text" style="margin-top: 15px;">
-                    <a href="#" onclick="switchView('login')">← Retour à la connexion</a>
-                </div>
-            </div>
-
-            <!-- 4. RESET CODE & NEW PASSWORD FORM (AJOUTÉ) -->
-            <div id="resetCodeForm" class="form-box">
-                <div class="form-header">
-                    <div class="avatar-icon">
-                        <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-5.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/></svg>
-                    </div>
-                    <h2>Changer le mot de passe</h2>
-                    <p style="font-size: 13px; color: #666; margin-top: 5px;">Entrez le code reçu par e-mail et choisissez un mot de passe d’au moins 8 caractères avec des lettres et des chiffres. Après 3 codes incorrects, un nouveau code est envoyé; réessayez après 10 minutes.</p>
-                </div>
-                <form onsubmit="handleResetPasswordWithCode(event)">
-                    <div class="input-group">
-                        <label>Code de vérification (6 chiffres)</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                            <input type="text" id="resetCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" placeholder="123456" maxlength="6" required>
+                <section class="form-section">
+                    <h2 data-step="4">Méthode de paiement</h2>
+                    <div class="payment-methods">
+                        <div class="payment-choice">
+                            <input id="moncash" type="radio" name="paymentMethod" value="moncash" checked>
+                            <label for="moncash">
+                                <img src="Logo/Moncash.png" alt="MonCash">
+                                <span><strong>MonCash</strong><small>Payer avec MonCash</small></span>
+                                <i aria-hidden="true">✓</i>
+                            </label>
+                        </div>
+                        <div class="payment-choice">
+                            <input id="natcash" type="radio" name="paymentMethod" value="natcash">
+                            <label for="natcash">
+                                <img src="Logo/Natcash.png" alt="NatCash">
+                                <span><strong>NatCash</strong><small>Payer avec NatCash</small></span>
+                                <i aria-hidden="true">✓</i>
+                            </label>
                         </div>
                     </div>
-                    <div class="input-group">
-                        <label>Nouveau mot de passe</label>
-                        <div class="input-field-wrapper">
-                            <svg viewBox="0 0 24 24"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
-                            <input type="password" id="newPassword" placeholder="Nouveau mot de passe" minlength="8" pattern="(?=.*[A-Za-z])(?=.*[0-9]).{8,}" title="Le mot de passe doit contenir au moins 8 caractères, dont une lettre et un chiffre." autocomplete="new-password" required>
-                            <button type="button" class="toggle-password" aria-label="Afficher le mot de passe" onclick="togglePasswordVisibility('newPassword', this)">
-                                <svg class="eye-icon" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-                            </button>
-                        </div>
-                    </div>
-                    <button type="submit" class="btn-submit">Valider le changement</button>
-                </form>
+                </section>
 
-                <div class="switch-text" style="margin-top: 15px;">
-                    <a href="#" onclick="switchView('login')">← Annuler</a>
-                </div>
+                <section class="consent-section">
+                    <label class="consent-choice" for="registrationConsent">
+                        <input id="registrationConsent" name="registrationConsent" type="checkbox" required>
+                        <span>Je reconnais que les trois informations suivantes sont vraies et exactes. Toute information fausse ou incomplète pourra entraîner le rejet de l'inscription. <strong>J'accepte les conditions</strong>.</span>
+                    </label>
+                </section>
+
+                <button class="submit-button" id="submitButton" type="submit">Continuer vers le paiement</button>
+                <p class="form-message" id="formMessage" role="alert" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <section class="payment-resume-card" id="paymentResumeCard" aria-live="polite">
+            <h2>Reprendre votre paiement</h2>
+            <p id="paymentResumeMessage">Vérification de votre inscription...</p>
+            <button class="resume-payment-button" id="resumePaymentButton" type="button" aria-expanded="false" aria-controls="resumePaymentMethods" hidden>Choisir une méthode de paiement</button>
+            <div class="resume-payment-methods" id="resumePaymentMethods" hidden>
+                <button class="resume-method-button" type="button" data-payment-method="moncash">
+                    <img src="Logo/Moncash.png" alt="">
+                    <span>Continuer avec MonCash</span>
+                </button>
+                <button class="resume-method-button" type="button" data-payment-method="natcash">
+                    <img src="Logo/Natcash.png" alt="">
+                    <span>Continuer avec NatCash</span>
+                </button>
             </div>
+            <a class="resume-payment-button secondary-resume-button" id="downloadPendingPdfButton" href="#" download hidden>Télécharger le formulaire PDF</a>
+        </section>
 
-            <!-- 5. PROFILE DASHBOARD -->
-            <div id="profileView" class="form-box">
-                <div class="profile-card">
-                    <div class="profile-avatar" id="userAvatarInitial">J</div>
-                    <div class="profile-info">
-                        <h3 id="profileName">Jean Bernard</h3>
-                        <p id="profileEmail">jean.bernard@academy.com</p>
-                    </div>
-                    <button class="btn-logout" onclick="handleLogout()">Se déconnecter</button>
+        <section class="receipt-card" id="receiptCard" aria-live="polite">
+            <div class="receipt-success">Paiement confirmé - inscription enregistrée</div>
+            <article class="e-ticket" id="eTicket">
+                <div class="ticket-head">
+                    <span>COMPETENCE ACADEMY</span>
+                    <strong id="receiptTicket">E-TICKET</strong>
                 </div>
-            </div>
-
-            </main>
-        </div>
+                <div class="ticket-details">
+                    <div class="ticket-detail"><span>Étudiant</span><strong id="receiptName"></strong></div>
+                    <div class="ticket-detail"><span>Email</span><strong id="receiptEmail"></strong></div>
+                    <div class="ticket-detail"><span>Formation</span><strong id="receiptFormation"></strong></div>
+                    <div class="ticket-detail"><span>Méthode</span><strong id="receiptMethod"></strong></div>
+                    <div class="ticket-detail"><span>Montant payé</span><strong id="receiptAmount"></strong></div>
+                    <div class="ticket-detail"><span>Date</span><strong id="receiptDate"></strong></div>
+                </div>
+            </article>
+            <a class="print-button download-button" id="downloadPdfButton" href="#" download>Télécharger le PDF</a>
+            <button class="print-button" id="printButton" type="button">Télécharger / Imprimer le reçu</button>
+        </section>
     </div>
-
-    <div id="authToast" class="auth-toast" role="status" aria-live="polite" aria-atomic="true" hidden>
-        <span id="authToastMessage"></span>
-        <span id="authToastCountdown" class="auth-toast-countdown" aria-live="off" hidden></span>
-    </div>
-
-<!-- Scripts de la page de connexion -->
-    <script>
-        // URL de base du serveur Render
-       const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-         ? 'http://localhost:5000/api'
-         : 'https://api.competenceacademyht.com/api';
-       const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
-       let activeAccessChallengeId = sessionStorage.getItem('ca_access_challenge_id') || '';
-       let signupCaptchaConfig = null;
-       let signupCaptchaWidgetId = null;
-       let signupCaptchaToken = '';
-       let signupCaptchaScriptPromise = null;
-       let signupCaptchaScriptProvider = '';
-       let signupCaptchaLoading = false;
-       let signupTurnstileSize = '';
-       let signupCaptchaResizeObserver = null;
-       let signupCaptchaResizeHandler = null;
-       let signupRegistrationOpen = true;
-       let signupAvailabilityCheck = null;
-       let authToastHideTimer = null;
-       let authToastCountdownTimer = null;
-       let loginInlineCountdownTimer = null;
-
-       function getSafeAuthMessage(message, fallback = 'Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.') {
-           const text = String(message || '');
-           if (/\bfailed to fetch\b|\bfetch failed\b|\bnetworkerror\b|\bload failed\b|\bcors\b/i.test(text)) {
-               return fallback;
-           }
-           return text || fallback;
-       }
-
-       function hideAuthToast() {
-           const toast = document.getElementById('authToast');
-           if (!toast) return;
-           window.clearTimeout(authToastHideTimer);
-           window.clearInterval(authToastCountdownTimer);
-           toast.classList.remove('is-visible');
-           toast.hidden = true;
-       }
-
-       function showAuthToast(message, options = {}) {
-           const toast = document.getElementById('authToast');
-           const toastMessage = document.getElementById('authToastMessage');
-           const countdown = document.getElementById('authToastCountdown');
-           if (!toast || !toastMessage || !countdown) return;
-
-           window.clearTimeout(authToastHideTimer);
-           window.clearInterval(authToastCountdownTimer);
-           toast.dataset.tone = options.tone || 'error';
-           toastMessage.textContent = getSafeAuthMessage(message, 'Une erreur est survenue.');
-           countdown.hidden = true;
-           countdown.textContent = '';
-           toast.hidden = false;
-           window.requestAnimationFrame(() => toast.classList.add('is-visible'));
-
-           const retryAfterSeconds = Math.ceil(Number(options.retryAfterSeconds) || 0);
-           if (retryAfterSeconds > 0) {
-               const deadline = Date.now() + retryAfterSeconds * 1000;
-               const updateCountdown = () => {
-                   const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-                   const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-                   const seconds = String(secondsLeft % 60).padStart(2, '0');
-                   countdown.textContent = `${minutes}:${seconds}`;
-                   countdown.hidden = false;
-                   if (!secondsLeft) {
-                       window.clearInterval(authToastCountdownTimer);
-                       authToastHideTimer = window.setTimeout(hideAuthToast, 5000);
-                   }
-               };
-               updateCountdown();
-               authToastCountdownTimer = window.setInterval(updateCountdown, 250);
-               return;
-           }
-           authToastHideTimer = window.setTimeout(hideAuthToast, options.duration || 5500);
-       }
-
-       function showAuthFailure(response, data, fallbackMessage, inlineLogin = false) {
-           const retryAfterSeconds = Number(data?.retryAfterSeconds)
-               || Number(response.headers.get('Retry-After'))
-               || 0;
-           const message = data?.message || fallbackMessage;
-           if (inlineLogin) {
-               showLoginInlineError(message, retryAfterSeconds);
-           } else {
-               showAuthToast(message, {
-                   tone: response.status === 423 || response.status === 429 ? 'warning' : 'error',
-                   retryAfterSeconds
-               });
-           }
-           if (data?.suggestPasswordReset === true) {
-               const forgotLink = document.getElementById('forgotPasswordLink');
-               if (forgotLink) {
-                   forgotLink.classList.add('is-suggested');
-                   forgotLink.focus({ preventScroll: true });
-                   window.setTimeout(() => forgotLink.classList.remove('is-suggested'), 12000);
-               }
-           }
-       }
-
-       function clearLoginInlineError() {
-           window.clearInterval(loginInlineCountdownTimer);
-           loginInlineCountdownTimer = null;
-           const error = document.getElementById('loginInlineError');
-           if (error) {
-               error.textContent = '';
-               error.hidden = true;
-           }
-       }
-
-       function showLoginInlineError(message, retryAfterSeconds = 0) {
-           const error = document.getElementById('loginInlineError');
-           if (!error) return;
-           clearLoginInlineError();
-           const baseMessage = getSafeAuthMessage(message, 'Impossible de se connecter.');
-           const deadline = Date.now() + Math.max(0, Number(retryAfterSeconds) || 0) * 1000;
-           const updateMessage = () => {
-               const secondsLeft = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
-               if (!secondsLeft) {
-                   error.textContent = baseMessage;
-                   window.clearInterval(loginInlineCountdownTimer);
-                   loginInlineCountdownTimer = null;
-                   return;
-               }
-               const minutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-               const seconds = String(secondsLeft % 60).padStart(2, '0');
-               error.textContent = `${baseMessage} (${minutes}:${seconds})`;
-           };
-           error.hidden = false;
-           updateMessage();
-           if (Number(retryAfterSeconds) > 0) {
-               loginInlineCountdownTimer = window.setInterval(updateMessage, 1000);
-           }
-       }
-
-       function getSelectedSignupCourses() {
-           return Array.from(document.querySelectorAll('input[name="signupCourses"]:checked'))
-               .map((input) => input.value);
-       }
-
-       function updateSignupSubmitState() {
-           const button = document.getElementById('signupSubmitButton');
-           const consent = document.getElementById('signupConsent');
-           if (button && consent) {
-               button.disabled = !signupRegistrationOpen || !consent.checked || !signupCaptchaToken;
-           }
-       }
-
-       function clearSignupCaptchaToken() {
-           signupCaptchaToken = '';
-           updateSignupSubmitState();
-       }
-
-       function onSignupCaptchaVerified(token) {
-           signupCaptchaToken = String(token || '');
-           const status = document.getElementById('signupCaptchaStatus');
-           const fallback = document.getElementById('signupCaptchaFallback');
-           const retry = document.getElementById('signupCaptchaRetry');
-           if (status) status.hidden = true;
-           if (fallback) fallback.hidden = true;
-           if (retry) retry.hidden = true;
-           updateSignupSubmitState();
-       }
-
-       function onSignupCaptchaError() {
-           clearSignupCaptchaToken();
-           const status = document.getElementById('signupCaptchaStatus');
-           const fallback = document.getElementById('signupCaptchaFallback');
-           const retry = document.getElementById('signupCaptchaRetry');
-           if (fallback) {
-               fallback.textContent = 'Vérification de sécurité';
-               fallback.hidden = false;
-           }
-           if (status) {
-               status.textContent = "On n'a pas pu vérifier vos informations. Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.";
-               status.hidden = false;
-           }
-           if (retry) retry.hidden = false;
-       }
-
-       function resetSignupCaptcha() {
-           clearSignupCaptchaToken();
-           if (signupCaptchaWidgetId === null || !signupCaptchaConfig) return;
-           if (signupCaptchaConfig.provider === 'turnstile' && window.turnstile) {
-               window.turnstile.reset(signupCaptchaWidgetId);
-           } else if (signupCaptchaConfig.provider === 'recaptcha' && window.grecaptcha) {
-               window.grecaptcha.reset(signupCaptchaWidgetId);
-           }
-       }
-
-       function renderSignupTurnstile(widget, callbacks) {
-           const size = widget.getBoundingClientRect().width >= 300 ? 'flexible' : 'compact';
-           widget.classList.toggle('is-compact', size === 'compact');
-           widget.dataset.size = size;
-           widget.setAttribute('data-size', size);
-           signupTurnstileSize = size;
-           signupCaptchaWidgetId = window.turnstile.render(widget, {
-               sitekey: signupCaptchaConfig.siteKey,
-               language: 'fr',
-               size,
-               ...callbacks
-           });
-       }
-
-       function observeSignupTurnstileSize(captchaContainer, widget, callbacks) {
-           if (signupCaptchaResizeObserver || signupCaptchaResizeHandler) return;
-           const updateSize = () => {
-               if (signupCaptchaConfig?.provider !== 'turnstile'
-                   || signupCaptchaWidgetId === null
-                   || !window.turnstile) return;
-
-               const nextSize = widget.getBoundingClientRect().width >= 300 ? 'flexible' : 'compact';
-               if (nextSize === signupTurnstileSize) return;
-
-               window.turnstile.remove(signupCaptchaWidgetId);
-               signupCaptchaWidgetId = null;
-               clearSignupCaptchaToken();
-               widget.replaceChildren();
-               renderSignupTurnstile(widget, callbacks);
-           };
-           if ('ResizeObserver' in window) {
-               signupCaptchaResizeObserver = new ResizeObserver(updateSize);
-               signupCaptchaResizeObserver.observe(captchaContainer);
-           } else {
-               signupCaptchaResizeHandler = updateSize;
-               window.addEventListener('resize', signupCaptchaResizeHandler);
-           }
-       }
-
-       async function loadSignupCaptcha() {
-           const captchaContainer = document.getElementById('signupCaptcha');
-           const widget = document.getElementById('signupCaptchaWidget');
-           const status = document.getElementById('signupCaptchaStatus');
-           const fallback = document.getElementById('signupCaptchaFallback');
-           const retry = document.getElementById('signupCaptchaRetry');
-           if (!captchaContainer || !widget || signupCaptchaLoading || signupCaptchaWidgetId !== null) return;
-           captchaContainer.hidden = false;
-           signupCaptchaLoading = true;
-           fallback.textContent = 'Vérification en cours…';
-           fallback.hidden = false;
-           status.textContent = 'Chargement de la vérification anti-robot…';
-           status.hidden = true;
-           retry.hidden = true;
-
-           try {
-               if (!signupCaptchaConfig) {
-                   const response = await fetch(`${API_BASE_URL}/captcha-config`, { cache: 'no-store' });
-                   const data = await response.json().catch(() => ({}));
-                   if (!response.ok || !data.success || !data.siteKey
-                       || !['turnstile', 'recaptcha'].includes(data.provider)) {
-                       throw new Error(data.message || 'La vérification anti-robot est indisponible.');
-                   }
-                   signupCaptchaConfig = { provider: data.provider, siteKey: data.siteKey };
-               }
-
-               const isTurnstile = signupCaptchaConfig.provider === 'turnstile';
-               const apiReady = () => isTurnstile
-                   ? Boolean(window.turnstile)
-                   : Boolean(window.grecaptcha?.render);
-               if (!apiReady()) {
-                   if (!signupCaptchaScriptPromise || signupCaptchaScriptProvider !== signupCaptchaConfig.provider) {
-                       signupCaptchaScriptProvider = signupCaptchaConfig.provider;
-                       signupCaptchaScriptPromise = new Promise((resolve, reject) => {
-                           const script = document.createElement('script');
-                           script.src = isTurnstile
-                               ? 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-                               : 'https://www.google.com/recaptcha/api.js?render=explicit';
-                           script.async = true;
-                           script.defer = true;
-                           script.onload = resolve;
-                           script.onerror = () => reject(new Error('Impossible de charger la vérification anti-robot.'));
-                           document.head.appendChild(script);
-                       });
-                   }
-                   await signupCaptchaScriptPromise;
-               }
-
-               if (!document.getElementById('signupForm')?.classList.contains('active')) return;
-               const callbacks = {
-                   callback: onSignupCaptchaVerified,
-                   'expired-callback': clearSignupCaptchaToken,
-                   'error-callback': onSignupCaptchaError
-               };
-               if (isTurnstile) {
-                   renderSignupTurnstile(widget, callbacks);
-                   observeSignupTurnstileSize(captchaContainer, widget, callbacks);
-               } else {
-                   signupCaptchaWidgetId = window.grecaptcha.render(widget, {
-                       sitekey: signupCaptchaConfig.siteKey,
-                       size: window.matchMedia('(max-width: 600px)').matches ? 'compact' : 'normal',
-                       ...callbacks
-                   });
-               }
-               fallback.hidden = true;
-               status.hidden = true;
-               retry.hidden = true;
-           } catch (error) {
-               if (signupCaptchaConfig
-                   && signupCaptchaScriptProvider === signupCaptchaConfig.provider
-                   && (signupCaptchaConfig.provider === 'turnstile'
-                       ? !window.turnstile
-                       : !window.grecaptcha?.render)) {
-                   signupCaptchaScriptPromise = null;
-                   signupCaptchaScriptProvider = '';
-               }
-               fallback.textContent = 'Vérification de sécurité';
-               fallback.hidden = false;
-               status.textContent = "On n'a pas pu vérifier vos informations. Vérifiez votre connexion internet ou Wi-Fi, puis réessayez.";
-               status.hidden = false;
-               retry.hidden = false;
-           } finally {
-               signupCaptchaLoading = false;
-           }
-       }
-
-       function showSingleSessionNotice(data) {
-           if (data?.message !== SINGLE_SESSION_MESSAGE) return false;
-           localStorage.removeItem('ca_token');
-           localStorage.removeItem('competence_academy_user');
-           sessionStorage.removeItem('ca_token');
-           sessionStorage.removeItem('competence_academy_user');
-           sessionStorage.removeItem('ca_access_challenge_id');
-           activeAccessChallengeId = '';
-           switchView('login');
-           const notice = document.getElementById('loginSessionNotice');
-           notice.querySelector('span:last-child').textContent = SINGLE_SESSION_MESSAGE;
-           notice.hidden = false;
-           return true;
-       }
-
-       function clearSingleSessionNotice() {
-           const notice = document.getElementById('loginSessionNotice');
-           if (notice) notice.hidden = true;
-       }
-
-       function validateSignupPasswordConfirmation() {
-           const password = document.getElementById('signupPassword');
-           const confirmation = document.getElementById('signupPasswordConfirm');
-           const error = document.getElementById('signupPasswordError');
-           if (!password || !confirmation || !error) return false;
-
-           const passwordsMatch = password.value === confirmation.value;
-           const hasConfirmation = confirmation.value.length > 0;
-           confirmation.setCustomValidity(passwordsMatch || !hasConfirmation ? '' : 'Les mots de passe ne correspondent pas.');
-           error.hidden = passwordsMatch || !hasConfirmation;
-           return passwordsMatch && hasConfirmation;
-       }
-
-       const signupPhoneCountryData = 'AC:247:5:6,AD:376:6:9,AE:971:5:12,AF:93:9:9,AG:1:10:10,AI:1:10:10,AL:355:6:9,AM:374:8:8,AO:244:9:9,AR:54:10:11,AS:1:10:10,AT:43:4:13,AU:61:5:12,AW:297:7:7,AX:358:5:12,AZ:994:9:9,BA:387:8:9,BB:1:10:10,BD:880:6:10,BE:32:8:9,BF:226:8:8,BG:359:6:12,BH:973:8:8,BI:257:8:8,BJ:229:8:10,BL:590:9:9,BM:1:10:10,BN:673:7:7,BO:591:8:9,BQ:599:7:7,BR:55:8:11,BS:1:10:10,BT:975:7:8,BW:267:7:10,BY:375:6:11,BZ:501:7:11,CA:1:10:10,CC:61:6:12,CD:243:7:10,CF:236:8:8,CG:242:9:9,CH:41:9:12,CI:225:10:10,CK:682:5:5,CL:56:9:11,CM:237:8:9,CN:86:7:12,CO:57:8:11,CR:506:8:10,CU:53:6:10,CV:238:7:7,CW:599:7:8,CX:61:6:12,CY:357:8:8,CZ:420:9:12,DE:49:4:13,DJ:253:8:8,DK:45:8:8,DM:1:10:10,DO:1:10:10,DZ:213:8:9,EC:593:8:11,EE:372:7:10,EG:20:8:10,EH:212:9:9,ER:291:7:7,ES:34:9:9,ET:251:9:9,FI:358:5:12,FJ:679:7:11,FK:500:5:5,FM:691:7:7,FO:298:6:6,FR:33:9:9,GA:241:7:8,GB:44:7:10,GD:1:10:10,GE:995:9:9,GF:594:9:9,GG:44:7:10,GH:233:8:9,GI:350:8:8,GL:299:6:6,GM:220:7:9,GN:224:8:9,GP:590:9:9,GQ:240:9:9,GR:30:10:12,GT:502:8:11,GU:1:10:10,GW:245:7:9,GY:592:7:7,HK:852:5:11,HN:504:8:11,HR:385:7:9,HT:509:8:8,HU:36:8:9,ID:62:7:13,IE:353:7:10,IL:972:7:12,IM:44:10:10,IN:91:8:13,IO:246:7:7,IQ:964:8:10,IR:98:4:10,IS:354:7:9,IT:39:6:12,JE:44:10:10,JM:1:10:10,JO:962:8:9,JP:81:8:13,KE:254:7:10,KG:996:9:10,KH:855:8:10,KI:686:5:8,KM:269:7:7,KN:1:10:10,KP:850:8:10,KR:82:5:13,KW:965:7:8,KY:1:10:10,KZ:7:10:14,LA:856:8:10,LB:961:7:8,LC:1:10:10,LI:423:7:9,LK:94:9:9,LR:231:7:9,LS:266:8:8,LT:370:8:8,LU:352:4:11,LV:371:8:8,LY:218:9:9,MA:212:9:9,MC:377:8:9,MD:373:8:8,ME:382:8:9,MF:590:9:9,MG:261:9:9,MH:692:7:7,MK:389:8:8,ML:223:8:8,MM:95:6:10,MN:976:8:10,MO:853:7:8,MP:1:10:10,MQ:596:9:9,MR:222:8:8,MS:1:10:10,MT:356:8:8,MU:230:7:10,MV:960:7:10,MW:265:7:9,MX:52:10:10,MY:60:8:10,MZ:258:8:9,NA:264:8:9,NC:687:6:6,NE:227:8:8,NF:672:6:6,NG:234:10:13,NI:505:8:8,NL:31:5:11,NO:47:5:8,NP:977:8:11,NR:674:7:7,NU:683:4:7,NZ:64:5:10,OM:968:7:9,PA:507:7:11,PE:51:8:9,PF:689:6:9,PG:675:7:8,PH:63:6:13,PK:92:8:12,PL:48:6:10,PM:508:6:9,PR:1:10:10,PS:970:8:10,PT:351:9:9,PW:680:7:7,PY:595:6:11,QA:974:7:11,RE:262:9:9,RO:40:6:9,RS:381:6:12,RU:7:10:14,RW:250:8:9,SA:966:9:10,SB:677:5:7,SC:248:7:7,SD:249:9:9,SE:46:6:12,SG:65:8:11,SH:290:4:5,SI:386:5:8,SJ:47:5:8,SK:421:6:9,SL:232:8:8,SM:378:8:10,SN:221:9:9,SO:252:6:9,SR:597:6:7,SS:211:9:9,ST:239:7:7,SV:503:7:11,SX:1:10:10,SY:963:8:9,SZ:268:8:9,TA:290:4:4,TC:1:10:10,TD:235:8:8,TG:228:8:8,TH:66:8:13,TJ:992:9:9,TK:690:4:7,TL:670:7:8,TM:993:8:8,TN:216:8:8,TO:676:5:7,TR:90:7:13,TT:1:10:10,TV:688:5:7,TW:886:7:11,TZ:255:9:9,UA:380:9:10,UG:256:9:9,US:1:10:10,UY:598:4:13,UZ:998:9:9,VA:39:6:12,VC:1:10:10,VE:58:10:10,VG:1:10:10,VI:1:10:10,VN:84:7:10,VU:678:5:7,WF:681:6:9,WS:685:5:10,XK:383:8:12,YE:967:7:9,YT:262:9:9,ZA:27:5:10,ZM:260:9:9,ZW:263:7:10';
-       const signupPhoneRegionNames = typeof Intl.DisplayNames === 'function'
-           ? new Intl.DisplayNames(['fr'], { type: 'region' })
-           : null;
-       const signupPhoneRegionOverrides = {
-           AC: 'Île de l’Ascension',
-           TA: 'Tristan da Cunha',
-           XK: 'Kosovo'
-       };
-       const signupPhoneCountries = signupPhoneCountryData.split(',').map((entry) => {
-           const [iso, callingCode, minDigits, metadataMaxDigits] = entry.split(':');
-           const localizedName = signupPhoneRegionNames?.of(iso);
-           return {
-               iso,
-               callingCode: `+${callingCode}`,
-               name: signupPhoneRegionOverrides[iso] || (localizedName && localizedName !== iso ? localizedName : iso),
-               minDigits: Number(minDigits),
-               maxDigits: iso === 'FR'
-                   ? 10
-                   : Math.min(Number(metadataMaxDigits), 15 - callingCode.length)
-           };
-       });
-       const signupPhoneCountryCollator = new Intl.Collator('fr', { sensitivity: 'base' });
-       const sortedSignupPhoneCountries = signupPhoneCountries.sort((a, b) => (
-           a.iso === 'HT' ? -1 : b.iso === 'HT' ? 1 : signupPhoneCountryCollator.compare(a.name, b.name)
-       ));
-       const signupPhoneRegionFlag = (iso) => Array.from(iso.toUpperCase(), (letter) => (
-           String.fromCodePoint(127397 + letter.charCodeAt(0))
-       )).join('');
-       let selectedSignupPhoneCountry = signupPhoneCountries.find((country) => country.iso === 'HT');
-       let filteredSignupPhoneCountries = sortedSignupPhoneCountries;
-       let activeSignupPhoneCountryIndex = 0;
-       let signupPhoneValidationRequested = false;
-
-       function getSignupPhoneCountry() {
-           return selectedSignupPhoneCountry;
-       }
-
-       function getSignupPhoneError(country) {
-           if (country.iso === 'FR') {
-               return 'Numéro invalide : la France exige 9 chiffres sans 0 initial, ou 10 chiffres avec un 0 initial.';
-           }
-           if (country.minDigits === country.maxDigits) {
-               return `Numéro invalide : ${country.name} exige exactement ${country.maxDigits} chiffres.`;
-           }
-           return `Numéro invalide : ${country.name} exige de ${country.minDigits} à ${country.maxDigits} chiffres.`;
-       }
-
-       function updateSignupPhoneValidation(showError) {
-           const phone = document.getElementById('signupPhone');
-           const error = document.getElementById('signupPhoneError');
-           const control = document.querySelector('.signup-phone-control');
-           const country = getSignupPhoneCountry();
-           const digits = phone.value;
-           const isFrenchNationalFormat = country.iso === 'FR'
-               && digits.length === 10 && digits.startsWith('0');
-           const isValid = digits.length >= country.minDigits && digits.length <= country.maxDigits
-               && (country.iso !== 'FR' || digits.length === 9 || isFrenchNationalFormat);
-           const message = !digits
-               ? 'Numéro invalide : veuillez saisir un numéro de téléphone.'
-               : getSignupPhoneError(country);
-           const showInvalid = showError && !isValid;
-
-           phone.setCustomValidity(showInvalid ? message : '');
-           phone.setAttribute('aria-invalid', String(showInvalid));
-           control.dataset.invalid = String(showInvalid);
-           error.textContent = showInvalid ? message : '';
-           error.hidden = !showInvalid;
-           return isValid;
-       }
-
-       function initializeSignupPhoneField() {
-           const phone = document.getElementById('signupPhone');
-           const countryLabel = document.getElementById('signupPhoneCountryLabel');
-           const countryPicker = document.querySelector('.signup-phone-country-picker');
-           const countryToggle = document.getElementById('signupPhoneCountryToggle');
-           const countryMenu = document.getElementById('signupPhoneCountryMenu');
-           const countrySearch = document.getElementById('signupPhoneCountrySearch');
-           const countryOptions = document.getElementById('signupPhoneCountryOptions');
-           const countryEmpty = document.getElementById('signupPhoneCountryEmpty');
-
-           const updateSelectedCountry = () => {
-               const country = getSignupPhoneCountry();
-               countryLabel.textContent = `${country.iso} ${country.callingCode}`;
-               countryToggle.setAttribute('aria-label', `${country.name}, ${country.iso}, indicatif ${country.callingCode}`);
-               phone.maxLength = country.maxDigits;
-               phone.value = phone.value.replace(/\D/g, '').slice(0, country.maxDigits);
-               updateSignupPhoneValidation(signupPhoneValidationRequested);
-           };
-
-           const renderCountryOptions = () => {
-               countryOptions.replaceChildren();
-               filteredSignupPhoneCountries.forEach((country, index) => {
-                   const option = document.createElement('button');
-                   option.type = 'button';
-                   option.className = 'signup-phone-country-option';
-                   option.id = `signup-phone-country-${country.iso}`;
-                   option.setAttribute('role', 'option');
-                   option.setAttribute('aria-selected', String(country.iso === selectedSignupPhoneCountry.iso));
-                   option.tabIndex = -1;
-                   if (index === activeSignupPhoneCountryIndex) option.classList.add('is-active');
-
-                   const optionFlag = document.createElement('span');
-                   optionFlag.className = 'signup-phone-option-flag';
-                   optionFlag.setAttribute('aria-hidden', 'true');
-                   optionFlag.textContent = signupPhoneRegionFlag(country.iso);
-
-                   const optionDetails = document.createElement('span');
-                   optionDetails.className = 'signup-phone-option-details';
-                   const optionName = document.createElement('span');
-                   optionName.className = 'signup-phone-option-name';
-                   optionName.textContent = country.name;
-                   const optionIso = document.createElement('span');
-                   optionIso.className = 'signup-phone-option-iso';
-                   optionIso.textContent = country.iso;
-                   optionDetails.append(optionName, optionIso);
-
-                   const optionCallingCode = document.createElement('span');
-                   optionCallingCode.className = 'signup-phone-option-code';
-                   optionCallingCode.textContent = country.callingCode;
-                   option.append(optionFlag, optionDetails, optionCallingCode);
-                   option.addEventListener('click', () => selectSignupPhoneCountry(country));
-                   countryOptions.appendChild(option);
-               });
-               countryEmpty.hidden = filteredSignupPhoneCountries.length > 0;
-               const activeOption = filteredSignupPhoneCountries[activeSignupPhoneCountryIndex];
-               countrySearch.setAttribute('aria-activedescendant', activeOption ? `signup-phone-country-${activeOption.iso}` : '');
-           };
-
-           const normalizeCountrySearch = (value) => value.trim().normalize('NFD')
-               .replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr');
-
-           const filterCountryOptions = () => {
-               const query = normalizeCountrySearch(countrySearch.value);
-               const digits = query.replace(/\D/g, '');
-               const isDialCodeQuery = /^\+?[\d\s-]+$/.test(query) && digits.length > 0;
-               filteredSignupPhoneCountries = query
-                   ? sortedSignupPhoneCountries.filter((country) => (
-                       isDialCodeQuery
-                           ? country.callingCode.slice(1).startsWith(digits)
-                           : normalizeCountrySearch(country.name).includes(query)
-                               || country.iso.toLowerCase().includes(query)
-                               || country.callingCode.includes(query)
-                   ))
-                   : sortedSignupPhoneCountries;
-               activeSignupPhoneCountryIndex = 0;
-               renderCountryOptions();
-
-               const exactIso = signupPhoneCountries.find((country) => country.iso.toLowerCase() === query);
-               const exactNameMatches = signupPhoneCountries.filter(
-                   (country) => normalizeCountrySearch(country.name) === query
-               );
-               const exactDialCodeMatches = isDialCodeQuery
-                   ? signupPhoneCountries.filter((country) => country.callingCode.slice(1) === digits)
-                   : [];
-               const exactMatch = exactIso
-                   || (exactNameMatches.length === 1 ? exactNameMatches[0] : null)
-                   || (exactDialCodeMatches.length === 1 ? exactDialCodeMatches[0] : null);
-               if (exactMatch) selectSignupPhoneCountry(exactMatch);
-           };
-
-           const closeCountryMenu = (returnFocus) => {
-               countryMenu.hidden = true;
-               countryToggle.setAttribute('aria-expanded', 'false');
-               countryToggle.removeAttribute('aria-activedescendant');
-               countryPicker.appendChild(countryMenu);
-               if (returnFocus) countryToggle.focus();
-           };
-
-           const positionCountryMenu = () => {
-               const pickerRect = countryPicker.getBoundingClientRect();
-               const menuWidth = Math.min(340, window.innerWidth - 32);
-               const menuHeight = Math.min(260, window.innerHeight - 32);
-               const left = Math.max(16, Math.min(pickerRect.left, window.innerWidth - menuWidth - 16));
-               let top = pickerRect.bottom + 8;
-               if (top + menuHeight > window.innerHeight - 16) {
-                   top = Math.max(16, pickerRect.top - menuHeight - 8);
-               }
-               countryMenu.style.left = `${left}px`;
-               countryMenu.style.top = `${top}px`;
-               countryMenu.style.maxHeight = `${menuHeight}px`;
-               countryOptions.style.maxHeight = `${Math.max(80, menuHeight - 72)}px`;
-           };
-
-           const openCountryMenu = () => {
-               document.body.appendChild(countryMenu);
-               countryMenu.hidden = false;
-               countryToggle.setAttribute('aria-expanded', 'true');
-               positionCountryMenu();
-               countrySearch.value = '';
-               filteredSignupPhoneCountries = sortedSignupPhoneCountries;
-               activeSignupPhoneCountryIndex = 0;
-               renderCountryOptions();
-               countrySearch.focus();
-           };
-
-           function selectSignupPhoneCountry(country) {
-               selectedSignupPhoneCountry = country;
-               updateSelectedCountry();
-               closeCountryMenu(true);
-           }
-
-           const moveActiveCountry = (direction) => {
-               if (!filteredSignupPhoneCountries.length) return;
-               activeSignupPhoneCountryIndex = (
-                   activeSignupPhoneCountryIndex + direction + filteredSignupPhoneCountries.length
-               ) % filteredSignupPhoneCountries.length;
-               renderCountryOptions();
-               countryOptions.querySelector('.is-active')?.scrollIntoView({ block: 'nearest' });
-           };
-
-           countryToggle.addEventListener('click', () => {
-               if (countryMenu.hidden) openCountryMenu();
-               else closeCountryMenu(false);
-           });
-           countryToggle.addEventListener('keydown', (event) => {
-               if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                   event.preventDefault();
-                   openCountryMenu();
-               } else if (event.key.length === 1 && !event.ctrlKey && !event.altKey && !event.metaKey) {
-                   event.preventDefault();
-                   openCountryMenu();
-                   countrySearch.value = event.key;
-                   filterCountryOptions();
-                   countrySearch.focus();
-               }
-           });
-           countrySearch.addEventListener('input', filterCountryOptions);
-           countrySearch.addEventListener('keydown', (event) => {
-               if (event.key === 'ArrowDown') {
-                   event.preventDefault();
-                   moveActiveCountry(1);
-               } else if (event.key === 'ArrowUp') {
-                   event.preventDefault();
-                   moveActiveCountry(-1);
-               } else if (event.key === 'Enter') {
-                   event.preventDefault();
-                   const country = filteredSignupPhoneCountries[activeSignupPhoneCountryIndex];
-                   if (country) selectSignupPhoneCountry(country);
-               } else if (event.key === 'Escape') {
-                   event.preventDefault();
-                   closeCountryMenu(true);
-               } else if (event.key === 'Tab') {
-                   closeCountryMenu(false);
-               }
-           });
-           document.addEventListener('pointerdown', (event) => {
-               if (!countryPicker.contains(event.target) && !countryMenu.contains(event.target)
-                   && !countryMenu.hidden) closeCountryMenu(false);
-           });
-
-           phone.addEventListener('input', () => {
-               const digits = phone.value.replace(/\D/g, '').slice(0, phone.maxLength);
-               if (phone.value !== digits) phone.value = digits;
-               if (signupPhoneValidationRequested) updateSignupPhoneValidation(true);
-           });
-           phone.addEventListener('paste', (event) => {
-               event.preventDefault();
-               const pastedDigits = (event.clipboardData?.getData('text') || '').replace(/\D/g, '');
-               const start = phone.selectionStart ?? phone.value.length;
-               const end = phone.selectionEnd ?? start;
-               const before = phone.value.slice(0, start).replace(/\D/g, '');
-               const after = phone.value.slice(end).replace(/\D/g, '');
-               const availableDigits = Math.max(0, phone.maxLength - before.length - after.length);
-               if (pastedDigits.length > availableDigits) {
-                   const country = getSignupPhoneCountry();
-                   const message = `${getSignupPhoneError(country)} Le collage a été refusé car il dépasse la longueur autorisée.`;
-                   signupPhoneValidationRequested = true;
-                   phone.setCustomValidity(message);
-                   phone.setAttribute('aria-invalid', 'true');
-                   document.querySelector('.signup-phone-control').dataset.invalid = 'true';
-                   document.getElementById('signupPhoneError').textContent = message;
-                   document.getElementById('signupPhoneError').hidden = false;
-                   return;
-               }
-               const inserted = pastedDigits.slice(0, availableDigits);
-               phone.value = `${before}${inserted}${after}`.slice(0, phone.maxLength);
-               const cursor = before.length + inserted.length;
-               phone.setSelectionRange(cursor, cursor);
-               phone.dispatchEvent(new Event('input', { bubbles: true }));
-           });
-           phone.addEventListener('blur', () => {
-               signupPhoneValidationRequested = true;
-               updateSignupPhoneValidation(true);
-           });
-           phone.addEventListener('invalid', () => updateSignupPhoneValidation(true));
-           updateSelectedCountry();
-           renderCountryOptions();
-       }
-
-       ['loginEmail', 'loginPassword'].forEach((inputId) => {
-           const input = document.getElementById(inputId);
-           if (input) input.addEventListener('input', () => {
-               clearSingleSessionNotice();
-               clearLoginInlineError();
-           });
-       });
-
-       function getPendingCourseAccess() {
-           try {
-               const pending = JSON.parse(sessionStorage.getItem('ca_pending_course_access') || 'null');
-               const validCourses = ['bureautique', 'photographie', 'design', 'videographie', 'montage', 'quickbooks', 'surveillance'];
-               if (pending && validCourses.includes(pending.course) && typeof pending.code === 'string'
-                   && pending.code.length > 0 && pending.code.length <= 128) {
-                   return pending;
-               }
-           } catch (error) {
-               console.error('Could not read the pending course access link:', error);
-           }
-           return null;
-       }
-
-       function getCourseAccessUrl() {
-           const pending = getPendingCourseAccess();
-           const url = new URL('/cours%20en%20ligne', window.location.origin);
-           if (!pending) return url.href;
-           sessionStorage.removeItem('ca_pending_course_access');
-           url.hash = new URLSearchParams({
-               'access-code': pending.code,
-               course: pending.course
-           }).toString();
-           return url.href;
-       }
-
-       function showAccessConfirmation(challengeId, message) {
-            activeAccessChallengeId = challengeId;
-            sessionStorage.setItem('ca_access_challenge_id', challengeId);
-            localStorage.removeItem('ca_token');
-            document.getElementById('accessConfirmationMessage').textContent = message;
-            document.getElementById('accessConfirmationError').hidden = true;
-            document.getElementById('accessConfirmationCode').value = '';
-            switchView('accessConfirmation');
-            document.getElementById('accessConfirmationCode').focus();
-        }
-
-        function continueAfterAuthentication(data) {
-            sessionStorage.removeItem('ca_access_challenge_id');
-            activeAccessChallengeId = '';
-            document.getElementById('loginSessionNotice').hidden = true;
-            localStorage.removeItem('ca_token');
-            localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
-            if (data.profileComplete) {
-                window.location.href = getCourseAccessUrl();
-            } else {
-                showCertificateProfile(data.user);
-            }
-        }
-
-        function applyEmailCodeLink() {
-            const fragment = new URLSearchParams(window.location.hash.slice(1));
-            const resetCode = fragment.get('reset-code');
-            const resetEmail = fragment.get('email');
-            if (!resetCode || !resetEmail || !/^\d{6}$/.test(resetCode)
-                || !/^\S+@\S+\.\S+$/.test(resetEmail)) {
-                return;
-            }
-
-            document.getElementById('forgotEmail').value = resetEmail;
-            document.getElementById('resetCode').value = resetCode;
-            switchView('resetCode');
-            history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-            document.getElementById('newPassword').focus();
-        }
-
-        function switchView(viewType) {
-            const loginForm = document.getElementById('loginForm');
-            const signupForm = document.getElementById('signupForm');
-            const authWrapper = document.querySelector('.auth-wrapper');
-            const forgotForm = document.getElementById('forgotForm');
-            const resetCodeForm = document.getElementById('resetCodeForm');
-            const profileView = document.getElementById('profileView');
-            const accessConfirmationForm = document.getElementById('accessConfirmationForm');
-            const certificateProfileForm = document.getElementById('certificateProfileForm');
-            const loginSessionNotice = document.getElementById('loginSessionNotice');
-            if (viewType !== 'login' && loginSessionNotice) loginSessionNotice.hidden = true;
-            if (viewType !== 'login') clearLoginInlineError();
-            if (authWrapper) authWrapper.classList.toggle('signup-layout', viewType === 'signup');
-            const authPanel = document.querySelector('.auth-panel');
-            if (authPanel) authPanel.dataset.view = viewType;
-            document.querySelectorAll('[data-auth-tab]').forEach((tab) => {
-                const isActive = tab.dataset.authTab === viewType;
-                tab.classList.toggle('is-active', isActive);
-                tab.setAttribute('aria-selected', String(isActive));
-                tab.tabIndex = isActive ? 0 : -1;
-            });
-
-            if (loginForm) loginForm.classList.remove('active');
-            if (signupForm) signupForm.classList.remove('active');
-            if (forgotForm) forgotForm.classList.remove('active');
-            if (resetCodeForm) resetCodeForm.classList.remove('active');
-            if (profileView) profileView.classList.remove('active');
-            if (accessConfirmationForm) accessConfirmationForm.classList.remove('active');
-            if (certificateProfileForm) certificateProfileForm.classList.remove('active');
-
-            if (viewType === 'login' && loginForm) loginForm.classList.add('active');
-            else if (viewType === 'signup' && signupForm) signupForm.classList.add('active');
-            else if (viewType === 'forgot' && forgotForm) forgotForm.classList.add('active');
-            else if (viewType === 'resetCode' && resetCodeForm) resetCodeForm.classList.add('active');
-            else if (viewType === 'profile' && profileView) profileView.classList.add('active');
-            else if (viewType === 'accessConfirmation' && accessConfirmationForm) accessConfirmationForm.classList.add('active');
-            else if (viewType === 'certificateProfile' && certificateProfileForm) certificateProfileForm.classList.add('active');
-            if (viewType === 'signup') {
-                loadSignupCaptcha();
-                if (typeof window.__caCheckSignupAvailability === 'function') {
-                    window.__caCheckSignupAvailability();
-                }
-            }
-            if (viewType === 'login' || viewType === 'signup') renderGoogleSignInButton();
-        }
-
-        async function handleLoginOrSignup(event, endpoint) {
-            event.preventDefault();
-            if (endpoint === 'login') {
-                document.getElementById('loginSessionNotice').hidden = true;
-                clearLoginInlineError();
-            }
-            if (endpoint === 'signup') {
-                signupPhoneValidationRequested = true;
-                const phone = document.getElementById('signupPhone');
-                if (!updateSignupPhoneValidation(true)) {
-                    phone.reportValidity();
-                    return;
-                }
-                const selectedCourses = getSelectedSignupCourses();
-                if (!selectedCourses.length) {
-                    const coursesError = document.getElementById('signupCoursesError');
-                    coursesError.hidden = false;
-                    document.querySelector('input[name="signupCourses"]')?.focus();
-                    return;
-                }
-                document.getElementById('signupCoursesError').hidden = true;
-                const consent = document.getElementById('signupConsent');
-                if (!validateSignupPasswordConfirmation()) {
-                    document.getElementById('signupPasswordConfirm').reportValidity();
-                    return;
-                }
-                if (!consent.checked) {
-                    consent.reportValidity();
-                    return;
-                }
-                if (!signupCaptchaToken) {
-                    showAuthToast('Validez la vérification anti-robot avant de créer votre compte.');
-                    document.getElementById('signupCaptcha').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    return;
-                }
-            }
-            
-            const name = endpoint === 'signup' ? document.getElementById('signupName').value.trim() : '';
-            const email = document.getElementById(endpoint === 'signup' ? 'signupEmail' : 'loginEmail').value;
-            const password = document.getElementById(endpoint === 'signup' ? 'signupPassword' : 'loginPassword').value;
-            const registrationDetails = endpoint === 'signup' ? {
-                registeredCourses: getSelectedSignupCourses(),
-                phone: (() => {
-                    const country = getSignupPhoneCountry();
-                    const digits = document.getElementById('signupPhone').value;
-                    const normalizedDigits = country.iso === 'FR'
-                        && digits.length === 10 ? digits.slice(1) : digits;
-                    return `${country.callingCode}${normalizedDigits}`;
-                })(),
-                location: document.getElementById('signupLocation').value.trim(),
-                registeredCourse: getSelectedSignupCourses()[0]
-            } : {};
-
-            try {
-                const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        name,
-                        email,
-                        password,
-                        ...registrationDetails,
-                        ...(endpoint === 'signup' ? { captchaToken: signupCaptchaToken } : {})
-                    })
-                });
-
-                const data = await response.json();
-                if (endpoint === 'signup') resetSignupCaptcha();
-                if (response.status === 401 && showSingleSessionNotice(data)) return;
-
-                if (response.ok && data.success && data.authenticated) {
-                    continueAfterAuthentication(data);
-                } else if (response.ok && data.success && data.challengeId) {
-                    showAccessConfirmation(data.challengeId, data.message);
-                } else {
-                    showAuthFailure(response, data, 'Une erreur est survenue.', endpoint === 'login');
-                }
-
-            } catch (error) {
-                console.error('Erreur de connexion:', error);
-                if (endpoint === 'signup') resetSignupCaptcha();
-                if (endpoint === 'login') showLoginInlineError('Échec de la connexion au serveur.');
-                else showAuthToast('Échec de la connexion au serveur.');
-            }
-        }
-
-        // Traitement de la réponse Google OAuth
-        async function handleCredentialResponse(response) {
-            document.getElementById('loginSessionNotice').hidden = true;
-            const isSignup = document.getElementById('signupForm').classList.contains('active');
-            if (isSignup && !signupRegistrationOpen) {
-                showAuthToast('La création de nouveaux comptes est temporairement fermée.');
-                return;
-            }
-            if (isSignup && !signupCaptchaToken) {
-                showAuthToast('Validez la vérification anti-robot avant de créer votre compte.');
-                document.getElementById('signupCaptcha').scrollIntoView({ behavior: 'smooth', block: 'center' });
-                return;
-            }
-            try {
-                const res = await fetch(`${API_BASE_URL}/google-login`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        token: response.credential,
-                        ...(isSignup ? { captchaToken: signupCaptchaToken } : {})
-                    })
-                });
-
-                const data = await res.json();
-                if (isSignup) resetSignupCaptcha();
-                if (res.status === 401 && showSingleSessionNotice(data)) return;
-
-                if (res.ok && data.success && data.authenticated) {
-                    continueAfterAuthentication(data);
-                } else if (res.ok && data.success && data.challengeId) {
-                    showAccessConfirmation(data.challengeId, data.message);
-                } else {
-                    showAuthFailure(res, data, 'Erreur lors de la connexion Google.', !isSignup);
-                }
-            } catch (error) {
-                console.error('Erreur Google Login:', error);
-                if (isSignup) resetSignupCaptcha();
-                if (isSignup) showAuthToast('Impossible de se connecter avec Google.');
-                else showLoginInlineError('Impossible de se connecter avec Google.');
-            }
-        }
-
-        async function confirmAccessCode(event) {
-            event.preventDefault();
-            const errorMessage = document.getElementById('accessConfirmationError');
-            errorMessage.hidden = true;
-            if (!activeAccessChallengeId) {
-                errorMessage.textContent = 'Aucune demande de confirmation active. Veuillez vous reconnecter.';
-                errorMessage.hidden = false;
-                return;
-            }
-
-            try {
-                const response = await fetch(`${API_BASE_URL}/auth/confirm-access`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        challengeId: activeAccessChallengeId,
-                        code: document.getElementById('accessConfirmationCode').value.trim()
-                    })
-                });
-                const data = await response.json();
-                if (response.status === 401 && showSingleSessionNotice(data)) return;
-                if (!response.ok || !data.success) {
-                    errorMessage.textContent = data.message || 'Le code est incorrect ou a expiré.';
-                    errorMessage.hidden = false;
-                    return;
-                }
-
-                continueAfterAuthentication(data);
-            } catch (error) {
-                console.error('Access confirmation failed:', error);
-                errorMessage.textContent = 'Impossible de contacter le serveur. Veuillez réessayer.';
-                errorMessage.hidden = false;
-            }
-        }
-
-        function showCertificateProfile(user) {
-            document.getElementById('certificateName').value = user.nameOnCertificate || user.name || '';
-            document.getElementById('certificatePhone').value = user.phone || '';
-            document.getElementById('certificateLocation').value = user.location || '';
-            document.getElementById('certificateCourse').value = user.registeredCourse || '';
-            document.getElementById('certificateProfileError').hidden = true;
-            switchView('certificateProfile');
-        }
-
-        async function saveCertificateProfile(event) {
-            event.preventDefault();
-            const errorMessage = document.getElementById('certificateProfileError');
-            errorMessage.hidden = true;
-
-            try {
-                const response = await fetch(`${API_BASE_URL}/me/certificate-profile`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        nameOnCertificate: document.getElementById('certificateName').value.trim(),
-                        phone: document.getElementById('certificatePhone').value.trim(),
-                        location: document.getElementById('certificateLocation').value.trim(),
-                        registeredCourse: document.getElementById('certificateCourse').value
-                    })
-                });
-                const data = await response.json();
-                if (response.status === 401 && showSingleSessionNotice(data)) return;
-                if (!response.ok || !data.success) {
-                    errorMessage.textContent = data.message || 'Vérifiez les informations saisies et réessayez.';
-                    errorMessage.hidden = false;
-                    return;
-                }
-                localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
-                window.location.href = getCourseAccessUrl();
-            } catch (error) {
-                console.error('Certificate profile save failed:', error);
-                errorMessage.textContent = 'Impossible d’enregistrer les informations pour le moment. Veuillez réessayer.';
-                errorMessage.hidden = false;
-            }
-        }
-
-     async function handleForgotPassword(event) {
-          event.preventDefault();
-          const email = document.getElementById('forgotEmail').value;
-          
-          try {
-              const response = await fetch(`${API_BASE_URL}/forgot-password`, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ email })
-              });
-
-              const data = await response.json();
-
-              if (response.ok && data.success) {
-                  showAuthToast(data.message || 'Un code à 6 chiffres a été envoyé.', { tone: 'success' });
-                  switchView('resetCode');
-              } else {
-                  showAuthFailure(response, data, 'Impossible d’envoyer l’e-mail.');
-              }
-          } catch (error) {
-              console.error('Erreur forgot-password:', error);
-              showAuthToast('Impossible de contacter le serveur. Vérifiez votre connexion.');
-          }
-      }
-      
-        async function handleResetPasswordWithCode(event) {
-            event.preventDefault();
-
-            // Utiliser le champ d’adresse e-mail disponible
-            const emailField = document.getElementById('forgotEmail') || document.getElementById('resetEmail');
-            const email = emailField ? emailField.value : '';
-            
-            const code = document.getElementById('resetCode') ? document.getElementById('resetCode').value : '';
-            const newPassword = document.getElementById('newPassword') ? document.getElementById('newPassword').value : '';
-
-            try {
-                const response = await fetch(`${API_BASE_URL}/reset-password-code`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email, code, newPassword })
-                });
-
-                const data = await response.json();
-
-                if (response.ok && data.success) {
-                    showAuthToast(data.message || 'Votre mot de passe a été modifié avec succès !', { tone: 'success' });
-                    switchView('login');
-                } else {
-                    showAuthFailure(response, data, 'Impossible de réinitialiser le mot de passe.');
-                }
-            } catch (error) {
-                console.error('Erreur reset-password-code:', error);
-                showAuthToast('Impossible de contacter le serveur. Vérifiez votre connexion.');
-            }
-        }
-
-        function showProfile(user) {
-            if (document.getElementById('profileName')) {
-                document.getElementById('profileName').innerText = user.name || user.email;
-            }
-            if (document.getElementById('profileEmail')) {
-                document.getElementById('profileEmail').innerText = user.email;
-            }
-            if (document.getElementById('userAvatarInitial')) {
-                const initial = (user.name || user.email).charAt(0).toUpperCase();
-                document.getElementById('userAvatarInitial').innerText = initial;
-            }
-            switchView('profile');
-        }
-
-        function togglePasswordVisibility(fieldId, button) {
-            const passwordField = document.getElementById(fieldId);
-            if (passwordField.type === 'password') {
-                passwordField.type = 'text';
-                button.classList.add('show');
-                button.setAttribute('aria-label', 'Masquer le mot de passe');
-            } else {
-                passwordField.type = 'password';
-                button.classList.remove('show');
-                button.setAttribute('aria-label', 'Afficher le mot de passe');
-            }
-        }
-
-        function updateSignupPasswordStrength() {
-            const password = document.getElementById('signupPassword').value;
-            const bar = document.getElementById('signupPasswordStrengthBar');
-            const text = document.getElementById('signupPasswordStrengthText');
-            const checks = [
-                password.length >= 8,
-                /[A-Za-z]/.test(password),
-                /\d/.test(password),
-                password.length >= 12,
-                /[^A-Za-z0-9]/.test(password)
-            ];
-            const score = checks.filter(Boolean).length;
-            const labels = ['Utilisez au moins 8 caractères, une lettre et un chiffre.', 'Faible', 'Moyen', 'Correct', 'Bon', 'Très bon'];
-            bar.style.width = `${score * 20}%`;
-            bar.dataset.strength = score < 2 ? 'weak' : score < 4 ? 'medium' : 'strong';
-            text.textContent = password ? labels[score] : labels[0];
-        }
-
-        const googleButtonResizeObservers = new WeakMap();
-
-        function renderGoogleSignInButton() {
-            const signupContainer = document.getElementById('googleSignupSignInButton');
-            const loginContainer = document.getElementById('googleSignInButton');
-            if (!window.google?.accounts?.id) return;
-
-            if (!window.__caGoogleSignInInitialized) {
-                window.google.accounts.id.initialize({
-                    client_id: '745679796774-7jodshecnt3upfn3g307q24sn8fm91it.apps.googleusercontent.com',
-                    callback: handleCredentialResponse,
-                    auto_select: false
-                });
-                window.__caGoogleSignInInitialized = true;
-            }
-            const isSignupActive = document.getElementById('signupForm')?.classList.contains('active');
-            const buttonContainer = isSignupActive ? signupContainer : loginContainer;
-            if (!buttonContainer) return;
-            const renderAtCurrentWidth = () => {
-                const containerWidth = buttonContainer.clientWidth;
-                if (!containerWidth) return;
-                const width = Math.min(400, Math.floor(containerWidth));
-                if (width < 1) return;
-                if (Number(buttonContainer.dataset.renderedWidth) === width) return;
-                buttonContainer.replaceChildren();
-                window.google.accounts.id.renderButton(buttonContainer, {
-                    type: 'standard',
-                    theme: 'outline',
-                    size: 'large',
-                    text: isSignupActive ? 'signup_with' : 'signin_with',
-                    shape: 'rectangular',
-                    logo_alignment: 'left',
-                    width
-                });
-                buttonContainer.dataset.renderedWidth = String(width);
-                buttonContainer.dataset.rendered = 'true';
-            };
-            if (!googleButtonResizeObservers.has(buttonContainer)) {
-                if ('ResizeObserver' in window) {
-                    const observer = new ResizeObserver(renderAtCurrentWidth);
-                    observer.observe(buttonContainer);
-                    googleButtonResizeObservers.set(buttonContainer, observer);
-                } else {
-                    window.addEventListener('resize', renderAtCurrentWidth);
-                    googleButtonResizeObservers.set(buttonContainer, true);
-                }
-            }
-            renderAtCurrentWidth();
-        }
-
-        // Afficher le formulaire de connexion au chargement sans ouvrir automatiquement les formations.
-        window.addEventListener('DOMContentLoaded', () => {
-            const signupPassword = document.getElementById('signupPassword');
-            const signupPasswordConfirm = document.getElementById('signupPasswordConfirm');
-            const signupConsent = document.getElementById('signupConsent');
-            const signupSubmitButton = document.getElementById('signupSubmitButton');
-            const signupCoursesError = document.getElementById('signupCoursesError');
-            const signupCoursesCount = document.getElementById('signupCoursesCount');
-            const signupCoursesClear = document.querySelector('.signup-course-clear');
-            const signupCaptchaRetry = document.getElementById('signupCaptchaRetry');
-            const updateSignupCoursesCount = () => {
-                const count = getSelectedSignupCourses().length;
-                signupCoursesCount.textContent = `${count} / 9 sélectionnée(s)`;
-            };
-            signupPassword.addEventListener('input', validateSignupPasswordConfirmation);
-            signupPasswordConfirm.addEventListener('input', validateSignupPasswordConfirmation);
-            signupPassword.addEventListener('input', updateSignupPasswordStrength);
-            document.querySelectorAll('input[name="signupCourses"]').forEach((input) => {
-                const option = input.closest('.signup-course-option');
-                option.classList.toggle('is-selected', input.checked);
-                input.addEventListener('change', () => {
-                    option.classList.toggle('is-selected', input.checked);
-                    updateSignupCoursesCount();
-                    if (getSelectedSignupCourses().length) {
-                        signupCoursesError.hidden = true;
-                    }
-                });
-            });
-            signupCoursesClear.addEventListener('click', () => {
-                document.querySelectorAll('input[name="signupCourses"]:checked').forEach((input) => {
-                    input.checked = false;
-                    input.closest('.signup-course-option').classList.remove('is-selected');
-                });
-                updateSignupCoursesCount();
-                signupCoursesError.hidden = true;
-            });
-            signupCaptchaRetry.addEventListener('click', () => {
-                const status = document.getElementById('signupCaptchaStatus');
-                const fallback = document.getElementById('signupCaptchaFallback');
-                const retry = document.getElementById('signupCaptchaRetry');
-                if (signupCaptchaWidgetId !== null && signupCaptchaConfig) {
-                    status.hidden = true;
-                    retry.hidden = true;
-                    fallback.hidden = true;
-                    resetSignupCaptcha();
-                    return;
-                }
-                loadSignupCaptcha();
-            });
-            updateSignupCoursesCount();
-            updateSignupPasswordStrength();
-            signupConsent.addEventListener('change', updateSignupSubmitState);
-            updateSignupSubmitState();
-            const signupForm = document.querySelector('.signup-grid');
-            const signupRegistrationStatus = document.getElementById('signupRegistrationStatus');
-            const signupControls = Array.from(signupForm.querySelectorAll('input, select, button'));
-            const updateSignupAvailability = async () => {
-                signupRegistrationStatus.hidden = true;
-                signupControls.forEach(control => { control.disabled = false; });
-                signupRegistrationOpen = true;
-                updateSignupSubmitState();
-                try {
-                    const response = await fetch(`${API_BASE_URL}/signup/status`, { cache: 'no-store' });
-                    const data = await response.json();
-                    const statusOpen = data && typeof data.registrationOpen === 'boolean' ? data.registrationOpen : true;
-                    if (statusOpen) {
-                        signupRegistrationOpen = true;
-                        signupRegistrationStatus.hidden = true;
-                        signupControls.forEach(control => { control.disabled = false; });
-                        updateSignupSubmitState();
-                        return;
-                    }
-                    signupRegistrationOpen = false;
-                    signupRegistrationStatus.textContent = 'La création de nouveaux comptes est temporairement fermée. Réessayez plus tard.';
-                    signupRegistrationStatus.hidden = false;
-                    signupControls.forEach(control => { control.disabled = true; });
-                    signupSubmitButton.disabled = true;
-                } catch (error) {
-                    console.warn('Impossible de vérifier si les inscriptions sont ouvertes, on laisse l’accès ouvert par défaut:', error);
-                    signupRegistrationOpen = true;
-                    signupRegistrationStatus.hidden = true;
-                    signupControls.forEach(control => { control.disabled = false; });
-                    updateSignupSubmitState();
-                }
-            };
-            window.__caCheckSignupAvailability = () => {
-                if (!signupAvailabilityCheck) {
-                    signupAvailabilityCheck = updateSignupAvailability();
-                }
-                return signupAvailabilityCheck;
-            };
-
-            if (window.location.protocol === 'file:') {
-                document.querySelector('.divider').hidden = true;
-                document.querySelector('.social-buttons').hidden = true;
-                document.getElementById('googleLocalFileWarning').hidden = false;
-            } else {
-                const googleSignInSdk = document.createElement('script');
-                googleSignInSdk.src = 'https://accounts.google.com/gsi/client';
-                googleSignInSdk.async = true;
-                googleSignInSdk.defer = true;
-                googleSignInSdk.onload = renderGoogleSignInButton;
-                googleSignInSdk.onerror = () => {
-                    console.error('Le service de connexion Google n’a pas pu être chargé.');
-                };
-                document.head.appendChild(googleSignInSdk);
-            }
-
-            const pendingChallengeId = sessionStorage.getItem('ca_access_challenge_id');
-            if (pendingChallengeId) {
-                showAccessConfirmation(
-                    pendingChallengeId,
-                    'Un code de confirmation a été envoyé à votre adresse e-mail. Il expire après 10 minutes; saisissez-le ci-dessous.'
-                );
-            } else {
-                switchView('login');
-            }
+</main>
+<script src="https://cdn.jsdelivr.net/npm/libphonenumber-js@1.13.19/bundle/libphonenumber-max.js"></script>
+<script src="phone-countries.js"></script>
+<script>
+    const form = document.getElementById('registrationForm');
+    const submitButton = document.getElementById('submitButton');
+    const formMessage = document.getElementById('formMessage');
+    const resumeCard = document.getElementById('paymentResumeCard');
+    const resumeMessage = document.getElementById('paymentResumeMessage');
+    const resumeButton = document.getElementById('resumePaymentButton');
+    const resumePaymentMethods = document.getElementById('resumePaymentMethods');
+    const downloadPendingPdfButton = document.getElementById('downloadPendingPdfButton');
+    const draftKey = 'competence-academy-registration-draft';
+    const pendingKey = 'competence-academy-registration-payment';
+    const phoneCountryEntries = window.registrationPhoneCountryData
+        .split(',')
+        .map((entry) => {
+            const [countryCode, dialCode] = entry.split(':');
+            return { countryCode, dialCode };
+        });
+    const phoneNumberLibrary = window.libphonenumber;
+    const parsePhoneNumber = phoneNumberLibrary?.parsePhoneNumberFromString;
+    const phoneCountryNames = typeof Intl.DisplayNames === 'function'
+        ? new Intl.DisplayNames(['fr'], { type: 'region' })
+        : null;
+    const preferredPhoneCountryNames = {
+        HT: 'Haïti',
+        US: 'États-Unis',
+        DO: 'République dominicaine',
+        JM: 'Jamaïque',
+        GB: 'Royaume-Uni'
+    };
+    const apiBase = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:5000'
+        : 'https://api.competenceacademyht.com';
+
+    const currentYear = new Date().getFullYear();
+    const birthDateInput = document.getElementById('birthDate');
+    birthDateInput.max = `${currentYear}-12-31`;
+
+    function countryFlag(countryCode) {
+        return Array.from(countryCode.toUpperCase(), (letter) =>
+            String.fromCodePoint(127397 + letter.charCodeAt(0))
+        ).join('');
+    }
+
+    function phoneCountryName(countryCode) {
+        return preferredPhoneCountryNames[countryCode]
+            || phoneCountryNames?.of(countryCode)
+            || countryCode;
+    }
+
+    function normalizedDialCode(value) {
+        const digits = value.replace(/\D/g, '');
+        return digits ? `+${digits}` : '';
+    }
+
+    function syncPhoneCountryDisplay(picker, country) {
+        const flag = picker.querySelector('[data-phone-flag]');
+        const name = picker.querySelector('[data-phone-country-name]');
+        const countryCodeInput = picker.querySelector('[data-phone-country]');
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        flag.textContent = countryFlag(country.countryCode);
+        name.textContent = phoneCountryName(country.countryCode);
+        name.title = name.textContent;
+        countryCodeInput.value = country.countryCode;
+        dialInput.setAttribute('aria-valuetext',
+            `${countryFlag(country.countryCode)} ${country.dialCode} ${phoneCountryName(country.countryCode)}`.trim());
+    }
+
+    function matchingDialCountry(value, picker) {
+        const dialCode = normalizedDialCode(value);
+        if (!dialCode) return null;
+        return phoneCountryEntries.find((entry) =>
+            entry.dialCode === dialCode
+            && entry.countryCode === picker.querySelector('[data-phone-country]').value
+        ) || phoneCountryEntries.find((entry) => entry.dialCode === dialCode) || null;
+    }
+
+    function phoneCountryFromInternationalInput(value, picker) {
+        const internationalNumber = value.match(/^(?:\+|00)\s*([\d\s().-]+)/);
+        if (!internationalNumber) return null;
+        const numberDigits = internationalNumber[1].replace(/\D/g, '');
+        return phoneCountryEntries
+            .filter((entry) => entry.dialCode && numberDigits.startsWith(entry.dialCode.replace(/\D/g, '')))
+            .sort((first, second) => second.dialCode.length - first.dialCode.length
+                || Number(second.countryCode === picker.querySelector('[data-phone-country]').value)
+                    - Number(first.countryCode === picker.querySelector('[data-phone-country]').value))[0] || null;
+    }
+
+    function renderPhoneCountryOptions(picker, query = '') {
+        const list = picker.querySelector('.phone-country-options');
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        const normalizedQuery = query.trim().toLocaleLowerCase('fr');
+        const queryDigits = query.replace(/\D/g, '');
+        const matches = phoneCountryEntries.filter((entry) => {
+            const name = phoneCountryName(entry.countryCode).toLocaleLowerCase('fr');
+            return !normalizedQuery
+                || name.includes(normalizedQuery)
+                || entry.countryCode.toLocaleLowerCase('fr').includes(normalizedQuery)
+                || (queryDigits && entry.dialCode.replace(/\D/g, '').startsWith(queryDigits));
         });
 
-        async function handleLogout() {
-            try {
-                const response = await fetch(`${API_BASE_URL}/logout`, {
-                    method: 'POST',
-                    credentials: 'include'
-                });
-                if (!response.ok) throw new Error('Le serveur n’a pas pu fermer la session.');
-            } catch (error) {
-                console.error('Logout failed:', error);
-                showAuthToast('Impossible de fermer la session avec le serveur. Réessayez.');
-                return;
-            }
+        list.replaceChildren();
+        matches.forEach((entry) => {
+            const option = document.createElement('button');
+            const formattedDialCode = entry.dialCode.replace(/^\+1(\d{3})$/, '+1-$1');
+            option.className = 'phone-country-option';
+            option.type = 'button';
+            option.role = 'option';
+            option.setAttribute('aria-selected',
+                String(entry.countryCode === picker.querySelector('[data-phone-country]').value));
+            option.dataset.countryCode = entry.countryCode;
+            option.dataset.dialCode = entry.dialCode;
+            const flag = document.createElement('span');
+            const dial = document.createElement('span');
+            const name = document.createElement('span');
+            flag.className = 'phone-country-option-flag';
+            flag.setAttribute('aria-hidden', 'true');
+            flag.textContent = countryFlag(entry.countryCode);
+            dial.className = 'phone-country-option-dial';
+            dial.textContent = formattedDialCode || '—';
+            name.className = 'phone-country-option-name';
+            name.textContent = phoneCountryName(entry.countryCode);
+            option.append(flag, dial, name);
+            list.appendChild(option);
+        });
 
-            localStorage.removeItem('competence_academy_user');
-            localStorage.removeItem('ca_token');
-            sessionStorage.removeItem('ca_access_challenge_id');
-            activeAccessChallengeId = '';
-            if (document.getElementById('loginEmail')) document.getElementById('loginEmail').value = '';
-            if (document.getElementById('loginPassword')) document.getElementById('loginPassword').value = '';
-            switchView('login');
+        if (!matches.length) {
+            const emptyMessage = document.createElement('p');
+            emptyMessage.className = 'phone-country-empty';
+            emptyMessage.textContent = 'Aucun pays correspondant';
+            list.appendChild(emptyMessage);
+        }
+        list.hidden = false;
+        dialInput.setAttribute('aria-expanded', 'true');
+        positionPhoneCountryOptions(picker);
+    }
+
+    function positionPhoneCountryOptions(picker) {
+        const list = picker.querySelector('.phone-country-options');
+        if (list.hidden) return;
+        const viewportWidth = document.documentElement.clientWidth;
+        const horizontalMargin = 12;
+        const listWidth = Math.min(300, viewportWidth - horizontalMargin * 2);
+        const pickerLeft = picker.getBoundingClientRect().left;
+        const leftOffset = Math.max(
+            horizontalMargin - pickerLeft,
+            Math.min(0, viewportWidth - horizontalMargin - listWidth - pickerLeft)
+        );
+        list.style.width = `${listWidth}px`;
+        list.style.left = `${leftOffset}px`;
+        const control = picker.querySelector('.phone-country-control').getBoundingClientRect();
+        const listHeight = list.getBoundingClientRect().height;
+        const availableAbove = control.top;
+        const availableBelow = window.innerHeight - control.bottom;
+        list.classList.toggle('is-above', availableBelow < listHeight && availableAbove > availableBelow);
+    }
+
+    function closePhoneCountryOptions(picker) {
+        picker.querySelector('.phone-country-options').hidden = true;
+        picker.querySelector('[data-phone-country-dial]').setAttribute('aria-expanded', 'false');
+    }
+
+    function selectPhoneCountry(picker, entry) {
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        dialInput.value = entry.dialCode;
+        syncPhoneCountryDisplay(picker, entry);
+        dialInput.dispatchEvent(new Event('change', { bubbles: true }));
+        dialInput.focus();
+        closePhoneCountryOptions(picker);
+    }
+
+    function initializePhoneCountryPickers() {
+        document.querySelectorAll('[data-phone-picker]').forEach((picker) => {
+            const dialInput = picker.querySelector('[data-phone-country-dial]');
+            const list = picker.querySelector('.phone-country-options');
+            const countryInput = picker.querySelector('[data-phone-country]');
+            const initialCountry = phoneCountryEntries.find((entry) => entry.countryCode === countryInput.value)
+                || phoneCountryEntries[0];
+
+            syncPhoneCountryDisplay(picker, initialCountry);
+            renderPhoneCountryOptions(picker);
+            closePhoneCountryOptions(picker);
+
+            dialInput.addEventListener('focus', () => renderPhoneCountryOptions(picker));
+            dialInput.addEventListener('click', () => renderPhoneCountryOptions(picker));
+            dialInput.addEventListener('input', () => {
+                const match = matchingDialCountry(dialInput.value, picker);
+                if (match) syncPhoneCountryDisplay(picker, match);
+                renderPhoneCountryOptions(picker, dialInput.value);
+            });
+            dialInput.addEventListener('keydown', (event) => {
+                const options = Array.from(list.querySelectorAll('[role="option"]'));
+                const activeIndex = options.findIndex((option) => option === document.activeElement);
+                if (event.key === 'ArrowDown' && options.length) {
+                    event.preventDefault();
+                    options[Math.min(activeIndex + 1, options.length - 1)].focus();
+                } else if (event.key === 'Enter' && options.length) {
+                    event.preventDefault();
+                    const match = matchingDialCountry(dialInput.value, picker);
+                    if (match) selectPhoneCountry(picker, match);
+                    else options[0].focus();
+                } else if (event.key === 'Escape') {
+                    closePhoneCountryOptions(picker);
+                }
+            });
+            list.addEventListener('click', (event) => {
+                const option = event.target.closest('[data-country-code]');
+                if (!option) return;
+                const entry = phoneCountryEntries.find((item) => item.countryCode === option.dataset.countryCode);
+                if (entry) selectPhoneCountry(picker, entry);
+            });
+            list.addEventListener('keydown', (event) => {
+                const options = Array.from(list.querySelectorAll('[role="option"]'));
+                const activeIndex = options.indexOf(document.activeElement);
+                if (event.key === 'ArrowDown' && options.length) {
+                    event.preventDefault();
+                    options[Math.min(activeIndex + 1, options.length - 1)].focus();
+                } else if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    if (activeIndex <= 0) dialInput.focus();
+                    else options[activeIndex - 1].focus();
+                } else if (event.key === 'Escape') {
+                    closePhoneCountryOptions(picker);
+                    dialInput.focus();
+                }
+            });
+            picker.addEventListener('focusout', () => {
+                window.setTimeout(() => {
+                    if (!picker.contains(document.activeElement)) closePhoneCountryOptions(picker);
+                }, 0);
+            });
+            window.addEventListener('scroll', () => positionPhoneCountryOptions(picker), true);
+            window.addEventListener('resize', () => positionPhoneCountryOptions(picker));
+            document.addEventListener('click', (event) => {
+                if (!picker.contains(event.target)) closePhoneCountryOptions(picker);
+            });
+        });
+    }
+
+    function syncPhoneCountriesFromPhoneInput() {
+        document.querySelectorAll('[data-phone-input]').forEach((phoneInput) => {
+            if (phoneInput.id === 'phone' || phoneInput.id === 'secondaryPhone') return;
+            phoneInput.addEventListener('input', () => {
+                const enteredNumber = phoneInput.value.trim();
+                const inputId = phoneInput.dataset.phoneInput;
+                const picker = document.getElementById(inputId).closest('[data-phone-picker]');
+                const match = phoneCountryFromInternationalInput(enteredNumber, picker);
+                if (match) {
+                    const dialInput = picker.querySelector('[data-phone-country-dial]');
+                    dialInput.value = match.dialCode;
+                    syncPhoneCountryDisplay(picker, match);
+                }
+            });
+        });
+    }
+
+    function internationalPhoneValue(inputId, countryDialInputId) {
+        const enteredNumber = document.getElementById(inputId).value.trim();
+        if (!enteredNumber) return '';
+        if (/^(?:\+|00)/.test(enteredNumber)) {
+            return enteredNumber.replace(/^(?:00|\+)\s*/, '+');
         }
 
-        initializeSignupPhoneField();
-        applyEmailCodeLink();
-    </script>
+        const dialInput = document.getElementById(countryDialInputId);
+        const typedDialCode = normalizedDialCode(dialInput.value);
+        const selectedCountry = phoneCountryEntries.find((entry) =>
+            entry.countryCode === dialInput.closest('[data-phone-picker]').querySelector('[data-phone-country]').value
+        );
+        const dialCode = phoneCountryEntries.find((entry) => entry.dialCode === typedDialCode)?.dialCode
+            || (typedDialCode && /^\+[\d]{1,4}$/.test(typedDialCode) ? typedDialCode : selectedCountry?.dialCode)
+            || '';
+        const phoneDigits = enteredNumber.replace(/\D/g, '');
+        const selectedDialDigits = dialCode.replace(/\D/g, '');
+        if (selectedDialDigits && phoneDigits.length >= 10 && phoneDigits.length <= 15
+            && phoneDigits.startsWith(selectedDialDigits)
+            && phoneDigits.length - selectedDialDigits.length >= 7) {
+            return `+${phoneDigits}`;
+        }
+        return dialCode ? `${dialCode} ${enteredNumber}` : enteredNumber;
+    }
+
+    function phoneCountryPickerForInput(input) {
+        return document.getElementById(input.dataset.phoneInput).closest('[data-phone-picker]');
+    }
+
+    function phoneCountryCallingCodeLength(countryCode) {
+        if (!phoneNumberLibrary?.isSupportedCountry?.(countryCode)) return null;
+        return phoneNumberLibrary.getCountryCallingCode(countryCode).length;
+    }
+
+    function updatePhoneCountryFromNumber(input, phoneNumber) {
+        if (!phoneNumber?.country) return;
+        const country = phoneCountryEntries.find((entry) => entry.countryCode === phoneNumber.country);
+        if (!country) return;
+        const picker = phoneCountryPickerForInput(input);
+        const dialInput = picker.querySelector('[data-phone-country-dial]');
+        if (picker.querySelector('[data-phone-country]').value === country.countryCode) return;
+        dialInput.value = country.dialCode;
+        syncPhoneCountryDisplay(picker, country);
+    }
+
+    function normalizeRegistrationPhoneInput(input, clampDigits = true) {
+        const originalValue = input.value;
+        const originalCaret = input.selectionStart ?? originalValue.length;
+        let caretDigits = originalValue.slice(0, originalCaret).replace(/\D/g, '').length;
+        let digits = originalValue.replace(/\D/g, '');
+        let hasInternationalPrefix = originalValue.startsWith('+');
+        const picker = phoneCountryPickerForInput(input);
+        const countryInput = picker.querySelector('[data-phone-country]');
+
+        if (hasInternationalPrefix && digits && parsePhoneNumber) {
+            updatePhoneCountryFromNumber(input, parsePhoneNumber(`+${digits}`));
+        }
+
+        let countryCode = countryInput.value;
+        if (countryCode === 'HT' && digits.startsWith('509')
+            && (hasInternationalPrefix || digits.length === 11)) {
+            digits = digits.slice(3);
+            caretDigits = Math.max(0, caretDigits - 3);
+            hasInternationalPrefix = false;
+        }
+
+        const callingCodeLength = phoneCountryCallingCodeLength(countryCode) || 0;
+        const maximumDigits = hasInternationalPrefix ? 15 : Math.max(0, 15 - callingCodeLength);
+        if (clampDigits) {
+            digits = digits.slice(0, countryCode === 'HT' && !hasInternationalPrefix
+                ? 8
+                : maximumDigits);
+        }
+
+        let formattedValue;
+        if (countryCode === 'HT' && !hasInternationalPrefix) {
+            formattedValue = digits.length > 4
+                ? `${digits.slice(0, 4)}-${digits.slice(4)}`
+                : digits;
+        } else {
+            formattedValue = `${hasInternationalPrefix ? '+' : ''}${digits}`;
+        }
+
+        if (formattedValue === originalValue) return;
+        input.value = formattedValue;
+        if (document.activeElement === input) {
+            const targetDigitCount = Math.min(caretDigits, digits.length);
+            let newCaret = hasInternationalPrefix ? 1 : 0;
+            let seenDigits = 0;
+            while (newCaret < formattedValue.length && seenDigits < targetDigitCount) {
+                if (/\d/.test(formattedValue[newCaret])) seenDigits += 1;
+                newCaret += 1;
+            }
+            input.setSelectionRange(newCaret, newCaret);
+        }
+    }
+
+    function isAllowedPhoneInsertion(input, insertedText) {
+        if (!/^\+?\d+$/.test(insertedText)) return false;
+        const selectionStart = input.selectionStart ?? 0;
+        const selectionEnd = input.selectionEnd ?? selectionStart;
+        const replacesLeadingPlus = input.value.startsWith('+')
+            && selectionStart === 0
+            && selectionEnd > 0;
+        const hasInternationalPrefix = insertedText.startsWith('+');
+        if (hasInternationalPrefix && (selectionStart !== 0
+            || (input.value.includes('+') && !replacesLeadingPlus))) {
+            return false;
+        }
+
+        const insertedDigits = insertedText.replace(/\D/g, '');
+        const remainingDigits = (
+            input.value.slice(0, selectionStart) + input.value.slice(selectionEnd)
+        ).replace(/\D/g, '').length;
+        const picker = phoneCountryPickerForInput(input);
+        const selectedCountry = picker.querySelector('[data-phone-country]').value;
+        let countryCode = selectedCountry;
+        if (hasInternationalPrefix && parsePhoneNumber) {
+            countryCode = parsePhoneNumber(`+${insertedDigits}`)?.country || countryCode;
+        }
+        if (remainingDigits === 0 && selectionStart === 0 && selectedCountry === 'HT'
+            && insertedDigits.length === 11
+            && insertedDigits.startsWith('509')) {
+            return true;
+        }
+
+        const existingInternationalNumber = input.value.startsWith('+') && !replacesLeadingPlus;
+        const callingCodeLength = phoneCountryCallingCodeLength(countryCode) || 0;
+        const maximumDigits = hasInternationalPrefix || existingInternationalNumber
+            ? 15
+            : countryCode === 'HT'
+                ? 8
+                : Math.max(0, 15 - callingCodeLength);
+        return remainingDigits + insertedDigits.length <= maximumDigits;
+    }
+
+    function validateRegistrationPhoneInput(input, optional = false, showRequiredError = false) {
+        const picker = phoneCountryPickerForInput(input);
+        const countryCode = picker.querySelector('[data-phone-country]').value;
+        const errorElement = document.getElementById(
+            input.id === 'phone' ? 'phoneError' : 'secondaryPhoneError'
+        );
+        normalizeRegistrationPhoneInput(input, false);
+
+        const value = input.value;
+        const digits = value.replace(/\D/g, '');
+        const hasInternationalPrefix = value.startsWith('+');
+        let message = '';
+        let parsedNumber = null;
+
+        if (!digits) {
+            if (!optional && showRequiredError) {
+                message = countryCode === 'HT' ? 'Entrez 8 chiffres' : 'Entrez un numéro valide.';
+            }
+        } else if (!parsePhoneNumber || !phoneNumberLibrary?.getCountryCallingCode) {
+            message = 'La validation téléphonique est indisponible. Rechargez la page.';
+            console.error('La bibliothèque libphonenumber-js n’est pas chargée.');
+        } else {
+            const callingCodeLength = phoneCountryCallingCodeLength(countryCode);
+            if (callingCodeLength === null) {
+                message = 'Choisissez un pays pris en charge.';
+            } else {
+                const e164DigitCount = hasInternationalPrefix ? digits.length : digits.length + callingCodeLength;
+                parsedNumber = parsePhoneNumber(
+                    `${hasInternationalPrefix ? '+' : ''}${digits}`,
+                    countryCode
+                );
+
+                if (e164DigitCount > 15 || parsedNumber?.number.slice(1).length > 15) {
+                    message = 'Maximum 15 chiffres, indicatif compris.';
+                } else if (countryCode === 'HT') {
+                    if (!parsedNumber || parsedNumber.country !== 'HT'
+                        || parsedNumber.nationalNumber.length !== 8) {
+                        message = 'Entrez 8 chiffres';
+                    }
+                } else if (!parsedNumber || parsedNumber.country !== countryCode || !parsedNumber.isValid()) {
+                    message = 'Entrez un numéro valide pour le pays sélectionné.';
+                }
+            }
+        }
+
+        input.setCustomValidity(message);
+        input.setAttribute('aria-invalid', String(Boolean(message)));
+        errorElement.textContent = message;
+        errorElement.hidden = !message;
+        input.dataset.e164Number = message || !digits ? '' : parsedNumber.number;
+        return !message;
+    }
+
+    function initializeRegistrationPhoneFields() {
+        [
+            { id: 'phone', optional: false },
+            { id: 'secondaryPhone', optional: true }
+        ].forEach(({ id, optional }) => {
+            const input = document.getElementById(id);
+            const countryDialId = input.dataset.phoneInput;
+            const countryDialInput = document.getElementById(countryDialId);
+
+            input.addEventListener('beforeinput', (event) => {
+                if (event.inputType.startsWith('insert') && event.data !== null
+                    && !isAllowedPhoneInsertion(input, event.data)) {
+                    event.preventDefault();
+                }
+            });
+            input.addEventListener('paste', (event) => {
+                const pastedText = event.clipboardData?.getData('text') || '';
+                if (!isAllowedPhoneInsertion(input, pastedText)) event.preventDefault();
+            });
+            input.addEventListener('input', () => {
+                input.dataset.phoneTouched = 'true';
+                normalizeRegistrationPhoneInput(input);
+                validateRegistrationPhoneInput(input, optional, true);
+            });
+            input.addEventListener('blur', () => {
+                validateRegistrationPhoneInput(input, optional, true);
+            });
+            const revalidateForCountry = () => {
+                normalizeRegistrationPhoneInput(input, false);
+                if (input.value || input.dataset.phoneTouched === 'true') {
+                    validateRegistrationPhoneInput(input, optional, true);
+                }
+            };
+            countryDialInput.addEventListener('input', revalidateForCountry);
+            countryDialInput.addEventListener('change', revalidateForCountry);
+        });
+    }
+
+    function setMessage(message, type = '') {
+        formMessage.textContent = message;
+        formMessage.className = `form-message ${type}`;
+    }
+
+    function initializeFormationPicker() {
+        const select = document.getElementById('formation');
+        const wrapper = document.createElement('div');
+        const button = document.createElement('button');
+        const menu = document.createElement('div');
+        const options = [];
+        const iconPaths = {
+            'Informatique': '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+            'Infographie': '<path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4"/>',
+            'Photographie': '<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+            'Vidéographie': '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/>',
+            'Montage Vidéo': '<path d="M4 4h16v16H4zM4 9h16M9 4v5m6-5v5m-5 4 5 3-5 3z"/>',
+            'QuickBooks': '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 7v10m-4-5h8"/>',
+            'Caméra de surveillance': '<path d="m3 9 13-4 4 3-3 10-13 1z"/><circle cx="13" cy="12" r="3"/>',
+            'Réseaux informatiques': '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="m11 7-5 10m7-10 5 10M7 19h10"/>',
+            'Dépannage d’ordinateur': '<path d="M12 8V4m0 16v-4m4-4h4M4 12h4m7.5-3.5 2.8-2.8M5.7 18.3l2.8-2.8m6.9 0 2.8 2.8M5.7 5.7l2.8 2.8"/><circle cx="12" cy="12" r="4"/>'
+        };
+        let activeIndex = -1;
+        let typeahead = '';
+        let typeaheadTimer = 0;
+
+        wrapper.className = 'formation-picker';
+        button.id = 'formationPickerButton';
+        button.type = 'button';
+        button.className = 'formation-picker-trigger';
+        button.setAttribute('role', 'combobox');
+        button.setAttribute('aria-haspopup', 'listbox');
+        button.setAttribute('aria-expanded', 'false');
+        button.setAttribute('aria-controls', 'formationPickerListbox');
+        button.setAttribute('aria-required', 'true');
+        button.setAttribute('aria-labelledby', 'formationPickerLabel formationPickerValue');
+        menu.id = 'formationPickerListbox';
+        menu.className = 'formation-picker-menu';
+        menu.setAttribute('role', 'listbox');
+        menu.setAttribute('aria-labelledby', 'formationPickerLabel');
+        menu.hidden = true;
+
+        select.parentNode.insertBefore(wrapper, select);
+        wrapper.append(select, button);
+        select.classList.add('formation-native-select');
+        select.tabIndex = -1;
+        select.setAttribute('aria-hidden', 'true');
+        const fieldLabel = document.querySelector('label[for="formationPickerButton"]');
+        fieldLabel.id = 'formationPickerLabel';
+
+        const value = document.createElement('span');
+        value.id = 'formationPickerValue';
+        value.className = 'formation-picker-value';
+        const chevron = document.createElement('span');
+        chevron.className = 'formation-picker-chevron';
+        chevron.setAttribute('aria-hidden', 'true');
+        chevron.innerHTML = '<svg viewBox="0 0 24 24" fill="none"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        button.append(value, chevron);
+
+        Array.from(select.options).forEach((option, index) => {
+            if (!option.value) return;
+            const item = document.createElement('div');
+            item.id = `formation-picker-option-${index}`;
+            item.className = 'formation-picker-option';
+            item.setAttribute('role', 'option');
+            item.tabIndex = -1;
+            item.dataset.value = option.value;
+            const icon = document.createElement('span');
+            icon.className = 'formation-picker-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${iconPaths[option.textContent.trim()] || iconPaths.Informatique}</svg>`;
+            const labelText = document.createElement('span');
+            labelText.className = 'formation-picker-option-label';
+            labelText.textContent = option.textContent.trim();
+            const check = document.createElement('span');
+            check.className = 'formation-picker-check';
+            check.setAttribute('aria-hidden', 'true');
+            check.innerHTML = '<svg viewBox="0 0 24 24" fill="none"><path d="m5 12 4 4L19 6" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            item.append(icon, labelText, check);
+            item.addEventListener('click', () => chooseOption(item));
+            menu.appendChild(item);
+            options.push({ item, option, label: option.textContent.trim() });
+        });
+
+        function updateSelection() {
+            const selectedOption = options.find(({ option }) => option.value === select.value);
+            value.textContent = selectedOption?.label || 'Sélectionner une formation';
+            options.forEach(({ item, option }) => {
+                item.setAttribute('aria-selected', String(option.value === select.value));
+            });
+        }
+
+        function setActive(index) {
+            if (!options.length) return;
+            activeIndex = (index + options.length) % options.length;
+            button.setAttribute('aria-activedescendant', options[activeIndex].item.id);
+            options.forEach(({ item }, optionIndex) => {
+                item.classList.toggle('is-active', optionIndex === activeIndex);
+            });
+            options[activeIndex].item.scrollIntoView({ block: 'nearest' });
+        }
+
+        function closeMenu() {
+            menu.hidden = true;
+            button.setAttribute('aria-expanded', 'false');
+            button.removeAttribute('aria-activedescendant');
+            wrapper.classList.remove('is-open', 'is-open-above');
+            options.forEach(({ item }) => item.classList.remove('is-active'));
+        }
+
+        function openMenu() {
+            if (!menu.hidden) return;
+            menu.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            wrapper.classList.add('is-open');
+            const rect = button.getBoundingClientRect();
+            const maxHeight = Math.min(320, window.innerHeight * 0.5);
+            const availableBelow = window.innerHeight - rect.bottom;
+            const availableAbove = rect.top;
+            const expectedHeight = Math.min(menu.scrollHeight, maxHeight);
+            if (availableBelow < expectedHeight && availableAbove > availableBelow) {
+                wrapper.classList.add('is-open-above');
+            }
+            setActive(Math.max(0, options.findIndex(({ option }) => option.value === select.value)));
+        }
+
+        function chooseOption(item) {
+            const selected = options.find(({ item: optionItem }) => optionItem === item);
+            if (!selected) return;
+            select.value = selected.option.value;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+            button.removeAttribute('aria-invalid');
+            updateSelection();
+            closeMenu();
+            button.focus();
+        }
+
+        button.addEventListener('click', () => {
+            if (menu.hidden) openMenu();
+            else closeMenu();
+        });
+        button.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                if (menu.hidden) openMenu();
+                else setActive(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+            } else if (event.key === 'Home' && !menu.hidden) {
+                event.preventDefault();
+                setActive(0);
+            } else if (event.key === 'End' && !menu.hidden) {
+                event.preventDefault();
+                setActive(options.length - 1);
+            } else if ((event.key === 'Enter' || event.key === ' ') && menu.hidden) {
+                event.preventDefault();
+                openMenu();
+            } else if ((event.key === 'Enter' || event.key === ' ') && !menu.hidden) {
+                event.preventDefault();
+                if (activeIndex >= 0) chooseOption(options[activeIndex].item);
+            } else if (event.key === 'Escape' && !menu.hidden) {
+                event.preventDefault();
+                closeMenu();
+            } else if (event.key.length === 1 && /\S/.test(event.key)) {
+                typeahead += event.key.toLocaleLowerCase('fr');
+                window.clearTimeout(typeaheadTimer);
+                typeaheadTimer = window.setTimeout(() => { typeahead = ''; }, 700);
+                const match = options.findIndex(({ label }) => label.toLocaleLowerCase('fr').startsWith(typeahead));
+                if (match >= 0) {
+                    if (menu.hidden) openMenu();
+                    setActive(match);
+                }
+            }
+        });
+        menu.addEventListener('keydown', (event) => {
+            if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+                event.preventDefault();
+                setActive(activeIndex + (event.key === 'ArrowDown' ? 1 : -1));
+                button.focus();
+            }
+        });
+        document.addEventListener('click', (event) => {
+            if (!wrapper.contains(event.target)) {
+                closeMenu();
+            }
+        });
+        select.addEventListener('change', updateSelection);
+        select.addEventListener('invalid', (event) => {
+            event.preventDefault();
+            button.setAttribute('aria-invalid', 'true');
+            button.focus();
+        });
+        wrapper.append(menu);
+        updateSelection();
+    }
+
+    async function requestJson(url, options) {
+        const response = await fetch(url, options);
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        if (!response.ok || data.success === false) {
+            throw new Error(data.message || 'Une erreur est survenue.');
+        }
+        return data;
+    }
+
+    async function downloadRegistrationPdf(button) {
+        const pdfUrl = button.href;
+        if (!pdfUrl || pdfUrl.endsWith('#')) {
+            resumeMessage.textContent = 'Le lien du formulaire PDF est indisponible. Rechargez la page et réessayez.';
+            return;
+        }
+
+        const originalLabel = button.textContent;
+        button.disabled = true;
+        button.textContent = 'Préparation du PDF...';
+        try {
+            const response = await fetch(pdfUrl, { headers: { Accept: 'application/pdf' } });
+            const contentType = response.headers.get('content-type') || '';
+            if (!response.ok || !contentType.toLowerCase().includes('application/pdf')) {
+                let message = 'Impossible de télécharger le formulaire PDF. Réessayez dans quelques instants.';
+                if (contentType.toLowerCase().includes('application/json')) {
+                    const error = await response.json();
+                    if (error.message) message = error.message;
+                }
+                throw new Error(message);
+            }
+
+            const pdfBlob = await response.blob();
+            if (!pdfBlob.size) throw new Error('Le formulaire PDF reçu est vide. Réessayez.');
+            const disposition = response.headers.get('content-disposition') || '';
+            const filename = disposition.match(/filename="?([^";]+)"?/i)?.[1] || 'formulaire-inscription.pdf';
+            const downloadUrl = URL.createObjectURL(pdfBlob);
+            const downloadLink = document.createElement('a');
+            downloadLink.href = downloadUrl;
+            downloadLink.download = filename;
+            document.body.appendChild(downloadLink);
+            downloadLink.click();
+            downloadLink.remove();
+            window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+            resumeMessage.textContent = 'Le téléchargement du formulaire PDF a commencé.';
+        } catch (error) {
+            resumeMessage.textContent = error.message || 'Impossible de télécharger le formulaire PDF.';
+        } finally {
+            button.disabled = false;
+            button.textContent = originalLabel;
+        }
+    }
+
+    function saveDraft() {
+        const draft = {};
+        for (const field of form.elements) {
+            if (!field.name) continue;
+            if (field.type === 'checkbox') draft[field.name] = field.checked;
+            else if (field.type === 'radio') {
+                if (field.checked) draft[field.name] = field.value;
+            } else draft[field.name] = field.value;
+        }
+        sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    }
+
+    function restoreDraft() {
+        const storedDraft = sessionStorage.getItem(draftKey);
+        if (!storedDraft) return;
+        try {
+            const draft = JSON.parse(storedDraft);
+            for (const field of form.elements) {
+                if (!field.name || !Object.prototype.hasOwnProperty.call(draft, field.name)) continue;
+                if (field.type === 'checkbox') field.checked = Boolean(draft[field.name]);
+                else if (field.type === 'radio') field.checked = field.value === draft[field.name];
+                else field.value = draft[field.name];
+            }
+        } catch (error) {
+            sessionStorage.removeItem(draftKey);
+            console.error('Impossible de restaurer le brouillon d’inscription:', error);
+        }
+    }
+
+    function setPendingPayment(reference, paymentUrl = '', paymentMethod = '') {
+        sessionStorage.setItem(pendingKey, JSON.stringify({ reference, paymentUrl, paymentMethod }));
+    }
+
+    function showPendingPayment(paymentUrl, reference, canRetry = true, paymentMethod = '') {
+        const isNewReference = resumeButton.dataset.reference !== (reference || '');
+        document.getElementById('registrationCard').style.display = 'none';
+        resumeCard.classList.add('visible');
+        resumeMessage.textContent = 'Votre inscription est enregistrée. Choisissez MonCash ou NatCash pour reprendre le paiement sans créer une nouvelle inscription.';
+        resumeButton.hidden = !canRetry;
+        if (isNewReference) {
+            resumePaymentMethods.hidden = true;
+            resumeButton.setAttribute('aria-expanded', 'false');
+        }
+        resumeButton.dataset.reference = reference || '';
+        resumePaymentMethods.dataset.paymentUrl = paymentUrl || '';
+        resumePaymentMethods.dataset.paymentMethod = paymentMethod || '';
+        downloadPendingPdfButton.hidden = !reference;
+        if (reference) {
+            downloadPendingPdfButton.href =
+                `${apiBase}/api/registrations/${encodeURIComponent(reference)}/pdf`;
+        }
+    }
+
+    function showFormAgain(message) {
+        resumeCard.classList.remove('visible');
+        document.getElementById('registrationCard').style.display = '';
+        submitButton.disabled = false;
+        setMessage(message, 'error');
+    }
+
+    async function pollPayment(reference) {
+        for (let attempt = 0; attempt < 60; attempt += 1) {
+            try {
+                const data = await requestJson(`${apiBase}/api/registrations/status/${encodeURIComponent(reference)}`);
+                if (data.status === 'SUCCESSFUL') {
+                    showReceipt(data.registration, reference);
+                    return;
+                }
+                if (data.status === 'PENDING') {
+                    setPendingPayment(reference, data.paymentUrl || '', data.paymentMethod || '');
+                    showPendingPayment(
+                        data.paymentUrl || '',
+                        reference,
+                        data.canRetryPayment !== false,
+                        data.paymentMethod || ''
+                    );
+                } else if (['REJECTED', 'CANCELLED'].includes(data.status) && data.canRetryPayment) {
+                    setPendingPayment(reference);
+                    showPendingPayment('', reference, true);
+                } else {
+                    sessionStorage.removeItem(pendingKey);
+                    showFormAgain(data.status === 'CANCELLED'
+                        ? 'Le paiement a été annulé. Vos informations restent enregistrées; vous pouvez recommencer.'
+                        : 'Le paiement n’a pas abouti. Vos informations restent enregistrées; vous pouvez recommencer.');
+                    return;
+                }
+            } catch (error) {
+                resumeMessage.textContent = error.message;
+                resumeCard.classList.add('visible');
+            }
+            if (attempt < 59) await new Promise(resolve => setTimeout(resolve, 5000));
+        }
+        resumeMessage.textContent = 'Le paiement est toujours en cours de confirmation. Vous pouvez reprendre le paiement ou revenir plus tard sur cette page.';
+    }
+
+    function showReceipt(registration, reference) {
+        sessionStorage.removeItem(draftKey);
+        sessionStorage.removeItem(pendingKey);
+        resumeCard.classList.remove('visible');
+        document.getElementById('registrationCard').style.display = 'none';
+        document.getElementById('receiptCard').classList.add('visible');
+        document.getElementById('downloadPdfButton').href =
+            `${apiBase}/api/registrations/${encodeURIComponent(reference)}/pdf`;
+        document.getElementById('receiptTicket').textContent = registration.ticketCode;
+        document.getElementById('receiptName').textContent = registration.fullName;
+        document.getElementById('receiptEmail').textContent = registration.email;
+        document.getElementById('receiptFormation').textContent = registration.formation;
+        document.getElementById('receiptMethod').textContent =
+            registration.paymentMethod === 'natcash' ? 'NatCash' : 'MonCash';
+        document.getElementById('receiptAmount').textContent =
+            `${Number(registration.amount).toLocaleString('fr-FR')} HTG`;
+        document.getElementById('receiptDate').textContent =
+            new Date(registration.paidAt).toLocaleString('fr-FR');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    form.addEventListener('input', saveDraft);
+    form.addEventListener('change', saveDraft);
+    initializePhoneCountryPickers();
+    syncPhoneCountriesFromPhoneInput();
+    restoreDraft();
+    initializeFormationPicker();
+    document.querySelectorAll('[data-phone-picker]').forEach((picker) => {
+        const restoredCountry = phoneCountryEntries.find((entry) =>
+            entry.countryCode === picker.querySelector('[data-phone-country]').value
+        );
+        if (restoredCountry) {
+            const dialInput = picker.querySelector('[data-phone-country-dial]');
+            const storedDraft = sessionStorage.getItem(draftKey);
+            const draft = storedDraft ? JSON.parse(storedDraft) : {};
+            if (!Object.prototype.hasOwnProperty.call(draft, dialInput.name)) {
+                dialInput.value = restoredCountry.dialCode;
+            }
+            syncPhoneCountryDisplay(picker, restoredCountry);
+        }
+    });
+    initializeRegistrationPhoneFields();
+
+    resumeButton.addEventListener('click', () => {
+        resumePaymentMethods.hidden = !resumePaymentMethods.hidden;
+        resumeButton.setAttribute('aria-expanded', String(!resumePaymentMethods.hidden));
+    });
+
+    [downloadPendingPdfButton, document.getElementById('downloadPdfButton')].forEach((button) => {
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            downloadRegistrationPdf(button);
+        });
+    });
+
+    resumePaymentMethods.addEventListener('click', async (event) => {
+        const methodButton = event.target.closest('[data-payment-method]');
+        if (!methodButton) return;
+        const reference = resumeButton.dataset.reference;
+        if (!reference) return;
+        const paymentMethod = methodButton.dataset.paymentMethod;
+        const currentMethod = resumePaymentMethods.dataset.paymentMethod;
+        const currentPaymentUrl = resumePaymentMethods.dataset.paymentUrl;
+        if (paymentMethod === currentMethod && currentPaymentUrl) {
+            window.location.assign(currentPaymentUrl);
+            return;
+        }
+        resumePaymentMethods.querySelectorAll('button').forEach((button) => {
+            button.disabled = true;
+        });
+        resumeMessage.textContent = 'Préparation du paiement avec ' +
+            (paymentMethod === 'natcash' ? 'NatCash' : 'MonCash') + '...';
+        try {
+            const data = await requestJson(
+                `${apiBase}/api/registrations/${encodeURIComponent(reference)}/retry-payment`,
+                {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ paymentMethod })
+                }
+            );
+            setPendingPayment(data.reference, data.paymentUrl, data.paymentMethod);
+            window.location.assign(data.paymentUrl);
+        } catch (error) {
+            resumeMessage.textContent = error.message;
+            resumePaymentMethods.querySelectorAll('button').forEach((button) => {
+                button.disabled = false;
+            });
+        }
+    });
+
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        validateRegistrationPhoneInput(document.getElementById('phone'), false, true);
+        validateRegistrationPhoneInput(document.getElementById('secondaryPhone'), true, true);
+        if (!form.reportValidity()) return;
+        saveDraft();
+        submitButton.disabled = true;
+        setMessage('Préparation du paiement...');
+
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+        try {
+            if (!formData.get('registrationConsent')) {
+                throw new Error("Vous devez accepter les conditions pour poursuivre l'inscription.");
+            }
+            if (!payload.email || !payload.formation) {
+                throw new Error('L’adresse e-mail et la formation sont obligatoires.');
+            }
+            payload.phone = document.getElementById('phone').dataset.e164Number;
+            payload.secondaryPhone = document.getElementById('secondaryPhone').dataset.e164Number;
+            payload.emergencyPhone = internationalPhoneValue('emergencyPhone', 'emergencyPhoneCountryDial');
+            delete payload.phoneCountryDial;
+            delete payload.secondaryPhoneCountryDial;
+            delete payload.emergencyPhoneCountry;
+            delete payload.emergencyPhoneCountryDial;
+            payload.fullName = `${payload.lastName || ''} ${payload.firstName || ''}`.trim();
+            const data = await requestJson(`${apiBase}/api/registrations/payment`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            setPendingPayment(data.reference, data.paymentUrl, payload.paymentMethod || '');
+            window.location.assign(data.paymentUrl);
+        } catch (error) {
+            setMessage(error.message, 'error');
+            submitButton.disabled = false;
+        }
+    });
+
+    document.getElementById('printButton').addEventListener('click', () => window.print());
+
+    const returnReference = new URLSearchParams(window.location.search).get('reference');
+    if (returnReference) {
+        let savedPayment = {};
+        try {
+            savedPayment = JSON.parse(sessionStorage.getItem(pendingKey) || '{}');
+        } catch (error) {
+            console.error('Impossible de restaurer le paiement de reprise:', error);
+        }
+        if (savedPayment.reference !== returnReference) savedPayment = {};
+        setPendingPayment(
+            returnReference,
+            savedPayment.paymentUrl || '',
+            savedPayment.paymentMethod || ''
+        );
+        showPendingPayment(
+            savedPayment.paymentUrl || '',
+            returnReference,
+            true,
+            savedPayment.paymentMethod || ''
+        );
+        pollPayment(returnReference).catch((error) => {
+            showFormAgain(error.message);
+        });
+    } else {
+        const savedPayment = sessionStorage.getItem(pendingKey);
+        if (savedPayment) {
+            try {
+                const payment = JSON.parse(savedPayment);
+                if (payment.reference) {
+                    showPendingPayment(payment.paymentUrl || '', payment.reference, true, payment.paymentMethod || '');
+                    pollPayment(payment.reference).catch((error) => {
+                        resumeMessage.textContent = error.message;
+                    });
+                }
+            } catch (error) {
+                sessionStorage.removeItem(pendingKey);
+                console.error('Impossible de restaurer le paiement en attente:', error);
+            }
+        }
+    }
+</script>
     <script defer src="/global-loading.js?v=20261222"></script>
 </body>
 </html>
