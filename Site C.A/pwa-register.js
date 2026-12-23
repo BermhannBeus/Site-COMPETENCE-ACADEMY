@@ -1,24 +1,18 @@
 (() => {
   'use strict';
 
-  const CONNECTION_CHECK_TIMEOUT_MS = 10000;
-  const CONNECTION_CHECK_INTERVAL_MS = 20000;
-  const CONNECTION_RETRY_INTERVAL_MS = 5000;
-  const SLOW_DELAY_MS = 120000;
-  const OFFLINE_CONFIRMATION_DELAY_MS = 3000;
-  const VISIBILITY_GRACE_PERIOD_MS = 5000;
+  const CONNECTION_CHECK_TIMEOUT_MS = 5000;
+  const CONNECTION_CHECK_INTERVAL_MS = 30000;
+  const CONNECTION_RETRY_INTERVAL_MS = 3000;
   const DIALOG_DISMISS_SUPPRESSION_MS = 5 * 60 * 1000;
 
   let connectionDialog;
   let connectionCheckRunning = false;
   let connectionCheckTimer = 0;
-  let offlineCheckTimer = 0;
   let retryRequested = false;
   let suppressDialogUntil = 0;
-  let offlineStartedAt = 0;
-  let badConnectionStartedAt = 0;
-  let visibilityGraceUntil = 0;
-  let visibilityChangeCount = 0;
+  let consecutiveNetworkFailures = 0;
+  let firstNetworkFailureAt = 0;
   let pageLoaded = document.readyState === 'complete';
 
   function scheduleConnectionCheck(delay) {
@@ -30,25 +24,6 @@
 
   function checkConnectionImmediately() {
     scheduleConnectionCheck(0);
-  }
-
-  function canRunConnectionCheck() {
-    return pageLoaded
-      && document.visibilityState === 'visible'
-      && Date.now() >= visibilityGraceUntil;
-  }
-
-  function scheduleOfflineCheck() {
-    if (!offlineStartedAt) return;
-    window.clearTimeout(offlineCheckTimer);
-    if (!pageLoaded || document.visibilityState !== 'visible') return;
-    const delay = Math.max(
-      offlineStartedAt + OFFLINE_CONFIRMATION_DELAY_MS,
-      visibilityGraceUntil
-    ) - Date.now();
-    offlineCheckTimer = window.setTimeout(() => {
-      void checkConnection();
-    }, Math.max(0, delay));
   }
 
   function getConnectionDialog() {
@@ -132,16 +107,14 @@
   }
 
   async function testConnection() {
-    const startedAt = performance.now();
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), CONNECTION_CHECK_TIMEOUT_MS);
     try {
-      const response = await fetch(`/ping.txt?t=${Date.now()}`, {
+      await fetch(`/ping.txt?t=${Date.now()}`, {
         cache: 'no-store',
         signal: controller.signal
       });
-      const body = await response.text();
-      return response.ok && body.trim() === 'ok';
+      return true;
     } catch (error) {
       return false;
     } finally {
@@ -149,115 +122,83 @@
     }
   }
 
-  async function testConnectionWithRetry() {
-    if (await testConnection()) return true;
-    await new Promise(resolve => window.setTimeout(resolve, 1000));
-    return testConnection();
-  }
-
   async function checkConnection() {
-    if (connectionCheckRunning) {
+    if (connectionCheckRunning || !pageLoaded || document.visibilityState !== 'visible') {
       resetRetryButton();
       return;
     }
-    if (!canRunConnectionCheck()) {
+    if (navigator.onLine === false) {
+      showConnectionInterruptedDialog('Pas de connexion', true);
       resetRetryButton();
-      if (offlineStartedAt) scheduleOfflineCheck();
-      else if (pageLoaded && document.visibilityState === 'visible') {
-        scheduleConnectionCheck(Math.max(0, visibilityGraceUntil - Date.now()));
-      }
-      return;
-    }
-    if (!offlineStartedAt && !navigator.onLine) {
-      offlineStartedAt = Date.now();
-      scheduleOfflineCheck();
       return;
     }
 
-    const outageStartedAt = offlineStartedAt;
-    const visibilityChangeCountAtStart = visibilityChangeCount;
-    if (outageStartedAt
-      && Date.now() - outageStartedAt < OFFLINE_CONFIRMATION_DELAY_MS) {
-      scheduleOfflineCheck();
-      return;
-    }
-
-    const connectionTestStartedAt = Date.now();
     connectionCheckRunning = true;
-    let healthy;
+    let networkAvailable;
     try {
-      healthy = await testConnectionWithRetry();
+      networkAvailable = await testConnection();
     } finally {
       connectionCheckRunning = false;
       resetRetryButton();
     }
 
-    if (!healthy
-      && (visibilityChangeCount !== visibilityChangeCountAtStart || !canRunConnectionCheck())) {
-      if (offlineStartedAt) scheduleOfflineCheck();
-      else if (document.visibilityState === 'visible') {
-        scheduleConnectionCheck(Math.max(0, visibilityGraceUntil - Date.now()));
-      }
+    if (document.visibilityState !== 'visible') return;
+    if (navigator.onLine === false) {
+      showConnectionInterruptedDialog('Pas de connexion', true);
       return;
     }
 
-    if (healthy) {
-      offlineStartedAt = 0;
-      badConnectionStartedAt = 0;
-      window.clearTimeout(offlineCheckTimer);
+    if (networkAvailable) {
+      consecutiveNetworkFailures = 0;
+      firstNetworkFailureAt = 0;
       closeConnectionDialogImmediately();
     } else {
-      if (offlineStartedAt !== outageStartedAt) {
-        if (offlineStartedAt) scheduleOfflineCheck();
-        else scheduleConnectionCheck(0);
-        return;
-      }
-      if (!badConnectionStartedAt) {
-        badConnectionStartedAt = outageStartedAt || connectionTestStartedAt;
-      }
-      const badDuration = Date.now() - badConnectionStartedAt;
-      if (badDuration >= SLOW_DELAY_MS) {
-        const title = outageStartedAt ? 'Pas de connexion' : 'Connexion faible';
-        showConnectionInterruptedDialog(title, Boolean(outageStartedAt));
+      consecutiveNetworkFailures += 1;
+      if (consecutiveNetworkFailures === 1) {
+        firstNetworkFailureAt = Date.now();
+        scheduleConnectionCheck(CONNECTION_RETRY_INTERVAL_MS);
+      } else if (Date.now() - firstNetworkFailureAt >= CONNECTION_RETRY_INTERVAL_MS) {
+        showConnectionInterruptedDialog();
+      } else {
+        scheduleConnectionCheck(CONNECTION_RETRY_INTERVAL_MS - (Date.now() - firstNetworkFailureAt));
       }
     }
-    scheduleConnectionCheck(badConnectionStartedAt
-      ? CONNECTION_RETRY_INTERVAL_MS
-      : CONNECTION_CHECK_INTERVAL_MS);
+    if (consecutiveNetworkFailures !== 1) {
+      scheduleConnectionCheck(CONNECTION_CHECK_INTERVAL_MS);
+    }
   }
 
   window.addEventListener('offline', () => {
-    offlineStartedAt = Date.now();
     window.clearTimeout(connectionCheckTimer);
-    scheduleOfflineCheck();
-  });
-  window.addEventListener('online', () => {
-    offlineStartedAt = 0;
-    window.clearTimeout(offlineCheckTimer);
+    if (navigator.onLine === false) {
+      showConnectionInterruptedDialog('Pas de connexion', true);
+      return;
+    }
     checkConnectionImmediately();
   });
-  const networkConnection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
-  networkConnection?.addEventListener('change', checkConnectionImmediately);
+  window.addEventListener('online', () => {
+    consecutiveNetworkFailures = 0;
+    firstNetworkFailureAt = 0;
+    window.clearTimeout(connectionCheckTimer);
+    closeConnectionDialogImmediately();
+    checkConnectionImmediately();
+  });
   document.addEventListener('visibilitychange', () => {
-    visibilityChangeCount += 1;
     if (document.visibilityState === 'visible') {
-      visibilityGraceUntil = Date.now() + VISIBILITY_GRACE_PERIOD_MS;
-      if (offlineStartedAt) scheduleOfflineCheck();
-      else scheduleConnectionCheck(VISIBILITY_GRACE_PERIOD_MS);
+      if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
+      else checkConnectionImmediately();
     } else {
       window.clearTimeout(connectionCheckTimer);
-      window.clearTimeout(offlineCheckTimer);
     }
   });
   window.addEventListener('load', () => {
     pageLoaded = true;
-    if (!navigator.onLine && !offlineStartedAt) offlineStartedAt = Date.now();
-    if (offlineStartedAt) scheduleOfflineCheck();
+    if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
     else checkConnectionImmediately();
   }, { once: true });
-  if (!navigator.onLine) offlineStartedAt = Date.now();
+  if (!navigator.onLine) showConnectionInterruptedDialog('Pas de connexion', true);
   if (pageLoaded) {
-    if (offlineStartedAt) scheduleOfflineCheck();
+    if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
     else checkConnectionImmediately();
   }
 
