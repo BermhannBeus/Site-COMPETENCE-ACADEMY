@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" class="ca-global-loading-active">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -38,10 +38,17 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
+    <link rel="stylesheet" href="/global-loading.css?v=20261223">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
 <body>
+    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Chargement en cours</span>
+    </div>
 <main class="registration-page">
     <div class="registration-shell">
         <a class="registration-back" href="index.html" aria-label="Retourner à la page d'accueil">
@@ -1273,5 +1280,6 @@
         }
     }
 </script>
+    <script defer src="/global-loading.js?v=20261223"></script>
 </body>
 </html>
