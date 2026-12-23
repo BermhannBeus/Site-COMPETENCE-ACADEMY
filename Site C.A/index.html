@@ -76,8 +76,11 @@
     <script>
         window.caSplashStartedAt = performance.now();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261222-splash-load">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="style.css?v=20261223-perf1">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
     <style>
         .courses-section .course-card a[data-course-syllabus] {
             display: flex;
@@ -141,6 +144,22 @@
             .courses-section .course-card a[data-course-syllabus],
             .courses-section .course-card a[data-course-syllabus] > span[aria-hidden="true"] {
                 transition: none;
+            }
+        }
+
+        #splash-screen {
+            animation: ca-home-splash-expire 2000ms linear forwards;
+        }
+
+        @keyframes ca-home-splash-expire {
+            0%, 88.5% {
+                opacity: 1;
+                visibility: visible;
+            }
+            100% {
+                opacity: 0;
+                visibility: hidden;
+                pointer-events: none;
             }
         }
     </style>
@@ -368,6 +387,13 @@
 
             if (slides.length === 0) return;
 
+            const loadSlideImage = (slide) => {
+                const image = slide.querySelector('.slide-img[data-src]');
+                if (!image) return;
+                image.src = image.dataset.src;
+                image.removeAttribute('data-src');
+            };
+
             // Fonksyon pou reset epi anime ti liy lan
             const resetProgressBar = () => {
                 progressLine.style.transition = 'none';
@@ -398,7 +424,9 @@
                 currentSlideIndex = (currentSlideIndex + 1) % slides.length;
 
                 // 3. Aktive nouvo foto a
-                slides[currentSlideIndex].classList.add('active');
+                const nextSlideElement = slides[currentSlideIndex];
+                loadSlideImage(nextSlideElement);
+                nextSlideElement.classList.add('active');
 
                 // 4. Rekòmanse kontè liy lan
                 resetProgressBar();
@@ -423,10 +451,10 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
-    <script defer src="/splash-pwa.js?v=20261222-splash-load"></script>
-    <script defer src="/pwa-register.js"></script>
+    <script defer src="/splash-pwa.js?v=20261223-perf1"></script>
+    <script defer src="/pwa-register.js?v=20261223-perf1"></script>
     <script>window.__caGlobalLoadingTrackingOnly = true;</script>
-    <script defer src="/global-loading.js?v=20261222"></script>
+    <script defer src="/global-loading.js?v=20261223-perf1"></script>
 </head>
 
 <body>
@@ -434,18 +462,36 @@
         aria-label="Chargement de la page">
         <div class="splash-content">
             <div class="splash-card">
-                <img src="./ico/apple-touch-icon.png?v=5" alt="" aria-hidden="true" class="splash-logo">
+                <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" decoding="async" alt="" aria-hidden="true"
+                    class="splash-logo" style="width: 180%; height: 180%; max-width: none; max-height: none;">
             </div>
             <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
             <div class="splash-loader-bar">
                 <div class="splash-loader-progress"></div>
             </div>
         </div>
+        <script id="ca-home-splash-watchdog">
+            (() => {
+                const splash = document.getElementById('splash-screen');
+                if (!splash) return;
+                const startedAt = Number(window.caSplashStartedAt) || performance.now();
+                const deadline = startedAt + 2000;
+                const fadeDuration = 230;
+                const fadeDelay = Math.max(0, deadline - performance.now() - fadeDuration);
+                window.setTimeout(() => {
+                    splash.style.pointerEvents = 'none';
+                    splash.classList.add('hide');
+                    window.setTimeout(() => {
+                        splash.hidden = true;
+                    }, Math.max(0, deadline - performance.now()));
+                }, fadeDelay);
+            })();
+        </script>
     </div>
 
     <nav class="navbar" aria-label="Navigation du site">
         <div class="logo">
-            <img src="Logo.png" alt="Logo Competence Academy">
+            <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" decoding="async" alt="Logo Competence Academy">
         </div>
 
         <ul class="nav-links" id="nav-links" tabindex="0" aria-label="Navigation principale">
@@ -477,8 +523,9 @@
         <div class="hero-slider" id="heroSlider">
 
             <div class="slide active">
-                <img src="Slider/IMG_5856.jpg" alt="Étudiants de Competence Academy en formation"
-                    class="slide-img slide-featured-img">
+                <img src="Slider/IMG_5856.perf.jpg?v=20261223-perf1" alt="Étudiants de Competence Academy en formation"
+                    class="slide-img slide-featured-img" width="1920" height="1019" decoding="async"
+                    fetchpriority="high">
                 <div class="slide-info">
                     <h2>Formations Pratiques & Professionnelles</h2>
                     <div class="slide-tagline">Apprendre • Pratiquer • Réussir</div>
@@ -493,8 +540,8 @@
             </div>
 
             <div class="slide">
-                <img src="Slider/IMG_9828.jpg" alt="Étudiants en apprentissage des outils informatiques"
-                    class="slide-img">
+                <img data-src="Slider/IMG_9828.perf.jpg?v=20261223-perf1" alt="Étudiants en apprentissage des outils informatiques"
+                        class="slide-img" width="1920" height="1280" decoding="async">
                 <div class="slide-info">
                     <h2>Informatique Bureautique</h2>
                     <div class="slide-tagline">Maîtriser • Organiser • Progresser</div>
@@ -509,8 +556,8 @@
             </div>
 
             <div class="slide">
-                <img src="Slider/IMG_9827.jpg" alt="Formation pratique en photographie professionnelle"
-                    class="slide-img">
+                <img data-src="Slider/IMG_9827.perf.jpg?v=20261223-perf1" alt="Formation pratique en photographie professionnelle"
+                    class="slide-img" width="1920" height="1280" decoding="async">
                 <div class="slide-info">
                     <h2>Photographie Professionnelle</h2>
                     <div class="slide-tagline">Observer • Créer • Capturer</div>
@@ -525,7 +572,8 @@
             </div>
 
             <div class="slide">
-                <img src="Slider/IMG_9729.jpg" alt="Équipe en tournage vidéo et création de contenu" class="slide-img">
+                <img data-src="Slider/IMG_9729.perf.jpg?v=20261223-perf1" alt="Équipe en tournage vidéo et création de contenu" class="slide-img"
+                    width="1920" height="1280" decoding="async">
                 <div class="slide-info">
                     <h2>Vidéographie & Montage Vidéo</h2>
                     <div class="slide-tagline">Filmer • Raconter • Inspirer</div>
@@ -541,8 +589,8 @@
 
 
             <div class="slide">
-                <img src="Slider/IMG_9824.jpg" alt="Création graphique réalisée en formation d'infographie"
-                    class="slide-img">
+                <img data-src="Slider/IMG_9824.perf.jpg?v=20261223-perf1" alt="Création graphique réalisée en formation d'infographie"
+                    class="slide-img" width="1920" height="1280" decoding="async">
                 <div class="slide-info">
                     <h2>Infographie Créative</h2>
                     <div class="slide-tagline">Imaginer • Concevoir • Innover</div>
@@ -557,7 +605,8 @@
             </div>
 
             <div class="slide">
-                <img src="Slider/IMG_9784.jpg" alt="Communauté des étudiants de Competence Academy" class="slide-img">
+                <img data-src="Slider/IMG_9784.perf.jpg?v=20261223-perf1" alt="Communauté des étudiants de Competence Academy" class="slide-img"
+                    width="1920" height="1280" decoding="async">
                 <div class="slide-info">
                     <h2>Rejoignez la Famille COMPETENCE ACADEMY</h2>
                     <div class="slide-tagline">Se former • Grandir • S'épanouir</div>
@@ -584,7 +633,8 @@
     <section class="about-academy" id="a-propos">
         <div class="about-academy-visual">
             <img src="Slider/IMG_9721.jpg"
-                alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy">
+                alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy" width="3747"
+                height="4121" loading="lazy" decoding="async">
             <div class="about-academy-features" aria-label="Nos engagements">
                 <div>
                     <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
@@ -868,7 +918,8 @@
 
             <div class="founder-card">
                 <div class="founder-img-wrapper">
-                    <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis">
+                    <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis" width="1042" height="696"
+                        loading="lazy" decoding="async">
                     <span class="badge-star"><i class="fa-solid fa-star" aria-hidden="true"></i> CEO</span>
                 </div>
                 <div class="founder-info">
@@ -884,7 +935,8 @@
 
             <div class="founder-card">
                 <div class="founder-img-wrapper">
-                    <img src="Founders/PGD.jpg" alt="Bermhann Beus">
+                    <img src="Founders/PGD.jpg" alt="Bermhann Beus" width="694" height="464" loading="lazy"
+                        decoding="async">
                     <span class="badge-star"><i class="fa-solid fa-code" aria-hidden="true"></i> PDG</span>
                 </div>
                 <div class="founder-info">
@@ -900,7 +952,8 @@
 
             <div class="founder-card">
                 <div class="founder-img-wrapper">
-                    <img src="Founders/Pouchy.jpg" alt="Pouchy Charles">
+                    <img src="Founders/Pouchy.jpg" alt="Pouchy Charles" width="1042" height="696" loading="lazy"
+                        decoding="async">
                     <span class="badge-star"><i class="far fa-chart-bar" aria-hidden="true"></i> DIR. GÉNÉRAL</span>
                 </div>
                 <div class="founder-info">
@@ -916,8 +969,9 @@
 
             <div class="founder-card">
                 <div class="founder-img-wrapper">
-                    <img src="Founders/IMG-20260624-WA0028.jpg"
-                        alt="Lova Production, photographe et producteur visuel de Competence Academy">
+                    <img src="Founders/IMG-20260624-WA0028.jpg?v=20261223-perf1"
+                        alt="Lova Production, photographe et producteur visuel de Competence Academy" width="1035"
+                        height="1280" loading="lazy" decoding="async">
                     <span class="badge-star"><i class="fa-solid fa-camera" aria-hidden="true"></i> ASSISTANT</span>
                 </div>
                 <div class="founder-info">
@@ -1135,7 +1189,8 @@
         <div class="site-footer-main">
             <div class="footer-brand">
                 <a class="footer-logo" href="#" aria-label="Competence Academy — accueil">
-                    <img src="Logo.png" alt="Competence Academy">
+                    <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" loading="lazy" decoding="async"
+                        alt="Competence Academy">
                 </a>
                 <p>L'institution de référence pour la formation professionnelle moderne en Haïti, alliant théorie et
                     pratique.</p>
