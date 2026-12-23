@@ -471,10 +471,16 @@
     }
 
     function renderIssuedCertificates() {
-        const certificates = [
+        const certificateMap = new Map([
             ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
             ...quizCertificates
-        ];
+        ].map((certificate) => [
+            certificate.id
+                ? `id:${certificate.id}`
+                : `course:${certificate.courseId}:${certificate.certificateNumber || certificate.validationNo || ''}`,
+            certificate
+        ]));
+        const certificates = [...certificateMap.values()];
         const statusMessage = quizCertificatesError
             ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
             : quizCertificatesLoading && !quizCertificates.length
@@ -484,9 +490,6 @@
             <button class="sd-button sd-secondary" type="button" data-sd-refresh-certificates${quizCertificatesLoading ? ' disabled' : ''}>
                 ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
             </button>
-            ${quizCertificatesError
-                ? `<button class="sd-button sd-secondary" type="button" data-sd-retry-certificates${quizCertificatesLoading ? ' disabled' : ''}>Réessayer</button>`
-                : ''}
             </div>`;
         if (!certificates.length) {
             return `${statusMessage || '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'}${refreshButtons}`;
@@ -592,7 +595,7 @@
         }
         if (state.status === 'error') {
             return `<div class="sd-module-error"><p>${escapeHtml(state.message)}</p>
-                <button class="sd-button sd-secondary" type="button" data-sd-quiz-refresh="${escapeHtml(course.id)}">Réessayer</button>
+                <button class="sd-button sd-secondary" type="button" data-sd-quiz-refresh="${escapeHtml(course.id)}" ${state.status === 'loading' ? 'disabled' : ''}>Actualiser</button>
             </div>`;
         }
         if (!state.modules.length) {
@@ -830,7 +833,7 @@
             return '<p class="sd-empty">Les quiz par module apparaîtront ici pour les formations accessibles.</p>';
         }
         const quizError = quizDashboardError
-            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizDashboardError)}</p><button class="sd-button sd-secondary" type="button" data-sd-retry-quiz-dashboard>Réessayer</button>`
+            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizDashboardError)}</p><button class="sd-button sd-secondary" type="button" data-sd-refresh-quiz-dashboard>Actualiser</button>`
             : '';
         return quizError + accessibleCourses.map((course) => {
             const legacyResult = (quizDashboard?.quizzes || []).find((quiz) => quiz.courseId === course.id)?.result;
@@ -933,7 +936,12 @@
                     studentSessionState = 'expired';
                     quizCertificatesError = 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.';
                 } else {
-                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
+                    const dashboardCertificates = Array.isArray(dashboard?.certificates)
+                        ? dashboard.certificates
+                        : [];
+                    quizCertificatesError = dashboardCertificates.length
+                        ? ''
+                        : quizServiceErrorMessage(certificateError, 'les certificats');
                 }
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
                     url: `${quizApiBase}/student/certificates`,
@@ -1222,7 +1230,7 @@
                 render();
                 panel.insertAdjacentHTML('afterbegin', `<div class="sd-sync-notice" role="status">
                     <span>Vos données récentes restent affichées. La mise à jour a échoué.</span>
-                    <button class="sd-button sd-secondary" type="button" data-sd-retry-dashboard>Réessayer</button>
+                    <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`);
             } else {
                 dashboard = null;
@@ -1238,7 +1246,7 @@
                 render();
                 panel.innerHTML = `<div class="sd-load-state" role="status">
                     <p>${escapeHtml(userFacingError(error))}</p>
-                    <button class="sd-button sd-secondary" type="button" data-sd-retry-dashboard>Réessayer</button>
+                    <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`;
             }
         } finally {
@@ -1389,17 +1397,11 @@
         }
     });
     panel.addEventListener('click', async (event) => {
-        const retryDashboardButton = event.target.closest('[data-sd-retry-dashboard]');
-        if (retryDashboardButton) {
-            retryDashboardButton.disabled = true;
-            retryDashboardButton.textContent = 'Chargement…';
+        const refreshDashboardButton = event.target.closest('[data-sd-refresh-dashboard]');
+        if (refreshDashboardButton) {
+            refreshDashboardButton.disabled = true;
+            refreshDashboardButton.textContent = 'Actualisation…';
             await loadDashboard();
-            return;
-        }
-        const retryCertificatesButton = event.target.closest('[data-sd-retry-certificates]');
-        if (retryCertificatesButton) {
-            retryCertificatesButton.disabled = true;
-            await loadQuizCertificates();
             return;
         }
         const refreshCertificatesButton = event.target.closest('[data-sd-refresh-certificates]');
@@ -1408,9 +1410,10 @@
             await loadQuizCertificates();
             return;
         }
-        const retryQuizDashboardButton = event.target.closest('[data-sd-retry-quiz-dashboard]');
-        if (retryQuizDashboardButton) {
-            retryQuizDashboardButton.disabled = true;
+        const refreshQuizDashboardButton = event.target.closest('[data-sd-refresh-quiz-dashboard]');
+        if (refreshQuizDashboardButton) {
+            refreshQuizDashboardButton.disabled = true;
+            refreshQuizDashboardButton.textContent = 'Actualisation…';
             await loadQuizDashboard();
             return;
         }
