@@ -1,4 +1,4 @@
-const VERSION = 'v21';
+const VERSION = 'v22';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 10000;
 const APP_SHELL = [
@@ -6,6 +6,8 @@ const APP_SHELL = [
   '/index.html',
   '/Login.html',
   '/Login.css',
+  '/global-loading.css',
+  '/global-loading.js',
   '/offline.html',
   '/manifest.webmanifest?v=5',
   '/style.css',
