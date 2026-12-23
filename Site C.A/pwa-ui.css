@@ -278,3 +278,34 @@
     border: none !important;
 }
 
+.ca-page-splash {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483000;
+    display: grid;
+    place-items: center;
+    background: #F0F0FF;
+    transition: opacity 280ms ease;
+}
+
+.ca-page-splash.hide {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.ca-page-splash-ring {
+    display: grid;
+    width: 112px;
+    height: 112px;
+    place-items: center;
+    border: 2px solid rgba(0, 6, 66, 0.42);
+    border-radius: 50%;
+    background: transparent;
+}
+
+.ca-page-splash-ring img {
+    width: 72px;
+    height: 72px;
+    object-fit: contain;
+}
+
