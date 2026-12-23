@@ -6,7 +6,9 @@
     const MIN_VISIBLE_MS = 400;
     const SAFETY_TIMEOUT_MS = 15000;
     const ACTION_WINDOW_MS = 5000;
+    const LONG_ACTION_TIMEOUT_MS = 180000;
     const BACKGROUND_PATH = /(?:^|\/)(?:auth\/heartbeat|heartbeat|presence|live-presence|online(?:-users?)?|poll(?:ing)?)(?:\/|$)|(?:^|\/)socket\.io(?:\/|$)/i;
+    const longActions = new Map();
     let overlay = document.getElementById('caGlobalLoading');
     let showTimer = 0;
     let hideTimer = 0;
@@ -16,14 +18,209 @@
     let navigationPending = false;
     let activeRequests = 0;
     let userActionExpiresAt = 0;
+    let actionSequence = 0;
 
     function clearTimer(timer) {
         if (timer) window.clearTimeout(timer);
         return 0;
     }
 
+    function dispatchActionEvent(name, detail) {
+        window.dispatchEvent(new CustomEvent(name, { detail }));
+    }
+
+    function createTrackedAction(options) {
+        if (!options || typeof options.execute !== 'function') {
+            throw new TypeError('Une action suivie doit fournir une fonction execute.');
+        }
+        const id = options.id || `ca-action-${++actionSequence}`;
+        if (longActions.has(id)) throw new Error(`L’action ${id} est déjà suivie.`);
+
+        let resolveCompletion;
+        let rejectCompletion;
+        const completion = new Promise((resolve, reject) => {
+            resolveCompletion = resolve;
+            rejectCompletion = reject;
+        });
+        const record = {
+            id,
+            label: options.label || 'Cette action',
+            execute: options.execute,
+            retrySafe: options.retrySafe === true,
+            verify: typeof options.verify === 'function' ? options.verify : null,
+            externalSignal: options.signal || null,
+            controller: null,
+            timer: 0,
+            attempt: 0,
+            ignoredAttempts: new Set(),
+            retryPromise: null,
+            timedOut: false,
+            settled: false
+        };
+
+        function settle(outcome, value) {
+            if (record.settled) return;
+            record.settled = true;
+            record.timer = clearTimer(record.timer);
+            longActions.delete(record.id);
+            if (record.externalSignal && record.abortListener) {
+                record.externalSignal.removeEventListener('abort', record.abortListener);
+            }
+            dispatchActionEvent('ca:action-settled', {
+                id: record.id,
+                outcome
+            });
+            if (outcome === 'success') resolveCompletion(value);
+            else rejectCompletion(value);
+        }
+
+        function cancel(reason) {
+            if (record.settled) return false;
+            record.ignoredAttempts.add(record.attempt);
+            record.controller?.abort();
+            const error = reason instanceof Error
+                ? reason
+                : new DOMException('L’action a été annulée.', 'AbortError');
+            settle('cancelled', error);
+            return true;
+        }
+
+        function startAttempt() {
+            if (record.settled) return;
+            record.attempt += 1;
+            const attempt = record.attempt;
+            record.timedOut = false;
+            record.timer = clearTimer(record.timer);
+            record.timer = window.setTimeout(() => {
+                if (record.settled || record.attempt !== attempt) return;
+                record.timedOut = true;
+                dispatchActionEvent('ca:action-timeout', {
+                    id: record.id,
+                    label: record.label,
+                    attempt
+                });
+            }, LONG_ACTION_TIMEOUT_MS);
+            record.controller = new AbortController();
+
+            let result;
+            try {
+                result = record.execute({
+                    signal: record.controller.signal,
+                    attempt,
+                    id: record.id
+                });
+            } catch (error) {
+                settle('error', error);
+                return;
+            }
+
+            Promise.resolve(result).then(
+                (value) => {
+                    if (record.ignoredAttempts.delete(attempt)
+                        || attempt !== record.attempt
+                        || record.settled) return;
+                    settle('success', value);
+                },
+                (error) => {
+                    if (record.ignoredAttempts.delete(attempt) || record.settled) return;
+                    settle('error', error);
+                }
+            );
+        }
+
+        function retry() {
+            if (record.settled) return Promise.resolve(false);
+            if (record.retryPromise) return record.retryPromise;
+            if (!record.timedOut) return Promise.resolve(false);
+
+            record.retryPromise = (async () => {
+                if (!record.retrySafe && !record.verify) {
+                    throw new Error('Impossible de relancer cette écriture sans vérifier son état.');
+                }
+
+                const previousAttempt = record.attempt;
+                if (record.retrySafe) {
+                    record.ignoredAttempts.add(previousAttempt);
+                    record.controller?.abort();
+                } else {
+                    const verification = await record.verify({
+                        id: record.id,
+                        attempt: previousAttempt
+                    });
+                    if (verification && typeof verification.status === 'number'
+                        && typeof verification.clone === 'function') {
+                        record.ignoredAttempts.add(previousAttempt);
+                        record.controller?.abort();
+                        settle('success', verification);
+                        return true;
+                    }
+                    if (verification !== 'retryable') {
+                        throw new Error('L’état de cette écriture n’est pas confirmé; elle n’a pas été relancée.');
+                    }
+                    record.ignoredAttempts.add(previousAttempt);
+                    record.controller?.abort();
+                }
+
+                if (record.externalSignal?.aborted) {
+                    cancel(record.externalSignal.reason);
+                    return false;
+                }
+                record.timer = clearTimer(record.timer);
+                dispatchActionEvent('ca:action-retry-started', { id: record.id });
+                startAttempt();
+                return true;
+            })().catch((error) => {
+                if (!record.settled) {
+                    dispatchActionEvent('ca:action-retry-failed', {
+                        id: record.id,
+                        message: error.message || 'Impossible de relancer cette action en toute sécurité.'
+                    });
+                }
+                throw error;
+            }).finally(() => {
+                record.retryPromise = null;
+            });
+            return record.retryPromise;
+        }
+
+        record.retry = retry;
+        record.cancel = cancel;
+        if (record.externalSignal?.aborted) {
+            cancel(record.externalSignal.reason);
+        } else {
+            if (record.externalSignal) {
+                record.abortListener = () => cancel(record.externalSignal.reason);
+                record.externalSignal.addEventListener('abort', record.abortListener, { once: true });
+            }
+            longActions.set(id, record);
+            dispatchActionEvent('ca:action-started', { id, label: record.label });
+            startAttempt();
+        }
+
+        return {
+            id,
+            promise: completion,
+            retry,
+            cancel
+        };
+    }
+
+    window.caActionTracker = Object.freeze({
+        register: createTrackedAction,
+        arm() {
+            userActionExpiresAt = Date.now() + ACTION_WINDOW_MS;
+        },
+        retry(id) {
+            return longActions.get(id)?.retry() || Promise.resolve(false);
+        },
+        cancel(id, reason) {
+            return longActions.get(id)?.cancel(reason) || false;
+        }
+    });
+
     function pageHasOwnLoadingState() {
-        return document.documentElement.classList.contains('course-loading')
+        return window.__caGlobalLoadingTrackingOnly === true
+            || document.documentElement.classList.contains('course-loading')
             || document.documentElement.classList.contains('auth-pending')
             || Boolean(document.querySelector('[data-ca-loading-owned]'));
     }
@@ -112,7 +309,8 @@
             ? input
             : input && typeof input.url === 'string' ? input.url : '';
         try {
-            return BACKGROUND_PATH.test(new URL(value, window.location.href).pathname);
+            const pathname = new URL(value, window.location.href).pathname;
+            return pathname === '/ping.txt' || BACKGROUND_PATH.test(pathname);
         } catch {
             return true;
         }
@@ -181,13 +379,49 @@
     if (typeof nativeFetch === 'function') {
         window.fetch = function(input, init) {
             if (!shouldTrackRequest(input)) return nativeFetch.call(this, input, init);
-            beginRequest();
+
+            const fetchContext = this;
+            const actionInit = { ...init };
+            const explicitlyRetrySafe = actionInit.caActionRetrySafe === true;
+            const verify = actionInit.caActionVerify;
+            const label = actionInit.caActionLabel || 'Cette action';
+            delete actionInit.caActionRetrySafe;
+            delete actionInit.caActionVerify;
+            delete actionInit.caActionLabel;
+
+            let request;
             try {
-                return Promise.resolve(nativeFetch.call(this, input, init)).finally(finishRequest);
+                request = new Request(input, actionInit);
             } catch (error) {
-                finishRequest();
-                throw error;
+                return nativeFetch.call(fetchContext, input, actionInit);
             }
+
+            const retrySafe = explicitlyRetrySafe
+                || ['GET', 'HEAD'].includes(request.method.toUpperCase());
+            const action = createTrackedAction({
+                label,
+                retrySafe,
+                verify,
+                signal: request.signal,
+                execute: ({ signal }) => {
+                    beginRequest();
+                    let requestAttempt;
+                    try {
+                        requestAttempt = request.clone();
+                    } catch (error) {
+                        finishRequest();
+                        throw error;
+                    }
+                    try {
+                        return Promise.resolve(nativeFetch.call(fetchContext, requestAttempt, { signal }))
+                            .finally(finishRequest);
+                    } catch (error) {
+                        finishRequest();
+                        throw error;
+                    }
+                }
+            });
+            return action.promise;
         };
     }
 
@@ -234,5 +468,10 @@
 
     window.addEventListener('pageshow', event => {
         if (event.persisted) forceHide();
+    });
+    window.addEventListener('pagehide', () => {
+        [...longActions.values()].forEach((action) => {
+            action.cancel(new DOMException('La page a été quittée.', 'AbortError'));
+        });
     });
 })();
