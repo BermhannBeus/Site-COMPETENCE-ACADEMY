@@ -1,4 +1,4 @@
-const VERSION = 'v20';
+const VERSION = 'v21';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 10000;
 const APP_SHELL = [
