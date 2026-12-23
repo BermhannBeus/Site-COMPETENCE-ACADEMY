@@ -153,13 +153,27 @@ const FRONTEND_URLS = String(process.env.FRONTEND_URLS || process.env.FRONTEND_U
     .map((url) => url.trim().replace(/\/$/, ''))
     .filter(Boolean);
 
-const developmentOrigins = [
-    'http://localhost',
-    'http://localhost:5000',
-    'http://127.0.0.1',
-    'http://127.0.0.1:5000'
-];
 const isDevelopmentHostname = (hostname) => /^(localhost|127(?:\.\d{1,3}){3}|\[?::1\]?)$/i.test(hostname);
+const developmentOrigins = process.env.NODE_ENV === 'production'
+    ? []
+    : String(process.env.DEV_CORS_ORIGINS || '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+        .map((origin) => {
+            let parsedOrigin;
+            try {
+                parsedOrigin = new URL(origin);
+            } catch (error) {
+                throw new Error('DEV_CORS_ORIGINS must contain exact local development origins.');
+            }
+            if (!['http:', 'https:'].includes(parsedOrigin.protocol)
+                || !isDevelopmentHostname(parsedOrigin.hostname)
+                || parsedOrigin.origin !== origin) {
+                throw new Error('DEV_CORS_ORIGINS must contain exact local development origins.');
+            }
+            return parsedOrigin.origin;
+        });
 const canonicalFrontendOrigins = [
     'https://app.competenceacademyht.com',
     'https://competenceacademyht.com',
@@ -181,16 +195,7 @@ const allowedOrigins = process.env.NODE_ENV === 'production'
     ? productionOrigins
     : [...new Set([...productionOrigins, ...developmentOrigins])];
 const isAllowedOrigin = (origin) => {
-    if (!origin || allowedOrigins.includes(origin)) return true;
-    if (process.env.NODE_ENV === 'production') return false;
-    try {
-        const parsedOrigin = new URL(origin);
-        return ['http:', 'https:'].includes(parsedOrigin.protocol)
-            && parsedOrigin.origin === origin
-            && isDevelopmentHostname(parsedOrigin.hostname);
-    } catch (error) {
-        return false;
-    }
+    return !origin || allowedOrigins.includes(origin);
 };
 
 io.use(async (socket, next) => {
@@ -7266,4 +7271,3 @@ startServer().catch((error) => {
     console.error('Server startup failed:', error.message);
     process.exit(1);
 });
-
