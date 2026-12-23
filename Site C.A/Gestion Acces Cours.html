@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="ca-global-loading-active">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -334,10 +334,17 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
+    <link rel="stylesheet" href="/global-loading.css?v=20261223">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
 <body>
+    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Chargement en cours</span>
+    </div>
     <div id="adminApp" class="admin-app is-unauthenticated">
         <aside id="adminSidebar" class="admin-sidebar" aria-label="Navigation principale">
             <div class="sidebar-brand">
@@ -5053,5 +5060,6 @@
             if (!opened) restoreAdminSession();
         });
     </script>
+    <script defer src="/global-loading.js?v=20261223"></script>
 </body>
 </html>
