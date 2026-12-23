@@ -52,15 +52,18 @@
     let quizDashboardError = '';
     let quizCertificates = [];
     let quizCertificatesError = '';
+    let quizCertificatesState = 'idle';
     let quizCertificatesLoading = false;
     let quizCertificatesRequestId = 0;
     let quizCertificatesPromise = null;
+    let quizCertificatesToken = '';
     let studentSessionState = 'unknown';
     let lastStudentSessionToken = '';
     let studentModuleProgress = new Map();
     let moduleQuizAttempts = new Map();
     let moduleQuizStartRequests = new Set();
     let moduleProgressRequestId = 0;
+    const moduleProgressRequests = new Map();
     let upcomingLiveSession = null;
     let liveSessionLoadState = 'idle';
     let liveSessionRequestId = 0;
@@ -499,8 +502,19 @@
     }
 
     function renderIssuedCertificates() {
+        const statusMessage = quizCertificatesState === 'idle' || quizCertificatesState === 'loading'
+            ? '<p class="sd-empty sd-status" role="status">Chargement des certificats Quiz…</p>'
+            : quizCertificatesState === 'error'
+                ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
+                : '';
+        const refreshButtons = `<div class="sd-certificate-actions">
+            <button class="sd-button sd-secondary" type="button" data-sd-refresh-certificates${quizCertificatesLoading ? ' disabled' : ''}>
+                ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
+            </button>
+            </div>`;
         const certificateMap = new Map([
-            ...(Array.isArray(dashboard?.certificates) ? dashboard.certificates : []),
+            ...((Array.isArray(dashboard?.certificates) ? dashboard.certificates : [])
+                .map((certificate) => ({ ...certificate, source: certificate.source || 'dashboard' }))),
             ...quizCertificates
         ].map((certificate) => [
             certificate.id
@@ -509,18 +523,8 @@
             certificate
         ]));
         const certificates = [...certificateMap.values()];
-        const statusMessage = quizCertificatesError
-            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
-            : quizCertificatesLoading
-                ? '<p class="sd-empty sd-status" role="status">Chargement des certificats…</p>'
-                : '';
-        const refreshButtons = `<div class="sd-certificate-actions">
-            <button class="sd-button sd-secondary" type="button" data-sd-refresh-certificates${quizCertificatesLoading ? ' disabled' : ''}>
-                ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
-            </button>
-            </div>`;
         if (!certificates.length) {
-            const emptyMessage = !quizCertificatesLoading && !quizCertificatesError
+            const emptyMessage = quizCertificatesState === 'empty'
                 ? '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'
                 : '';
             return `${statusMessage}${emptyMessage}${refreshButtons}`;
@@ -924,8 +928,14 @@
         if (dashboard && activeTab === 'quizzes') render();
     }
 
-    async function loadQuizCertificates() {
+    async function loadQuizCertificates(force = false) {
         const identity = getStudentIdentity();
+        if (identity.authenticated && quizCertificatesToken !== identity.token) {
+            quizCertificatesToken = identity.token;
+            quizCertificates = [];
+            quizCertificatesError = '';
+            quizCertificatesState = 'idle';
+        }
         if (!identity.authenticated) {
             quizCertificatesRequestId += 1;
             quizCertificatesPromise = null;
@@ -933,15 +943,18 @@
             quizCertificatesError = identity.state === 'expired'
                 ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.'
                 : 'Connectez-vous pour charger les certificats.';
+            quizCertificatesState = 'error';
             quizCertificatesLoading = false;
             if (dashboard && activeTab === 'issued-certificates') render();
             return;
         }
         if (quizCertificatesPromise) return quizCertificatesPromise;
+        if (!force && quizCertificatesState !== 'idle') return;
 
         const requestId = ++quizCertificatesRequestId;
         quizCertificatesLoading = true;
         quizCertificatesError = '';
+        quizCertificatesState = 'loading';
         if (dashboard && activeTab === 'issued-certificates') render();
 
         const request = (async () => {
@@ -959,6 +972,7 @@
                     ...certificate,
                     source: 'quiz'
                 }));
+                quizCertificatesState = quizCertificates.length ? 'data' : 'empty';
                 studentSessionState = 'authenticated';
             } catch (certificateError) {
                 if (requestId !== quizCertificatesRequestId
@@ -969,6 +983,7 @@
                 } else {
                     quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
                 }
+                quizCertificatesState = 'error';
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
                     url: `${quizApiBase}/student/certificates`,
                     method: 'GET',
@@ -1016,9 +1031,8 @@
         }
     }
 
-    async function loadStudentModuleProgress() {
+    async function loadStudentModuleProgress(forceCourseId = '') {
         if (!dashboard) return;
-        const requestId = ++moduleProgressRequestId;
         const authorized = courseAccessIds();
         const accessibleCourses = courses.filter((course) => authorized.has(course.id));
         const identity = getStudentIdentity();
@@ -1036,16 +1050,25 @@
             render();
             return;
         }
-        studentModuleProgress = new Map(accessibleCourses.map((course) => [
-            course.id,
-            { status: 'loading', modules: [] }
-        ]));
+        const coursesToLoad = accessibleCourses.filter((course) => {
+            if (forceCourseId) return course.id === forceCourseId;
+            const state = studentModuleProgress.get(course.id);
+            return !state || state.status === 'ready' || state.status === 'idle';
+        });
+        if (!coursesToLoad.length) return;
+        const requestIds = new Map();
+        for (const course of coursesToLoad) {
+            const requestId = ++moduleProgressRequestId;
+            requestIds.set(course.id, requestId);
+            moduleProgressRequests.set(course.id, requestId);
+            studentModuleProgress.set(course.id, { status: 'loading', modules: [] });
+        }
         render();
 
-        await Promise.all(accessibleCourses.map(async (course) => {
+        await Promise.all(coursesToLoad.map(async (course) => {
             try {
                 const data = await quizApiRequest(`/quiz/modules?formation=${encodeURIComponent(course.quiz)}`);
-                if (requestId !== moduleProgressRequestId) return;
+                if (moduleProgressRequests.get(course.id) !== requestIds.get(course.id)) return;
                 if (!Array.isArray(data.modules)) {
                     throw new Error('La progression reçue du serveur est invalide.');
                 }
@@ -1054,7 +1077,7 @@
                     modules: data.modules
                 });
             } catch (error) {
-                if (requestId !== moduleProgressRequestId) return;
+                if (moduleProgressRequests.get(course.id) !== requestIds.get(course.id)) return;
                 studentModuleProgress.set(course.id, {
                     status: 'error',
                     modules: [],
@@ -1062,10 +1085,9 @@
                 });
             }
         }));
-        if (requestId !== moduleProgressRequestId) return;
         render();
 
-        const resumableModules = accessibleCourses.flatMap((course) => {
+        const resumableModules = coursesToLoad.flatMap((course) => {
             const state = studentModuleProgress.get(course.id);
             return (state?.modules || [])
                 .filter((module) => module.hasActiveAttempt && module.quizRequired && module.status === 'quiz_a_passer')
@@ -1097,7 +1119,7 @@
             });
             if (data.quizAvailable === false) {
                 setStatus('Veuillez actualiser la page pour réessayer.', true);
-                await loadStudentModuleProgress();
+                await loadStudentModuleProgress(courseId);
                 return;
             }
             if (typeof data.quizId !== 'string'
@@ -1126,7 +1148,7 @@
         } catch (error) {
             setStatus(userFacingError(error, 'Le quiz ne peut pas être chargé pour le moment.'), true);
             if (resumeAutomatically && error.status === 410) {
-                await loadStudentModuleProgress();
+                await loadStudentModuleProgress(courseId);
                 return;
             }
             if (dashboard) render();
@@ -1185,7 +1207,7 @@
                     console.warn('La tentative expirée ne peut pas être retirée du stockage temporaire.', storageError);
                 }
                 setStatus('Cette tentative a expiré. Rechargez la progression pour commencer une nouvelle tentative.', true);
-                await loadStudentModuleProgress();
+                await loadStudentModuleProgress(courseId);
                 return;
             }
             setStatus(userFacingError(error, 'Vos réponses n’ont pas pu être envoyées. Réessayez sans quitter cette tentative.'), true);
@@ -1264,12 +1286,15 @@
                 if (error?.status === 401) sessionUser = null;
                 renderSessionIdentity();
                 moduleProgressRequestId += 1;
+                moduleProgressRequests.clear();
                 studentModuleProgress = new Map();
                 quizDashboard = null;
                 quizCertificates = [];
+                quizCertificatesState = 'idle';
                 quizCertificatesRequestId += 1;
                 quizCertificatesPromise = null;
                 quizCertificatesLoading = false;
+                quizCertificatesToken = '';
                 render();
                 panel.innerHTML = `<div class="sd-load-state" role="status">
                     <p>${escapeHtml(userFacingError(error))}</p>
@@ -1433,8 +1458,7 @@
         }
         const refreshCertificatesButton = event.target.closest('[data-sd-refresh-certificates]');
         if (refreshCertificatesButton) {
-            refreshCertificatesButton.disabled = true;
-            await loadQuizCertificates();
+            await loadQuizCertificates(true);
             return;
         }
         const refreshQuizDashboardButton = event.target.closest('[data-sd-refresh-quiz-dashboard]');
@@ -1487,7 +1511,7 @@
         }
         const quizRefreshButton = event.target.closest('[data-sd-quiz-refresh]');
         if (quizRefreshButton) {
-            await loadStudentModuleProgress();
+            await loadStudentModuleProgress(quizRefreshButton.dataset.sdQuizRefresh);
             return;
         }
         const liveButton = event.target.closest('[data-sd-join-live]');
