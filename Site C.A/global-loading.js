@@ -238,7 +238,7 @@
         ring.setAttribute('aria-hidden', 'true');
         const logo = document.createElement('img');
         logo.className = 'ca-global-loading-logo';
-        logo.src = '/Logo.png';
+        logo.src = '/ico/icon-192.png?v=5';
         logo.alt = '';
         ring.appendChild(logo);
         const label = document.createElement('span');
