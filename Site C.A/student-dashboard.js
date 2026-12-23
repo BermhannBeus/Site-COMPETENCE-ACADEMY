@@ -48,6 +48,8 @@
     let dashboard = null;
     let sessionUser = window.__CA_CONFIG__?.verifiedStudent || null;
     let dashboardLoading = false;
+    let dashboardLoadError = null;
+    let dashboardLoadErrorToken = '';
     let quizDashboard = null;
     let quizDashboardError = '';
     let quizCertificates = [];
@@ -420,6 +422,13 @@
         return message;
     }
 
+    function dashboardErrorMessage(error) {
+        const detail = typeof error?.message === 'string' && error.message.trim()
+            ? error.message.trim()
+            : 'La requête du tableau de bord a échoué.';
+        return Number.isInteger(error?.status) ? `${detail} (HTTP ${error.status})` : detail;
+    }
+
     function courseAccessIds() {
         return new Set((dashboard?.courses || []).map((course) => course.id));
     }
@@ -512,9 +521,11 @@
                 ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
             </button>
             </div>`;
+        const dashboardCertificates = (Array.isArray(dashboard?.certificates) ? dashboard.certificates : [])
+            .filter((certificate) => certificate?.id && certificate?.certificateNumber)
+            .map((certificate) => ({ ...certificate, source: 'dashboard' }));
         const certificateMap = new Map([
-            ...((Array.isArray(dashboard?.certificates) ? dashboard.certificates : [])
-                .map((certificate) => ({ ...certificate, source: certificate.source || 'dashboard' }))),
+            ...dashboardCertificates,
             ...quizCertificates
         ].map((certificate) => [
             certificate.id
@@ -968,10 +979,12 @@
                 if (!Array.isArray(certificateData.certificates)) {
                     throw new Error('La réponse de certificats est invalide.');
                 }
-                quizCertificates = certificateData.certificates.map((certificate) => ({
-                    ...certificate,
-                    source: 'quiz'
-                }));
+                quizCertificates = certificateData.certificates
+                    .filter((certificate) => certificate?.status === 'issued'
+                        && ['admin', 'automatic'].includes(certificate.issuedBy)
+                        && certificate.id
+                        && certificate.validationNo)
+                    .map((certificate) => ({ ...certificate, source: 'quiz' }));
                 quizCertificatesState = quizCertificates.length ? 'data' : 'empty';
                 studentSessionState = 'authenticated';
             } catch (certificateError) {
@@ -1231,7 +1244,9 @@
         if (dashboard) render();
     }
 
-    async function loadDashboard() {
+    async function loadDashboard(force = false) {
+        const identityToken = getStudentIdentity().token;
+        if (dashboardLoadError?.status === 404 && dashboardLoadErrorToken === identityToken && !force) return;
         if (dashboardLoading) return;
         dashboardLoading = true;
         setStatus(dashboard ? 'Mise à jour de vos données…' : 'Chargement de votre espace…');
@@ -1262,6 +1277,8 @@
                 }
             }
             if (requestError) throw requestError;
+            dashboardLoadError = null;
+            dashboardLoadErrorToken = '';
             studentSessionState = 'authenticated';
             render();
             setStatus('');
@@ -1270,15 +1287,15 @@
             void loadQuizCertificates();
             loadStudentModuleProgress();
         } catch (error) {
+            dashboardLoadError = error;
+            dashboardLoadErrorToken = getStudentIdentity().token;
             if (error?.status === 401) studentSessionState = 'expired';
             setStatus('');
-            const keepCachedDashboard = dashboard
-                && (error?.status >= 500 || !Number.isInteger(error?.status))
-                && error?.status !== 401;
+            const keepCachedDashboard = dashboard && error?.status !== 401;
             if (keepCachedDashboard) {
                 render();
                 panel.insertAdjacentHTML('afterbegin', `<div class="sd-sync-notice" role="status">
-                    <span>Vos données récentes restent affichées. La mise à jour a échoué.</span>
+                    <span>${escapeHtml(dashboardErrorMessage(error))} Vos données récentes restent affichées.</span>
                     <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`);
             } else {
@@ -1297,7 +1314,7 @@
                 quizCertificatesToken = '';
                 render();
                 panel.innerHTML = `<div class="sd-load-state" role="status">
-                    <p>${escapeHtml(userFacingError(error))}</p>
+                    <p>${escapeHtml(dashboardErrorMessage(error))}</p>
                     <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`;
             }
@@ -1365,7 +1382,7 @@
                     accessCode: new FormData(form).get('accessCode')
                 })
             });
-            await loadDashboard();
+            await loadDashboard(true);
             setStatus('Accès confirmé par le serveur.');
         } catch (error) {
             setStatus(userFacingError(error), true);
@@ -1453,7 +1470,7 @@
         if (refreshDashboardButton) {
             refreshDashboardButton.disabled = true;
             refreshDashboardButton.textContent = 'Actualisation…';
-            await loadDashboard();
+            await loadDashboard(true);
             return;
         }
         const refreshCertificatesButton = event.target.closest('[data-sd-refresh-certificates]');
