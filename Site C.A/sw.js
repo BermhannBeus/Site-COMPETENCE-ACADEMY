@@ -1,20 +1,20 @@
-const VERSION = 'v29';
+const VERSION = 'v30';
 const CACHE_NAME = `competence-academy-${VERSION}`;
 const NETWORK_TIMEOUT_MS = 10000;
 const APP_SHELL = [
   '/',
   '/index.html',
   '/Login.html',
-  '/Login.css',
-  '/global-loading.css',
-  '/global-loading.js',
+  '/Login.css?v=8',
+  '/global-loading.css?v=20261223-perf1',
+  '/global-loading.js?v=20261223-perf1',
   '/offline.html',
   '/manifest.webmanifest?v=5',
-  '/style.css',
+  '/style.css?v=20261223-perf1',
   '/pwa-ui.css?v=6',
-  '/splash-pwa.js',
-  '/pwa-register.js',
-  '/Logo.png',
+  '/splash-pwa.js?v=20261223-perf1',
+  '/pwa-register.js?v=20261223-perf1',
+  '/Logo.png?v=20261223-perf1',
   '/ico/favicon-16x16.png?v=5',
   '/ico/favicon-32x32.png?v=5',
   '/ico/favicon-48x48.png?v=5',
@@ -120,9 +120,17 @@ async function networkFirstNavigation(request) {
   }
 }
 
-async function fetchAndCache(request) {
+function isVersionedStaticAsset(requestUrl) {
+  return Boolean(requestUrl.searchParams.get('v')?.trim());
+}
+
+async function cacheFirstVersionedAsset(request) {
+  const cachedResponse = await caches.match(request);
+  if (cachedResponse && cachedResponse.status === 200) return cachedResponse;
+
   const response = await fetchWithTimeout(request);
-  if (canCache(response, new URL(request.url))) {
+  const requestUrl = new URL(request.url);
+  if (isVersionedStaticAsset(requestUrl) && canCache(response, requestUrl)) {
     const cache = await caches.open(CACHE_NAME);
     await cache.put(request, response.clone());
   }
@@ -179,15 +187,16 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  const update = fetchAndCache(request).catch(async () => {
-    const cachedResponse = await caches.match(request);
-    if (cachedResponse && cachedResponse.status === 200) return cachedResponse;
-    return new Response('', { status: 504, statusText: 'Gateway Timeout' });
-  });
-  event.waitUntil(update.then(() => undefined));
+  if (!isVersionedStaticAsset(requestUrl)) {
+    event.respondWith(networkOnly(request));
+    return;
+  }
+
   event.respondWith(
-    caches.match(request).then(cachedResponse => (
-      cachedResponse && cachedResponse.status === 200 ? cachedResponse : update
-    ))
+    cacheFirstVersionedAsset(request).catch(async () => {
+      const cachedResponse = await caches.match(request);
+      if (cachedResponse && cachedResponse.status === 200) return cachedResponse;
+      return new Response('', { status: 504, statusText: 'Gateway Timeout' });
+    })
   );
 });
