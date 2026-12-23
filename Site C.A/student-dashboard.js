@@ -53,7 +53,6 @@
     let quizDashboard = null;
     let quizDashboardError = '';
     let quizCertificates = [];
-    let quizCertificatesError = '';
     let quizCertificatesState = 'idle';
     let quizCertificatesLoading = false;
     let quizCertificatesRequestId = 0;
@@ -511,11 +510,6 @@
     }
 
     function renderIssuedCertificates() {
-        const statusMessage = quizCertificatesState === 'idle' || quizCertificatesState === 'loading'
-            ? '<p class="sd-empty sd-status" role="status">Chargement des certificats Quiz…</p>'
-            : quizCertificatesState === 'error'
-                ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizCertificatesError)}</p>`
-                : '';
         const refreshButtons = `<div class="sd-certificate-actions">
             <button class="sd-button sd-secondary" type="button" data-sd-refresh-certificates${quizCertificatesLoading ? ' disabled' : ''}>
                 ${quizCertificatesLoading ? 'Actualisation…' : 'Actualiser'}
@@ -534,11 +528,13 @@
             certificate
         ]));
         const certificates = [...certificateMap.values()];
+        const statusMessage = certificates.length
+            ? ''
+            : quizCertificatesState === 'idle' || quizCertificatesState === 'loading'
+                ? '<p class="sd-empty sd-status" role="status">Chargement des certificats…</p>'
+                : '<p class="sd-empty sd-status sd-error" role="status">Certificats momentanément indisponibles.</p>';
         if (!certificates.length) {
-            const emptyMessage = quizCertificatesState === 'empty'
-                ? '<p class="sd-empty">Aucun certificat n’a encore été délivré à votre compte.</p>'
-                : '';
-            return `${statusMessage}${emptyMessage}${refreshButtons}`;
+            return `${statusMessage}${refreshButtons}`;
         }
         const courseNames = new Map(courses.map((course) => [course.id, course.name]));
         return certificates.map((certificate) => {
@@ -944,16 +940,12 @@
         if (identity.authenticated && quizCertificatesToken !== identity.token) {
             quizCertificatesToken = identity.token;
             quizCertificates = [];
-            quizCertificatesError = '';
             quizCertificatesState = 'idle';
         }
         if (!identity.authenticated) {
             quizCertificatesRequestId += 1;
             quizCertificatesPromise = null;
             quizCertificates = [];
-            quizCertificatesError = identity.state === 'expired'
-                ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos certificats.'
-                : 'Connectez-vous pour charger les certificats.';
             quizCertificatesState = 'error';
             quizCertificatesLoading = false;
             if (dashboard && activeTab === 'issued-certificates') render();
@@ -964,7 +956,6 @@
 
         const requestId = ++quizCertificatesRequestId;
         quizCertificatesLoading = true;
-        quizCertificatesError = '';
         quizCertificatesState = 'loading';
         if (dashboard && activeTab === 'issued-certificates') render();
 
@@ -992,11 +983,6 @@
                     || getStudentIdentity().token !== identity.token) return;
                 if (certificateError?.status === 401) {
                     studentSessionState = 'expired';
-                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
-                } else if (certificateError?.status === 404) {
-                    quizCertificatesError = 'Certificats momentanément indisponibles.';
-                } else {
-                    quizCertificatesError = quizServiceErrorMessage(certificateError, 'les certificats');
                 }
                 quizCertificatesState = 'error';
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
