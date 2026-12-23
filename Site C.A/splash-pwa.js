@@ -1,7 +1,26 @@
 (() => {
   'use strict';
 
-  const splash = document.getElementById('splash-screen');
+  function ensureSharedSplash() {
+    if (window.location.pathname.toLowerCase().replace(/\/+$/, '') === '/'
+      || window.location.pathname.toLowerCase().replace(/\/+$/, '') === '/index.html') {
+      return document.getElementById('splash-screen');
+    }
+    let sharedSplash = document.getElementById('splash-screen');
+    if (!sharedSplash) {
+      sharedSplash = document.createElement('div');
+      sharedSplash.id = 'splash-screen';
+      sharedSplash.className = 'ca-page-splash';
+      sharedSplash.setAttribute('role', 'status');
+      sharedSplash.setAttribute('aria-live', 'polite');
+      sharedSplash.setAttribute('aria-label', 'Chargement de la page');
+      sharedSplash.innerHTML = '<span class="ca-page-splash-ring"><img src="/Logo.png" alt="" aria-hidden="true"></span>';
+      document.body.insertBefore(sharedSplash, document.body.firstChild);
+    }
+    return sharedSplash;
+  }
+
+  const splash = ensureSharedSplash();
   const startedAt = Number.isFinite(window.caSplashStartedAt) ? window.caSplashStartedAt : performance.now();
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const debugEnabled = new URLSearchParams(window.location.search).get('pwa-debug') === '1';
