@@ -76,6 +76,8 @@ const PASSWORD_RESET_CODE_TTL_MS = 15 * 60 * 1000;
 const ADMIN_BLOCKED_ACCOUNT_MESSAGE = "Votre compte est bloqué, demandez de l'assistance à l'accueil.";
 const SESSION_TOKEN_LIFETIME_MS = 60 * 60 * 1000;
 const STUDENT_REFRESH_LIFETIME_MS = 15 * 24 * 60 * 60 * 1000;
+const ACTIVE_SESSION_IDLE_MS = 5 * 60 * 1000;
+const ACTIVE_SESSION_IDLE_MARGIN_MS = 30 * 1000;
 const STUDENT_PRESENCE_RETENTION_DAYS = 180;
 
 const getCaptchaConfig = () => {
@@ -468,7 +470,7 @@ const sendAuthenticatedSession = async (res, user) => {
         $set: {
             isLoggedIn: true,
             activeSessionId: sessionId,
-            activeSessionExpiresAt: new Date(now.getTime() + STUDENT_REFRESH_LIFETIME_MS),
+            activeSessionExpiresAt: new Date(now.getTime() + ACTIVE_SESSION_IDLE_MS + ACTIVE_SESSION_IDLE_MARGIN_MS),
             activeSessionTokenExpiresAt: tokenExpiresAt,
             last_seen: now,
             failedLoginAttempts: 0,
@@ -6946,7 +6948,10 @@ app.post('/api/auth/heartbeat', express.urlencoded({ extended: false, limit: '4k
             activeSessionId: req.user.sessionId,
             activeSessionExpiresAt: { $gt: now }
         }, {
-            $set: { last_seen: now }
+            $set: {
+                last_seen: now,
+                activeSessionExpiresAt: new Date(now.getTime() + ACTIVE_SESSION_IDLE_MS + ACTIVE_SESSION_IDLE_MARGIN_MS)
+            }
         }, { new: true }).select('_id');
         if (!user) return res.status(401).json({ success: false, message: 'Session expirée ou invalide.' });
         await recordStudentPresence(user._id, now);
@@ -6975,9 +6980,10 @@ app.post('/api/auth/refresh', async (req, res) => {
             .select('email tokenVersion activeSessionId activeSessionExpiresAt isBlockedByAdmin');
         if (!user || user.isBlockedByAdmin
             || decoded.tokenVersion !== user.tokenVersion
-            || decoded.sessionId !== user.activeSessionId
-            || !user.activeSessionExpiresAt
-            || user.activeSessionExpiresAt <= now) {
+            || (user.activeSessionId
+                && user.activeSessionId !== decoded.sessionId
+                && user.activeSessionExpiresAt
+                && user.activeSessionExpiresAt > now)) {
             clearAuthCookies(res);
             return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
         }
@@ -6996,14 +7002,21 @@ app.post('/api/auth/refresh', async (req, res) => {
             return res.status(401).json({ success: false, message: 'Session de renouvellement invalide.' });
         }
         const accessExpiresAt = new Date(now.getTime() + SESSION_TOKEN_LIFETIME_MS);
-        const sessionExpiresAt = new Date(now.getTime() + STUDENT_REFRESH_LIFETIME_MS);
+        const sessionExpiresAt = new Date(now.getTime() + ACTIVE_SESSION_IDLE_MS + ACTIVE_SESSION_IDLE_MARGIN_MS);
         const updatedUser = await User.findOneAndUpdate({
             _id: user._id,
             tokenVersion: decoded.tokenVersion,
-            activeSessionId: decoded.sessionId,
-            activeSessionExpiresAt: { $gt: now }
+            $or: [
+                { activeSessionId: decoded.sessionId },
+                { activeSessionId: { $in: [null, ''] } },
+                { activeSessionExpiresAt: { $lte: now } },
+                { activeSessionExpiresAt: null },
+                { activeSessionExpiresAt: { $exists: false } }
+            ]
         }, {
             $set: {
+                isLoggedIn: true,
+                activeSessionId: decoded.sessionId,
                 activeSessionExpiresAt: sessionExpiresAt,
                 activeSessionTokenExpiresAt: accessExpiresAt,
                 last_seen: now
