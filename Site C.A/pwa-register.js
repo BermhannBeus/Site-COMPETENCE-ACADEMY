@@ -4,16 +4,17 @@
   const CONNECTION_CHECK_TIMEOUT_MS = 5000;
   const CONNECTION_CHECK_INTERVAL_MS = 30000;
   const CONNECTION_RETRY_INTERVAL_MS = 3000;
-  const DIALOG_DISMISS_SUPPRESSION_MS = 5 * 60 * 1000;
 
-  let connectionDialog;
   let connectionCheckRunning = false;
   let connectionCheckTimer = 0;
-  let retryRequested = false;
-  let suppressDialogUntil = 0;
   let consecutiveNetworkFailures = 0;
   let firstNetworkFailureAt = 0;
   let pageLoaded = document.readyState === 'complete';
+  let actionDialog;
+  let activeActionId = '';
+  const timedOutActionIds = new Set();
+  const dismissedActionIds = new Set();
+  const queuedActionIds = [];
 
   function scheduleConnectionCheck(delay) {
     window.clearTimeout(connectionCheckTimer);
@@ -26,15 +27,21 @@
     scheduleConnectionCheck(0);
   }
 
-  function getConnectionDialog() {
-    if (connectionDialog) return connectionDialog;
+  function publishConnectionStatus(available) {
+    window.dispatchEvent(new CustomEvent('ca:connection-check-result', {
+      detail: { available }
+    }));
+  }
 
-    connectionDialog = document.createElement('dialog');
-    connectionDialog.className = 'ca-connection-dialog';
-    connectionDialog.setAttribute('aria-modal', 'true');
-    connectionDialog.setAttribute('aria-labelledby', 'caConnectionTitle');
-    connectionDialog.setAttribute('aria-describedby', 'caConnectionMessage');
-    connectionDialog.innerHTML = `
+  function getActionDialog() {
+    if (actionDialog) return actionDialog;
+
+    actionDialog = document.createElement('dialog');
+    actionDialog.className = 'ca-connection-dialog';
+    actionDialog.setAttribute('aria-modal', 'true');
+    actionDialog.setAttribute('aria-labelledby', 'caConnectionTitle');
+    actionDialog.setAttribute('aria-describedby', 'caConnectionMessage');
+    actionDialog.innerHTML = `
       <div class="ca-connection-dialog-inner">
         <button class="ca-connection-close" type="button" data-ca-connection-close aria-label="Fermer">×</button>
         <span class="ca-connection-icon" aria-hidden="true">
@@ -44,67 +51,126 @@
           </svg>
         </span>
         <h2 id="caConnectionTitle">Connexion faible</h2>
-        <p id="caConnectionMessage">Vérifiez votre internet.</p>
+        <p id="caConnectionMessage">Cette action prend plus de temps que prévu.</p>
         <button class="ca-connection-retry" type="button" data-ca-connection-retry>Réessayer</button>
       </div>
     `;
-    connectionDialog.addEventListener('click', (event) => {
-      if (event.target === connectionDialog) dismissConnectionDialog();
+    actionDialog.addEventListener('click', (event) => {
+      if (event.target === actionDialog) dismissActionDialog();
     });
-    connectionDialog.addEventListener('keydown', (event) => {
+    actionDialog.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        dismissConnectionDialog();
+        dismissActionDialog();
       }
     });
-    connectionDialog.addEventListener('close', () => {
-      scheduleConnectionCheck(CONNECTION_CHECK_INTERVAL_MS);
+    actionDialog.querySelector('[data-ca-connection-close]').addEventListener('click', () => {
+      dismissActionDialog();
     });
-    connectionDialog.querySelector('[data-ca-connection-close]').addEventListener('click', () => {
-      dismissConnectionDialog();
-    });
-    connectionDialog.querySelector('[data-ca-connection-retry]').addEventListener('click', async (event) => {
+    actionDialog.querySelector('[data-ca-connection-retry]').addEventListener('click', async (event) => {
       const button = event.currentTarget;
-      retryRequested = true;
+      const actionId = activeActionId;
       button.disabled = true;
       button.textContent = 'Vérification...';
-      await checkConnection();
+      try {
+        if (!window.caActionTracker) throw new Error('Le suivi de cette action est indisponible.');
+        const retried = await window.caActionTracker.retry(actionId);
+        if (!retried && activeActionId === actionId && actionDialog?.open) {
+          throw new Error('Cette action n’est plus en cours.');
+        }
+      } catch (error) {
+        const message = actionDialog.querySelector('#caConnectionMessage');
+        if (message) message.textContent = error.message || 'Impossible de relancer cette action en toute sécurité.';
+        button.disabled = false;
+        button.textContent = 'Réessayer';
+      }
     });
-    document.body.appendChild(connectionDialog);
-    return connectionDialog;
+    document.body.appendChild(actionDialog);
+    return actionDialog;
   }
 
-  function dismissConnectionDialog() {
-    suppressDialogUntil = Date.now() + DIALOG_DISMISS_SUPPRESSION_MS;
-    if (connectionDialog?.open) connectionDialog.close();
-  }
-
-  function showConnectionInterruptedDialog(title = 'Connexion faible', isConfirmedOffline = false) {
-    if (!isConfirmedOffline && Date.now() < suppressDialogUntil) return;
-    const dialog = getConnectionDialog();
-    dialog.querySelector('#caConnectionTitle').textContent = title;
-    if (!dialog.open) {
-      dialog.showModal();
+  function showNextTimedOutAction() {
+    if (activeActionId || !queuedActionIds.length) return;
+    while (queuedActionIds.length) {
+      const id = queuedActionIds.shift();
+      if (dismissedActionIds.has(id) || !timedOutActionIds.has(id)) continue;
+      activeActionId = id;
+      const dialog = getActionDialog();
+      dialog.querySelector('#caConnectionTitle').textContent = 'Connexion faible';
+      dialog.querySelector('#caConnectionMessage').textContent = 'Cette action prend plus de temps que prévu.';
+      const retryButton = dialog.querySelector('[data-ca-connection-retry]');
+      retryButton.disabled = false;
+      retryButton.textContent = 'Réessayer';
+      if (!dialog.open) dialog.showModal();
+      retryButton.focus({ preventScroll: true });
+      return;
     }
-    dialog.querySelector('[data-ca-connection-retry]').focus({ preventScroll: true });
   }
 
-  function closeConnectionDialogImmediately() {
-    if (!connectionDialog?.open) return;
-    connectionDialog.style.animation = 'none';
-    connectionDialog.close();
-    window.requestAnimationFrame(() => connectionDialog.style.removeProperty('animation'));
+  function closeActionDialog() {
+    if (!actionDialog?.open) return;
+    activeActionId = '';
+    actionDialog.style.animation = 'none';
+    actionDialog.close();
+    window.requestAnimationFrame(() => actionDialog.style.removeProperty('animation'));
   }
 
-  function resetRetryButton() {
-    if (!retryRequested) return;
-    retryRequested = false;
-    const retryButton = connectionDialog?.querySelector('[data-ca-connection-retry]');
+  function dismissActionDialog() {
+    if (activeActionId) dismissedActionIds.add(activeActionId);
+    closeActionDialog();
+    showNextTimedOutAction();
+  }
+
+  function onActionTimeout(event) {
+    const id = event.detail?.id;
+    if (!id) return;
+    timedOutActionIds.add(id);
+    dismissedActionIds.delete(id);
+    if (activeActionId === id) {
+      const message = actionDialog?.querySelector('#caConnectionMessage');
+      const retryButton = actionDialog?.querySelector('[data-ca-connection-retry]');
+      if (message) message.textContent = 'Cette action prend plus de temps que prévu.';
+      if (retryButton) {
+        retryButton.disabled = false;
+        retryButton.textContent = 'Réessayer';
+      }
+      return;
+    }
+    if (!queuedActionIds.includes(id)) queuedActionIds.push(id);
+    showNextTimedOutAction();
+  }
+
+  function onActionSettled(event) {
+    const id = event.detail?.id;
+    if (!id) return;
+    timedOutActionIds.delete(id);
+    dismissedActionIds.delete(id);
+    const queueIndex = queuedActionIds.indexOf(id);
+    if (queueIndex >= 0) queuedActionIds.splice(queueIndex, 1);
+    if (activeActionId === id) closeActionDialog();
+    showNextTimedOutAction();
+  }
+
+  window.addEventListener('ca:action-timeout', onActionTimeout);
+  window.addEventListener('ca:action-settled', onActionSettled);
+  window.addEventListener('ca:action-retry-started', (event) => {
+    if (event.detail?.id !== activeActionId) return;
+    const retryButton = actionDialog?.querySelector('[data-ca-connection-retry]');
+    if (retryButton) {
+      retryButton.disabled = true;
+      retryButton.textContent = 'En cours...';
+    }
+  });
+  window.addEventListener('ca:action-retry-failed', (event) => {
+    if (event.detail?.id !== activeActionId) return;
+    const message = actionDialog?.querySelector('#caConnectionMessage');
+    const retryButton = actionDialog?.querySelector('[data-ca-connection-retry]');
+    if (message) message.textContent = event.detail.message || 'Impossible de relancer cette action en toute sécurité.';
     if (retryButton) {
       retryButton.disabled = false;
       retryButton.textContent = 'Réessayer';
     }
-  }
+  });
 
   async function testConnection() {
     const controller = new AbortController();
@@ -123,13 +189,9 @@
   }
 
   async function checkConnection() {
-    if (connectionCheckRunning || !pageLoaded || document.visibilityState !== 'visible') {
-      resetRetryButton();
-      return;
-    }
+    if (connectionCheckRunning || !pageLoaded || document.visibilityState !== 'visible') return;
     if (navigator.onLine === false) {
-      showConnectionInterruptedDialog('Pas de connexion', true);
-      resetRetryButton();
+      publishConnectionStatus(false);
       return;
     }
 
@@ -139,26 +201,25 @@
       networkAvailable = await testConnection();
     } finally {
       connectionCheckRunning = false;
-      resetRetryButton();
     }
 
     if (document.visibilityState !== 'visible') return;
     if (navigator.onLine === false) {
-      showConnectionInterruptedDialog('Pas de connexion', true);
+      publishConnectionStatus(false);
       return;
     }
 
+    publishConnectionStatus(networkAvailable);
     if (networkAvailable) {
       consecutiveNetworkFailures = 0;
       firstNetworkFailureAt = 0;
-      closeConnectionDialogImmediately();
     } else {
       consecutiveNetworkFailures += 1;
       if (consecutiveNetworkFailures === 1) {
         firstNetworkFailureAt = Date.now();
         scheduleConnectionCheck(CONNECTION_RETRY_INTERVAL_MS);
       } else if (Date.now() - firstNetworkFailureAt >= CONNECTION_RETRY_INTERVAL_MS) {
-        showConnectionInterruptedDialog();
+        scheduleConnectionCheck(CONNECTION_CHECK_INTERVAL_MS);
       } else {
         scheduleConnectionCheck(CONNECTION_RETRY_INTERVAL_MS - (Date.now() - firstNetworkFailureAt));
       }
@@ -170,22 +231,18 @@
 
   window.addEventListener('offline', () => {
     window.clearTimeout(connectionCheckTimer);
-    if (navigator.onLine === false) {
-      showConnectionInterruptedDialog('Pas de connexion', true);
-      return;
-    }
     checkConnectionImmediately();
   });
   window.addEventListener('online', () => {
     consecutiveNetworkFailures = 0;
     firstNetworkFailureAt = 0;
     window.clearTimeout(connectionCheckTimer);
-    closeConnectionDialogImmediately();
     checkConnectionImmediately();
   });
+  window.addEventListener('ca:request-connection-check', checkConnectionImmediately);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
-      if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
+      if (navigator.onLine === false) publishConnectionStatus(false);
       else checkConnectionImmediately();
     } else {
       window.clearTimeout(connectionCheckTimer);
@@ -193,12 +250,12 @@
   });
   window.addEventListener('load', () => {
     pageLoaded = true;
-    if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
+    if (navigator.onLine === false) publishConnectionStatus(false);
     else checkConnectionImmediately();
   }, { once: true });
-  if (!navigator.onLine) showConnectionInterruptedDialog('Pas de connexion', true);
+  if (!navigator.onLine) publishConnectionStatus(false);
   if (pageLoaded) {
-    if (navigator.onLine === false) showConnectionInterruptedDialog('Pas de connexion', true);
+    if (navigator.onLine === false) publishConnectionStatus(false);
     else checkConnectionImmediately();
   }
 
