@@ -1,21 +1,17 @@
-#caGlobalLoading,
-#coursePreloader {
+#caGlobalLoading {
     position: fixed;
     inset: 0;
+    z-index: 2147483647;
+    display: grid;
     width: 100vw;
     width: 100dvw;
     height: 100vh;
     height: 100dvh;
-    z-index: 2147483647;
-    display: grid;
     place-items: center;
     overflow: hidden;
     box-sizing: border-box;
     background: #F0F0FF;
     color: #00033f;
-}
-
-#caGlobalLoading {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
@@ -30,29 +26,19 @@ html.ca-global-loading-active body {
     overflow: hidden;
 }
 
-#caGlobalLoading.is-visible {
-    opacity: 1;
-    visibility: visible;
-    pointer-events: auto;
-}
-
-#coursePreloader {
-    font-family: "Plus Jakarta Sans", system-ui, sans-serif;
-}
-
 .ca-global-loading-ring {
     position: relative;
     display: block;
-    width: clamp(56px, 9vmin, 84px);
-    height: clamp(56px, 9vmin, 84px);
-    aspect-ratio: 1 / 1;
+    width: clamp(44px, 6vmin, 56px);
+    height: clamp(44px, 6vmin, 56px);
+    aspect-ratio: 1;
 }
 
 .ca-global-loading-ring::before {
     position: absolute;
     inset: 0;
     box-sizing: border-box;
-    border: clamp(2px, .35vmin, 3px) solid rgba(0, 3, 63, .18);
+    border: 2.5px solid rgba(0, 3, 63, .12);
     border-top-color: #00033f;
     border-radius: 50%;
     animation: ca-global-loading-spin .8s linear infinite;
@@ -65,12 +51,11 @@ html.ca-global-loading-active body {
     left: 50%;
     z-index: 1;
     display: block;
-    width: 166.667%;
-    height: 166.667%;
+    width: 60%;
+    height: 60%;
     max-width: none;
     max-height: none;
     object-fit: contain;
-    mix-blend-mode: multiply;
     transform: translate(-50%, -50%);
 }
 
@@ -93,6 +78,6 @@ html.ca-global-loading-active body {
 
 @media (prefers-reduced-motion: reduce) {
     .ca-global-loading-ring::before {
-        animation: none;
+        animation-duration: 2.4s;
     }
 }
