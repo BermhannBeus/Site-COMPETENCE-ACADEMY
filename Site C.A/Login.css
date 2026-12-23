@@ -1988,6 +1988,133 @@ body,
     }
 }
 
+@media (max-width: 768px) {
+    body {
+        min-height: 100dvh;
+        height: auto;
+        align-items: flex-start;
+        padding:
+            max(12px, env(safe-area-inset-top, 12px))
+            max(12px, env(safe-area-inset-right, 12px))
+            max(12px, env(safe-area-inset-bottom, 12px))
+            max(12px, env(safe-area-inset-left, 12px));
+        background: #000641;
+        overflow-y: auto;
+    }
+
+    .auth-wrapper,
+    .auth-wrapper.signup-layout {
+        width: 100%;
+        max-width: 520px;
+        height: auto;
+        max-height: calc(100dvh - 24px);
+        margin: 0 auto;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .auth-container,
+    .auth-wrapper.signup-layout .auth-container {
+        width: 100%;
+        min-height: 0;
+        height: auto;
+        margin: 0;
+        padding: 12px;
+        border-radius: 24px;
+        background: #ffffff;
+    }
+
+    .auth-panel,
+    .auth-wrapper.signup-layout .auth-panel {
+        height: auto;
+        min-height: 0;
+        padding: 18px 10px 12px;
+    }
+
+    .signup-course-options {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px 10px;
+    }
+
+    .signup-course-group .signup-course-option {
+        min-height: 40px;
+        height: 40px;
+        justify-content: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 999px;
+        text-align: center;
+    }
+
+    .signup-course-option > span:not(.signup-course-check) {
+        flex: 0 1 auto;
+    }
+
+    .signup-consent {
+        align-items: flex-start;
+    }
+
+    .signup-consent input {
+        width: 20px;
+        height: 20px;
+        flex-basis: 20px;
+        margin-top: 1px;
+        border: 1px solid #cbd5e1;
+        border-radius: 6px;
+        appearance: none;
+        -webkit-appearance: none;
+        accent-color: #00033f;
+        background: #fff;
+    }
+
+    .signup-consent input:checked {
+        border-color: #00033f;
+        background: #00033f;
+    }
+
+    .signup-captcha-frame,
+    #signupCaptchaWidget,
+    #googleSignupSignInButton {
+        max-width: 400px;
+        margin-inline: auto;
+    }
+
+    #signupCaptchaWidget {
+        min-height: 300px;
+    }
+}
+
+@media (max-width: 319px) {
+    .signup-course-options {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 380px) {
+    .auth-wrapper.signup-layout {
+        width: calc(100vw - 24px);
+        max-width: none;
+    }
+
+    .auth-wrapper.signup-layout .auth-container {
+        width: 100%;
+    }
+
+    .auth-wrapper.signup-layout .auth-container,
+    .auth-wrapper.signup-layout .auth-panel {
+        padding-right: 0;
+        padding-left: 0;
+    }
+
+    .auth-wrapper.signup-layout .auth-container {
+        border-radius: 20px;
+    }
+
+    .signup-grid {
+        padding-inline: 4px;
+    }
+}
+
 .auth-wrapper:has(#loginForm.active),
 .auth-panel:has(#loginForm.active),
 #loginForm.active {
