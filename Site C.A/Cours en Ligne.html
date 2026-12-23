@@ -159,6 +159,59 @@
         );
     }
 
+    const courseExitDialog = document.getElementById('courseExitDialog');
+    let courseExitGuardInstalled = false;
+    let courseExitGuardHandled = false;
+
+    function openCourseExitDialog() {
+        if (!courseExitDialog || courseExitDialog.open) return;
+        courseExitGuardHandled = true;
+        courseExitDialog.showModal();
+    }
+
+    function installCourseExitGuard() {
+        if (courseExitGuardInstalled) return;
+        courseExitGuardInstalled = true;
+        history.pushState({ ...history.state, competenceCourseExitGuard: true }, '', window.location.href);
+        window.addEventListener('popstate', (event) => {
+            if (event.state?.competenceCourseExitGuard) return;
+            history.pushState({ ...history.state, competenceCourseExitGuard: true }, '', window.location.href);
+            openCourseExitDialog();
+        });
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', installCourseExitGuard, { once: true });
+    } else {
+        installCourseExitGuard();
+    }
+
+    document.querySelector('.back-btn')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        openCourseExitDialog();
+    });
+    document.getElementById('courseExitStay')?.addEventListener('click', () => {
+        courseExitGuardHandled = false;
+        courseExitDialog.close();
+    });
+    document.getElementById('courseExitLeave')?.addEventListener('click', () => {
+        courseExitGuardHandled = false;
+        courseExitDialog.close();
+        history.back();
+    });
+    document.getElementById('courseExitLogout')?.addEventListener('click', async () => {
+        try {
+            await fetch(`${window.__CA_CONFIG__.apiBaseUrl}/logout`, {
+                method: 'POST',
+                credentials: 'include'
+            });
+        } finally {
+            clearLocalStudentSession();
+            courseExitDialog.close();
+            window.location.assign('/Login.html');
+        }
+    });
+
     const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
 
     function concealCoursePage() {
@@ -226,21 +279,13 @@
     let pendingEmailCourseAccess = emailAccessCode && emailAccessCourse
         ? { code: emailAccessCode, course: emailAccessCourse }
         : null;
-    const SESSION_HEARTBEAT_INTERVAL_MS = 30 * 1000;
-    const SESSION_ACTIVITY_WINDOW_MS = 10 * 60 * 1000;
-    let lastSessionActivityAt = Date.now();
+    const SESSION_HEARTBEAT_INTERVAL_MS = 60 * 1000;
     let sessionHeartbeatTimer = null;
     let sessionHeartbeatDisabled = false;
     let courseSocket = null;
 
-    ['pointerdown', 'keydown', 'touchstart', 'scroll', 'click'].forEach((eventName) => {
-        window.addEventListener(eventName, () => {
-            lastSessionActivityAt = Date.now();
-        }, { passive: true });
-    });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-            lastSessionActivityAt = Date.now();
             sendSessionHeartbeat();
         }
     });
@@ -248,8 +293,7 @@
     async function sendSessionHeartbeat() {
         if (sessionHeartbeatDisabled
             || window.location.protocol === 'file:'
-            || document.visibilityState !== 'visible'
-            || Date.now() - lastSessionActivityAt > SESSION_ACTIVITY_WINDOW_MS) return;
+            || document.visibilityState !== 'visible') return;
 
         const token = getStudentSessionToken();
         const headers = {};
@@ -263,7 +307,18 @@
             const data = await response.json().catch(() => ({}));
             if (response.ok && courseSocket?.connected) courseSocket.emit('sessionHeartbeat');
             if ([401, 403].includes(response.status)) {
-                if (!handleSingleSessionConflict(data)) await releaseExpiredServerSession();
+                if (handleSingleSessionConflict(data)) return;
+                if (typeof window.caRefreshStudentSession === 'function') {
+                    try {
+                        await window.caRefreshStudentSession(window.__CA_CONFIG__.apiBaseUrl);
+                        if (courseSocket?.connected) courseSocket.emit('sessionHeartbeat');
+                        return;
+                    } catch (refreshError) {
+                        await releaseExpiredServerSession();
+                        return;
+                    }
+                }
+                await releaseExpiredServerSession();
                 return;
             }
             if (!response.ok) {
@@ -940,6 +995,17 @@
         <button id="printPaymentReceipt" class="payment-receipt-print" type="button"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimer le reçu</button>
     </dialog>
     <p id="paymentReturnNotice" class="payment-return-notice" role="status" aria-live="polite" hidden></p>
+    <dialog id="courseExitDialog" class="course-exit-dialog" aria-labelledby="courseExitTitle" aria-describedby="courseExitMessage">
+        <div class="course-exit-dialog-inner">
+            <h2 id="courseExitTitle">Quitter les cours en ligne</h2>
+            <p id="courseExitMessage">Déconnectez-vous avant de quitter la session de cours pour conserver la validation de votre prochaine connexion.</p>
+            <div class="course-exit-actions">
+                <button id="courseExitLogout" class="primary" type="button">Se déconnecter</button>
+                <button id="courseExitStay" class="secondary" type="button">Rester sur le cours</button>
+            </div>
+            <button id="courseExitLeave" class="course-exit-leave" type="button">Quitter quand même</button>
+        </div>
+    </dialog>
 
     <footer class="course-footer">
         <a href="/index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Retour à l'accueil</a>
