@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="fr" class="ca-global-loading-active">
 <head>
     <script>
         window.__deferredInstall = null;
@@ -31,7 +31,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>COMPETENCE ACADEMY | Connexion</title>
-    <link rel="stylesheet" href="Login.css?v=6">
+    <link rel="stylesheet" href="Login.css?v=8">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -42,10 +42,17 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
+    <link rel="stylesheet" href="/global-loading.css?v=20261222">
     <script defer src="/splash-pwa.js"></script>
     <script defer src="/pwa-register.js"></script>
 </head>
 <body>
+    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
+        <span class="ca-global-loading-ring" aria-hidden="true">
+            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
+        </span>
+        <span class="ca-visually-hidden">Chargement en cours</span>
+    </div>
 
     <div class="auth-wrapper">
         <div class="auth-container">
@@ -1668,5 +1675,6 @@
         initializeSignupPhoneField();
         applyEmailCodeLink();
     </script>
+    <script defer src="/global-loading.js?v=20261222"></script>
 </body>
 </html>
