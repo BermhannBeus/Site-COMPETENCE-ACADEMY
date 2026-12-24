@@ -1,3 +1,48 @@
+const HOMEWORK_LATE_GRACE_MINUTES = 15;
+const HOMEWORK_LATE_PENALTY = 15;
+const HOMEWORK_MAX_FILE_BYTES = 20 * 1024 * 1024;
+const HOMEWORK_GRACE_MS = HOMEWORK_LATE_GRACE_MINUTES * 60 * 1000;
+
+const isHomeworkWithinGrace = (deadlineAt, receivedAt) => {
+    const deadlineTime = new Date(deadlineAt).getTime();
+    const receivedTime = new Date(receivedAt).getTime();
+    return Number.isFinite(deadlineTime)
+        && Number.isFinite(receivedTime)
+        && receivedTime <= deadlineTime + HOMEWORK_GRACE_MS;
+};
+const isHomeworkExpired = (deadlineAt, now) => {
+    const deadlineTime = new Date(deadlineAt).getTime();
+    const nowTime = new Date(now).getTime();
+    return Number.isFinite(deadlineTime)
+        && Number.isFinite(nowTime)
+        && nowTime > deadlineTime + HOMEWORK_GRACE_MS;
+};
+const isHomeworkFileSizeValid = (size) => Number.isSafeInteger(size)
+    && size > 0
+    && size <= HOMEWORK_MAX_FILE_BYTES;
+const applyHomeworkPenalty = (baseProgress, penaltyCount) => Math.max(
+    0,
+    Number(baseProgress || 0) - Math.max(0, Number(penaltyCount || 0)) * HOMEWORK_LATE_PENALTY
+);
+const buildHomeworkUploadClaimFilter = (userId, taskId, receivedAt) => ({
+    userId,
+    taskId,
+    status: { $in: ['open', 'refused'] },
+    deadlineAt: { $gte: new Date(new Date(receivedAt).getTime() - HOMEWORK_GRACE_MS) }
+});
+const hasHomeworkCourseAccess = async (accessModel, userId, courseId) => Boolean(
+    await accessModel.exists({ userId, courseId })
+);
+const isHomeworkFileSignatureValid = (extension, header, fileTypes) => {
+    const allowed = fileTypes[extension];
+    if (!allowed || !Buffer.isBuffer(header)) return false;
+    const offset = extension === '.mp4' ? 4 : 0;
+    return allowed.signatures.some((signature) => (
+        header.length >= offset + signature.length
+        && header.subarray(offset, offset + signature.length).equals(signature)
+    ));
+};
+
 if (process.env.NODE_ENV !== 'production') {
     require('dotenv').config();
 }
@@ -901,7 +946,7 @@ app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 const corsOptions = {
     origin: (origin, callback) => callback(null, isAllowedOrigin(origin)),
-    allowedHeaders: ['Authorization', 'Content-Type', 'Range'],
+    allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key', 'Range'],
     exposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length', 'Content-Disposition'],
     credentials: true
 };
@@ -1206,10 +1251,21 @@ const studentAssignmentSchema = new mongoose.Schema({
     fileName: { type: String, required: true, trim: true, maxlength: 120 },
     storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
     mimeType: { type: String, required: true },
-    size: { type: Number, required: true, min: 1, max: 20 * 1024 * 1024 }
+    size: { type: Number, required: true, min: 1, max: 20 * 1024 * 1024 },
+    receivedAt: { type: Date, default: null },
+    idempotencyKey: { type: String, trim: true, maxlength: 100 },
+    sha256: { type: String, default: null, match: /^[a-f0-9]{64}$/i }
 }, { timestamps: true });
 studentAssignmentSchema.index({ userId: 1, courseId: 1, createdAt: -1 });
 studentAssignmentSchema.index({ createdAt: -1 });
+studentAssignmentSchema.index(
+    { userId: 1, idempotencyKey: 1 },
+    {
+        unique: true,
+        name: 'uniq_student_assignment_upload_key',
+        partialFilterExpression: { idempotencyKey: { $type: 'string' } }
+    }
+);
 const courseAccessCodeSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     courseId: { type: String, required: true },
@@ -1320,12 +1376,36 @@ const courseAssignmentSchema = new mongoose.Schema({
     moduleId: { type: mongoose.Schema.Types.ObjectId, ref: 'QuizModule', default: null, index: true },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     instructions: { type: String, required: true, trim: true, maxlength: 2000 },
-    dueAt: { type: Date, required: true, index: true },
+    dueAt: { type: Date, default: null, index: true },
+    durationHours: { type: Number, min: 0.0001, default: null },
     active: { type: Boolean, default: true, index: true },
     createdBy: { type: String, required: true, trim: true, maxlength: 150 }
 }, { timestamps: true });
 courseAssignmentSchema.index({ courseId: 1, moduleId: 1, active: 1, dueAt: 1 });
 const CourseAssignment = mongoose.model('CourseAssignment', courseAssignmentSchema);
+const studentHomeworkWindowSchema = new mongoose.Schema({
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    courseId: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES },
+    taskId: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseAssignment', required: true },
+    status: { type: String, enum: ['open', 'uploading', 'submitted', 'refused'], required: true, default: 'open' },
+    refusalReason: { type: String, enum: ['deadline', 'review_expired', null], default: null },
+    unlockedAt: { type: Date, required: true },
+    deadlineAt: { type: Date, required: true, index: true },
+    uploadStartedAt: { type: Date, default: null },
+    submissionReceivedAt: { type: Date, default: null },
+    studentAssignmentId: { type: mongoose.Schema.Types.ObjectId, ref: 'StudentAssignment', default: null },
+    idempotencyKey: { type: String, default: '', trim: true, maxlength: 100 },
+    sha256: { type: String, default: null, match: /^[a-f0-9]{64}$/i },
+    lateAttemptAt: { type: Date, default: null },
+    lateFileName: { type: String, default: '', trim: true, maxlength: 120 },
+    lateFileSize: { type: Number, default: null, min: 1, max: HOMEWORK_MAX_FILE_BYTES }
+}, { timestamps: true, collection: 'studenthomeworkwindows' });
+studentHomeworkWindowSchema.index(
+    { userId: 1, taskId: 1 },
+    { unique: true, name: 'uniq_student_homework_window' }
+);
+studentHomeworkWindowSchema.index({ status: 1, deadlineAt: 1 });
+const StudentHomeworkWindow = mongoose.model('StudentHomeworkWindow', studentHomeworkWindowSchema);
 const liveSessionSchema = new mongoose.Schema({
     title: { type: String, required: true, trim: true, maxlength: 120 },
     courseIds: {
@@ -1804,6 +1884,73 @@ const getOrCreateCourseProgress = async (userId) => {
     return progress;
 };
 
+const getOrCreateHomeworkWindow = async ({ userId, task, moduleProgress, now = new Date() }) => {
+    const durationHours = Number(task.durationHours);
+    if (!Number.isFinite(durationHours) || durationHours <= 0) return null;
+    const taskCreatedAt = new Date(task.createdAt || now).getTime();
+    const moduleUnlockedAt = new Date(moduleProgress?.unlockedAt || now).getTime();
+    const unlockedAt = new Date(Math.max(
+        Number.isFinite(taskCreatedAt) ? taskCreatedAt : now.getTime(),
+        Number.isFinite(moduleUnlockedAt) ? moduleUnlockedAt : now.getTime()
+    ));
+    const deadlineAt = new Date(unlockedAt.getTime() + durationHours * 60 * 60 * 1000);
+    if (!Number.isFinite(deadlineAt.getTime())) {
+        throw new Error('La durée du devoir produit une échéance invalide.');
+    }
+    try {
+        return await StudentHomeworkWindow.findOneAndUpdate(
+            { userId, taskId: task._id },
+            {
+                $setOnInsert: {
+                    userId,
+                    courseId: task.courseId,
+                    taskId: task._id,
+                    status: 'open',
+                    unlockedAt,
+                    deadlineAt
+                }
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true }
+        );
+    } catch (error) {
+        if (error.code !== 11000) throw error;
+        const existing = await StudentHomeworkWindow.findOne({ userId, taskId: task._id });
+        if (!existing) throw error;
+        return existing;
+    }
+};
+
+const expireStudentHomeworkWindows = async (userId, now = new Date()) => StudentHomeworkWindow.updateMany(
+    {
+        userId,
+        status: 'open',
+        deadlineAt: { $lt: new Date(now.getTime() - HOMEWORK_GRACE_MS) }
+    },
+    { $set: { status: 'refused', refusalReason: 'deadline' } }
+);
+const expireAllHomeworkWindows = async (now = new Date()) => StudentHomeworkWindow.updateMany(
+    {
+        status: 'open',
+        deadlineAt: { $lt: new Date(now.getTime() - HOMEWORK_GRACE_MS) }
+    },
+    { $set: { status: 'refused', refusalReason: 'deadline' } }
+);
+const markExpiredHomeworkAsSatisfied = async (userId, taskIds, statusByTaskId) => {
+    if (!taskIds.length) return;
+    const expired = await StudentHomeworkWindow.find({
+        userId,
+        taskId: { $in: taskIds },
+        status: 'refused',
+        refusalReason: { $in: ['deadline', 'review_expired'] }
+    }).select('taskId').lean();
+    expired.forEach((window) => statusByTaskId.set(String(window.taskId), 'approuve'));
+};
+const hasStudentCourseAccess = (userId, courseId) => hasHomeworkCourseAccess(
+    CourseEnrollmentAccess,
+    userId,
+    courseId
+);
+
 const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) => {
     const modules = await QuizModule.find({ courseId, active: true, key: { $ne: 'unclassified' } })
         .sort({ sortOrder: 1, _id: 1 })
@@ -1814,7 +1961,7 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
             courseId,
             moduleId: { $in: modules.map((module) => module._id) },
             active: true
-        }).select('_id moduleId createdAt').lean()
+        }).select('_id moduleId courseId createdAt durationHours').lean()
         : [];
     const assignmentTaskIds = assignmentTasks.map((task) => task._id);
     const latestSubmissions = assignmentTaskIds.length
@@ -1833,6 +1980,9 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
         String(submission._id),
         submission.status || 'en_attente'
     ]));
+    const synchronizationNow = new Date();
+    await expireStudentHomeworkWindows(userId, synchronizationNow);
+    await markExpiredHomeworkAsSatisfied(userId, assignmentTaskIds, latestStatusByTaskId);
     const assignmentTasksByModuleId = new Map();
     assignmentTasks.forEach((task) => {
         const key = String(task.moduleId);
@@ -1884,11 +2034,37 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
             nextStatus = 'verrouille';
         }
         if (wasPassed) nextStatus = 'reussi';
-        if (nextStatus !== progress.status) {
+        if (nextStatus !== progress.status || (nextStatus !== 'verrouille' && !progress.unlockedAt)) {
             progress.status = nextStatus;
             if (nextStatus !== 'verrouille' && !progress.unlockedAt) progress.unlockedAt = new Date();
             if (nextStatus === 'reussi' && !progress.passedAt) progress.passedAt = new Date();
             await progress.save();
+        }
+
+        const moduleTasks = assignmentTasksByModuleId.get(String(module._id)) || [];
+        if (nextStatus !== 'verrouille') {
+            for (const task of moduleTasks) {
+                if (!Number.isFinite(Number(task.durationHours)) || Number(task.durationHours) <= 0
+                    || !isAssignmentApplicableToStudent(progress, task)) continue;
+                const homeworkWindow = await getOrCreateHomeworkWindow({
+                    userId,
+                    task,
+                    moduleProgress: progress,
+                    now: synchronizationNow
+                });
+                if (homeworkWindow?.status === 'open'
+                    && isHomeworkExpired(homeworkWindow.deadlineAt, synchronizationNow)) {
+                    await StudentHomeworkWindow.updateOne(
+                        { _id: homeworkWindow._id, status: 'open' },
+                        { $set: { status: 'refused', refusalReason: 'deadline' } }
+                    );
+                    homeworkWindow.status = 'refused';
+                    homeworkWindow.refusalReason = 'deadline';
+                }
+                if (homeworkWindow?.status === 'refused' && homeworkWindow.refusalReason === 'deadline') {
+                    latestStatusByTaskId.set(String(task._id), 'approuve');
+                }
+            }
         }
 
         synchronized.push({
@@ -1899,7 +2075,7 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
         });
         const moduleAssignmentsApproved = hasModuleAssignmentsApproved(
             progress,
-            assignmentTasksByModuleId.get(String(module._id)) || [],
+            moduleTasks,
             latestStatusByTaskId
         );
         previousModulesPassed = nextStatus === 'reussi';
@@ -1961,6 +2137,8 @@ const isCourseVideoModuleUnlocked = async (userId, courseId, videoId, courseProg
             submission.status || 'en_attente'
         ]));
     }
+    await expireStudentHomeworkWindows(userId);
+    await markExpiredHomeworkAsSatisfied(userId, requiredTasks.map((task) => task._id), latestStatusByTaskId);
     const progressByModuleId = new Map(requiredBefore.map((entry) => [
         String(entry.module._id),
         entry.progress
@@ -2180,7 +2358,7 @@ app.use('/api/quiz-proxy', authenticate, async (req, res) => {
     }
 });
 
-const STUDENT_ASSIGNMENT_MAX_BYTES = 20 * 1024 * 1024;
+const STUDENT_ASSIGNMENT_MAX_BYTES = HOMEWORK_MAX_FILE_BYTES;
 const studentAssignmentTypes = {
     '.pdf': { mime: 'application/pdf', signatures: [Buffer.from('%PDF-')] },
     '.doc': { mime: 'application/msword', signatures: [Buffer.from('d0cf11e0a1b11ae1', 'hex')] },
@@ -2192,6 +2370,62 @@ const studentAssignmentTypes = {
     '.jpeg': { mime: 'image/jpeg', signatures: [Buffer.from('ffd8ff', 'hex')] },
     '.png': { mime: 'image/png', signatures: [Buffer.from('89504e470d0a1a0a', 'hex')] },
     '.mp4': { mime: 'video/mp4', signatures: [Buffer.from('66747970', 'hex')] }
+};
+const hasExpectedCompoundDocumentStream = (contents, extension) => {
+    const compoundSignature = Buffer.from('d0cf11e0a1b11ae1', 'hex');
+    if (contents.length < 512 || !contents.subarray(0, 8).equals(compoundSignature)
+        || contents.readUInt16LE(28) !== 0xfffe) return false;
+    const sectorShift = contents.readUInt16LE(30);
+    if (sectorShift !== 9 && sectorShift !== 12) return false;
+    const sectorSize = 1 << sectorShift;
+    const fatSectorCount = contents.readUInt32LE(44);
+    const firstDirectorySector = contents.readUInt32LE(48);
+    const fatSectorIds = [];
+    for (let index = 0; index < 109; index += 1) {
+        const sectorId = contents.readUInt32LE(76 + index * 4);
+        if (sectorId !== 0xffffffff) fatSectorIds.push(sectorId);
+    }
+    let difatSectorId = contents.readUInt32LE(68);
+    const difatSectorCount = contents.readUInt32LE(72);
+    for (let index = 0; index < difatSectorCount && fatSectorIds.length < fatSectorCount; index += 1) {
+        const sectorOffset = (difatSectorId + 1) * sectorSize;
+        if (difatSectorId >= 0xfffffffa || sectorOffset + sectorSize > contents.length) return false;
+        const entriesPerSector = sectorSize / 4;
+        for (let entry = 0; entry < entriesPerSector - 1 && fatSectorIds.length < fatSectorCount; entry += 1) {
+            const sectorId = contents.readUInt32LE(sectorOffset + entry * 4);
+            if (sectorId !== 0xffffffff) fatSectorIds.push(sectorId);
+        }
+        difatSectorId = contents.readUInt32LE(sectorOffset + sectorSize - 4);
+    }
+    if (!fatSectorCount || fatSectorIds.length < fatSectorCount) return false;
+    const fat = [];
+    for (const sectorId of fatSectorIds.slice(0, fatSectorCount)) {
+        const sectorOffset = (sectorId + 1) * sectorSize;
+        if (sectorId >= 0xfffffffa || sectorOffset + sectorSize > contents.length) return false;
+        for (let offset = 0; offset < sectorSize; offset += 4) {
+            fat.push(contents.readUInt32LE(sectorOffset + offset));
+        }
+    }
+    const streamNames = new Set();
+    const visited = new Set();
+    let directorySectorId = firstDirectorySector;
+    while (directorySectorId !== 0xfffffffe && directorySectorId !== 0xffffffff) {
+        if (directorySectorId >= fat.length || visited.has(directorySectorId)) return false;
+        visited.add(directorySectorId);
+        const sectorOffset = (directorySectorId + 1) * sectorSize;
+        if (sectorOffset + sectorSize > contents.length) return false;
+        for (let offset = 0; offset < sectorSize; offset += 128) {
+            const nameLength = contents.readUInt16LE(sectorOffset + offset + 64);
+            const entryType = contents.readUInt8(sectorOffset + offset + 66);
+            if (entryType === 2 && nameLength >= 2 && nameLength <= 64 && nameLength % 2 === 0) {
+                streamNames.add(contents.toString('utf16le', sectorOffset + offset, sectorOffset + offset + nameLength - 2));
+            }
+        }
+        directorySectorId = fat[directorySectorId];
+    }
+    return extension === '.doc'
+        ? streamNames.has('WordDocument')
+        : streamNames.has('Workbook') || streamNames.has('Book');
 };
 const studentAssignmentTempDirectory = path.resolve(process.env.STUDENT_ASSIGNMENT_TEMP_DIR || os.tmpdir());
 fs.mkdirSync(studentAssignmentTempDirectory, { recursive: true });
@@ -2255,12 +2489,18 @@ const courseDocumentUpload = multer({
 const parseStudentAssignment = (req, res, next) => {
     studentAssignmentUpload.single('file')(req, res, (error) => {
         if (!error) return next();
-        const status = error.code === 'LIMIT_FILE_SIZE' ? 413 : 400;
+        const status = error.code === 'LIMIT_FILE_SIZE'
+            ? 413
+            : (error.message === 'Type de fichier non autorisé.' ? 415 : 400);
         return res.status(status).json({
             success: false,
             message: status === 413 ? 'Le fichier dépasse la limite de 20 Mo.' : error.message
         });
     });
+};
+const captureStudentAssignmentReceipt = (req, res, next) => {
+    req.studentAssignmentReceivedAt = new Date();
+    return next();
 };
 const parseCourseDocument = (req, res, next) => {
     courseDocumentUpload.single('file')(req, res, (error) => {
@@ -2274,20 +2514,65 @@ const parseCourseDocument = (req, res, next) => {
 };
 const hasExpectedStudentAssignmentSignature = async (file) => {
     const extension = path.extname(file.originalname).toLowerCase();
-    const allowed = studentAssignmentTypes[extension];
     const handle = await fs.promises.open(file.path, 'r');
     try {
         const header = Buffer.alloc(16);
         const { bytesRead } = await handle.read(header, 0, header.length, 0);
-        const signatureMatches = allowed.signatures.some((signature) => {
-            const offset = extension === '.mp4' ? 4 : 0;
-            return bytesRead >= offset + signature.length
-                && header.subarray(offset, offset + signature.length).equals(signature);
-        });
-        return signatureMatches;
+        if (!isHomeworkFileSignatureValid(extension, header.subarray(0, bytesRead), studentAssignmentTypes)) {
+            return false;
+        }
+        if (extension === '.mp4'
+            && (bytesRead < 12 || header.readUInt32BE(0) < 12 || header.toString('ascii', 4, 8) !== 'ftyp')) {
+            return false;
+        }
+        if (extension === '.doc' || extension === '.xls') {
+            const contents = await fs.promises.readFile(file.path);
+            return hasExpectedCompoundDocumentStream(contents, extension);
+        }
+        if (extension !== '.docx' && extension !== '.xlsx' && extension !== '.zip') return true;
+        const contents = await fs.promises.readFile(file.path);
+        const tailStart = Math.max(0, contents.length - 65557);
+        const tail = contents.subarray(tailStart);
+        const endRecordSignature = Buffer.from([0x50, 0x4b, 0x05, 0x06]);
+        const endRecordIndex = tail.lastIndexOf(endRecordSignature);
+        if (endRecordIndex < 0 || endRecordIndex + 22 > tail.length) return false;
+        const commentLength = tail.readUInt16LE(endRecordIndex + 20);
+        if (endRecordIndex + 22 + commentLength !== tail.length) return false;
+        const entryCount = tail.readUInt16LE(endRecordIndex + 10);
+        const directorySize = tail.readUInt32LE(endRecordIndex + 12);
+        const directoryOffset = tail.readUInt32LE(endRecordIndex + 16);
+        if (directorySize === 0xffffffff || directoryOffset === 0xffffffff
+            || directoryOffset + directorySize > contents.length) return false;
+        const entries = [];
+        let cursor = directoryOffset;
+        const directoryEnd = directoryOffset + directorySize;
+        for (let index = 0; index < entryCount; index += 1) {
+            if (cursor + 46 > directoryEnd
+                || contents.readUInt32LE(cursor) !== 0x02014b50) return false;
+            const nameLength = contents.readUInt16LE(cursor + 28);
+            const extraLength = contents.readUInt16LE(cursor + 30);
+            const entryCommentLength = contents.readUInt16LE(cursor + 32);
+            const entryEnd = cursor + 46 + nameLength + extraLength + entryCommentLength;
+            if (entryEnd > directoryEnd) return false;
+            entries.push(contents.toString('utf8', cursor + 46, cursor + 46 + nameLength));
+            cursor = entryEnd;
+        }
+        if (cursor !== directoryEnd) return false;
+        if (extension === '.docx') {
+            return entries.includes('[Content_Types].xml') && entries.includes('word/document.xml');
+        }
+        if (extension === '.xlsx') {
+            return entries.includes('[Content_Types].xml') && entries.includes('xl/workbook.xml');
+        }
+        return true;
     } finally {
         await handle.close();
     }
+};
+const getStudentAssignmentSha256 = async (filePath) => {
+    const hash = crypto.createHash('sha256');
+    for await (const chunk of fs.createReadStream(filePath)) hash.update(chunk);
+    return hash.digest('hex');
 };
 const hasExpectedCourseDocumentSignature = async (file) => {
     const handle = await fs.promises.open(file.path, 'r');
@@ -5489,6 +5774,8 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
         }
         const getTaskModuleProgress = (task) => (moduleProgressByCourse.get(task.courseId) || [])
             .find((entry) => String(entry.module._id) === String(task.moduleId?._id || task.moduleId));
+        const dashboardNow = new Date();
+        await expireStudentHomeworkWindows(req.user.id, dashboardNow);
         const isTaskApplicableToStudent = (task) => {
             if (!task.moduleId) return true;
             const moduleEntry = getTaskModuleProgress(task);
@@ -5502,6 +5789,26 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 && moduleEntry.progress.status !== 'verrouille'
                 && isTaskApplicableToStudent(task));
         });
+        const homeworkWindowsByTaskId = new Map();
+        for (const task of activeTasks) {
+            const moduleProgress = getTaskModuleProgress(task)?.progress;
+            const window = await getOrCreateHomeworkWindow({
+                userId: req.user.id,
+                task,
+                moduleProgress,
+                now: dashboardNow
+            });
+            if (!window) continue;
+            if (window.status === 'open' && isHomeworkExpired(window.deadlineAt, dashboardNow)) {
+                await StudentHomeworkWindow.updateOne(
+                    { _id: window._id, status: 'open' },
+                    { $set: { status: 'refused', refusalReason: 'deadline' } }
+                );
+                window.status = 'refused';
+                window.refusalReason = 'deadline';
+            }
+            homeworkWindowsByTaskId.set(String(task._id), window);
+        }
         const homeworkCourseIds = [...new Set(homeworkTasks
             .filter((task) => task.active && courseIds.has(task.courseId) && isTaskApplicableToStudent(task))
             .map((task) => task.courseId))];
@@ -5513,6 +5820,56 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 latestAssignmentsByTaskId.set(String(assignment.taskId), assignment);
             }
         });
+        const latestTaskSubmissions = activeTasks.length
+            ? await StudentAssignment.aggregate([
+                {
+                    $match: {
+                        userId: new mongoose.Types.ObjectId(String(req.user.id)),
+                        taskId: { $in: activeTasks.map((task) => task._id) }
+                    }
+                },
+                { $sort: { createdAt: -1, _id: -1 } },
+                { $group: { _id: '$taskId', status: { $first: '$status' } } }
+            ])
+            : [];
+        const latestTaskStatusById = new Map(latestTaskSubmissions.map((submission) => [
+            String(submission._id),
+            submission.status || 'en_attente'
+        ]));
+        const homeworkTaskStates = homeworkTasks
+            .filter((task) => task.active && courseIds.has(task.courseId))
+            .map((task) => {
+                const moduleEntry = getTaskModuleProgress(task);
+                const unlocked = !task.moduleId || Boolean(moduleEntry
+                    && moduleEntry.progress.status !== 'verrouille'
+                    && isTaskApplicableToStudent(task));
+                const window = homeworkWindowsByTaskId.get(String(task._id));
+                const latestStatus = latestTaskStatusById.get(String(task._id));
+                const timedStatus = window?.status === 'uploading' ? 'open' : (window?.status || '');
+                const status = !unlocked
+                    ? 'locked'
+                    : timedStatus || (latestStatus
+                        ? (latestStatus === 'refuse' ? 'refused' : 'submitted')
+                        : 'open');
+                const deadlineAt = window?.deadlineAt || null;
+                return {
+                    taskId: String(task._id),
+                    courseId: task.courseId,
+                    moduleId: task.moduleId ? String(task.moduleId._id || task.moduleId) : '',
+                    title: task.title,
+                    moduleTitle: task.moduleId?.title || '',
+                    status,
+                    unlockedAt: window?.unlockedAt || null,
+                    deadlineAt,
+                    serverNow: dashboardNow,
+                    penalty: status === 'refused' && window?.refusalReason === 'deadline'
+                        ? HOMEWORK_LATE_PENALTY
+                        : 0,
+                    message: status === 'refused' && window?.refusalReason === 'deadline'
+                        ? 'Refusé : délai dépassé'
+                        : ''
+                };
+            });
         const uploadedDocuments = new Map(documents.map((document) => [document.courseId, document]));
         const documentDetails = await Promise.all(COURSE_ACCESS_CATEGORIES.map(async (courseId) => {
             const uploadedDocument = uploadedDocuments.get(courseId);
@@ -5580,6 +5937,17 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 } : null
             };
         });
+        const penaltyCounts = await StudentHomeworkWindow.aggregate([
+            {
+                $match: {
+                    userId: new mongoose.Types.ObjectId(String(req.user.id)),
+                    status: 'refused',
+                    refusalReason: 'deadline'
+                }
+            },
+            { $group: { _id: '$courseId', count: { $sum: 1 } } }
+        ]);
+        const penaltyCountByCourse = new Map(penaltyCounts.map((entry) => [entry._id, entry.count]));
         const courseProgress = COURSE_ACCESS_CATEGORIES.map((courseId) => {
             const courseVideoIds = new Set([
                 ...(COURSE_VIDEO_SEQUENCES[courseId] || []),
@@ -5588,12 +5956,16 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
             ]);
             const completedCount = [...courseVideoIds]
                 .filter((videoId) => progress.completedVideoIds.includes(videoId)).length;
+            const basePercent = courseVideoIds.size ? Math.round(completedCount / courseVideoIds.size * 100) : 0;
+            const penalty = (penaltyCountByCourse.get(courseId) || 0) * HOMEWORK_LATE_PENALTY;
             return {
                 courseId,
                 videoIds: [...courseVideoIds],
                 lessonCount: courseVideoIds.size,
                 completedLessons: completedCount,
-                percent: courseVideoIds.size ? Math.round(completedCount / courseVideoIds.size * 100) : 0
+                basePercent,
+                penalty,
+                percent: applyHomeworkPenalty(basePercent, penalty / HOMEWORK_LATE_PENALTY)
             };
         });
         const resultModules = results.flatMap((result) => result.modules);
@@ -5669,6 +6041,7 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
             homeworkCourseIds,
             homeworkTasks: activeTasks.map((task) => {
                 const latestAssignment = latestAssignmentsByTaskId.get(String(task._id));
+                const window = homeworkWindowsByTaskId.get(String(task._id));
                 return {
                     id: String(task._id),
                     courseId: task.courseId,
@@ -5678,9 +6051,19 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                     instructions: task.instructions,
                     dueAt: task.dueAt,
                     status: latestAssignment ? (latestAssignment.status || 'en_attente') : '',
-                    reviewComment: latestAssignment?.reviewComment || ''
+                    reviewComment: latestAssignment?.reviewComment || '',
+                    deadlineStatus: window?.status === 'uploading' ? 'open' : (window?.status || ''),
+                    deadlineAt: window?.deadlineAt || null,
+                    serverNow: dashboardNow,
+                    penalty: window?.status === 'refused' && window?.refusalReason === 'deadline'
+                        ? HOMEWORK_LATE_PENALTY
+                        : 0,
+                    deadlineMessage: window?.status === 'refused' && window?.refusalReason === 'deadline'
+                        ? 'Refusé : délai dépassé'
+                        : ''
                 };
-            })
+            }),
+            homeworkTaskStates
         });
     } catch (error) {
         console.error('Get student dashboard error:', error);
@@ -5688,31 +6071,115 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
     }
 });
 
-app.post('/api/student/assignments', requireStudentBearerToken, authenticate, parseStudentAssignment, async (req, res) => {
-    if (!req.file) return res.status(400).json({ success: false, message: 'Choisissez un fichier à envoyer.' });
-    const courseId = String(req.body?.courseId || '');
-    const uploadedPath = req.file.path;
-    let storageId = null;
+app.get('/api/student/assignments/upload-status', requireStudentBearerToken, authenticate, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const courseId = String(req.query.courseId || '');
+    const taskId = String(req.query.taskId || '').trim();
+    const idempotencyKey = String(req.query.key || '').trim();
+    const sha256 = String(req.query.sha256 || '').toLowerCase();
+    if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
+        || !/^[a-zA-Z0-9_-]{1,100}$/.test(idempotencyKey)
+        || !/^[a-f0-9]{64}$/.test(sha256)
+        || (taskId && !mongoose.isValidObjectId(taskId))) {
+        return res.status(400).json({ success: false, message: 'La vérification de l’envoi est invalide.' });
+    }
     try {
-        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
-            await fs.promises.unlink(uploadedPath);
-            return res.status(400).json({ success: false, message: 'Formation invalide.' });
-        }
-        const hasCourseAccess = await CourseEnrollmentAccess.exists({ userId: req.user.id, courseId });
-        if (!hasCourseAccess) {
-            await fs.promises.unlink(uploadedPath);
+        if (!await hasStudentCourseAccess(req.user.id, courseId)) {
             return res.status(403).json({ success: false, message: 'Vous n’avez pas accès à cette formation.' });
         }
-        const taskId = String(req.body?.taskId || '').trim();
+        await expireStudentHomeworkWindows(req.user.id, new Date());
+        const assignment = await StudentAssignment.findOne({
+            userId: req.user.id,
+            courseId,
+            taskId: taskId || null,
+            idempotencyKey
+        }).select('_id sha256 receivedAt createdAt').lean();
+        if (assignment) {
+            if (taskId) {
+                await StudentHomeworkWindow.updateOne(
+                    {
+                        userId: req.user.id,
+                        taskId,
+                        status: 'uploading',
+                        idempotencyKey
+                    },
+                    {
+                        $set: {
+                            status: 'submitted',
+                            refusalReason: null,
+                            studentAssignmentId: assignment._id,
+                            submissionReceivedAt: assignment.receivedAt || assignment.createdAt
+                        }
+                    }
+                );
+            }
+            return res.json({
+                success: true,
+                received: assignment.sha256 === sha256,
+                processing: false,
+                conflict: assignment.sha256 !== sha256
+            });
+        }
+        if (taskId) {
+            const task = await CourseAssignment.findOne({ _id: taskId, courseId, active: true }).lean();
+            if (!task) return res.status(404).json({ success: false, message: 'Devoir introuvable.' });
+            const window = await StudentHomeworkWindow.findOne({
+                userId: req.user.id,
+                taskId: task._id
+            }).lean();
+            if (window?.idempotencyKey === idempotencyKey) {
+                if (window.sha256 && window.sha256 !== sha256) {
+                    return res.json({ success: true, received: false, processing: false, conflict: true });
+                }
+                return res.json({
+                    success: true,
+                    received: window.status === 'submitted',
+                    processing: window.status === 'uploading',
+                    conflict: window.status === 'refused'
+                });
+            }
+        }
+        return res.json({ success: true, received: false, processing: false, conflict: false });
+    } catch (error) {
+        console.error('Student assignment upload status failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de vérifier la réception du devoir.' });
+    }
+});
+
+app.post('/api/student/assignments', captureStudentAssignmentReceipt, requireStudentBearerToken, authenticate, parseStudentAssignment, async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, message: 'Choisissez un fichier à envoyer.' });
+    if (!isHomeworkFileSizeValid(req.file.size)) {
+        return res.status(413).json({ success: false, message: 'Le fichier dépasse la limite de 20 Mo.' });
+    }
+    const courseId = String(req.body?.courseId || '');
+    const taskId = String(req.body?.taskId || '').trim();
+    const uploadedPath = req.file.path;
+    const receivedAt = req.studentAssignmentReceivedAt;
+    const idempotencyKey = String(req.get('Idempotency-Key') || crypto.randomUUID()).trim();
+    let storageId = null;
+    let timedWindowId = null;
+    let uploadClaimed = false;
+    let assignmentCreated = false;
+    let sha256 = '';
+    try {
+        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+            return res.status(400).json({ success: false, message: 'Formation invalide.' });
+        }
+        if (!await hasStudentCourseAccess(req.user.id, courseId)) {
+            return res.status(403).json({ success: false, message: 'Vous n’avez pas accès à cette formation.' });
+        }
+        if (!/^[a-zA-Z0-9_-]{1,100}$/.test(idempotencyKey)) {
+            return res.status(400).json({ success: false, message: 'La clé de cet envoi est invalide.' });
+        }
         let homeworkTask = null;
+        let moduleProgress = null;
+        let homeworkWindow = null;
         if (taskId) {
             if (!mongoose.isValidObjectId(taskId)) {
-                await fs.promises.unlink(uploadedPath);
                 return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
             }
             homeworkTask = await CourseAssignment.findOne({ _id: taskId, courseId, active: true }).lean();
             if (!homeworkTask) {
-                await fs.promises.unlink(uploadedPath);
                 return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
             }
             if (homeworkTask.moduleId) {
@@ -5722,25 +6189,81 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
                     active: true,
                     key: { $ne: 'unclassified' }
                 }).lean();
-                const moduleProgress = module
+                moduleProgress = module
                     ? await QuizModuleProgress.findOne({
                         userId: String(req.user.id),
                         formation: module.formation,
                         moduleId: module._id
                     }).lean()
                     : null;
-                if (!moduleProgress || moduleProgress.status === 'verrouille') {
-                    await fs.promises.unlink(uploadedPath);
+                if (!moduleProgress || moduleProgress.status === 'verrouille'
+                    || !isAssignmentApplicableToStudent(moduleProgress, homeworkTask)) {
                     return res.status(403).json({ success: false, message: 'Ce devoir sera disponible lorsque vous atteindrez son module.' });
                 }
             }
-            const previousSubmission = await StudentAssignment.findOne({
+            if (Number.isFinite(Number(homeworkTask.durationHours)) && Number(homeworkTask.durationHours) > 0) {
+                homeworkWindow = await getOrCreateHomeworkWindow({
+                    userId: req.user.id,
+                    task: homeworkTask,
+                    moduleProgress,
+                    now: receivedAt
+                });
+                timedWindowId = homeworkWindow?._id || null;
+            }
+        }
+        if (!await hasExpectedStudentAssignmentSignature(req.file)) {
+            return res.status(400).json({ success: false, message: 'Le contenu du fichier ne correspond pas à son type.' });
+        }
+        const fileName = sanitizeStudentAssignmentName(req.file.originalname);
+        sha256 = await getStudentAssignmentSha256(uploadedPath);
+        const sameKeyAssignment = await StudentAssignment.findOne({
+            userId: req.user.id,
+            idempotencyKey
+        }).lean();
+        if (sameKeyAssignment) {
+            if (sameKeyAssignment.courseId !== courseId
+                || String(sameKeyAssignment.taskId || '') !== taskId) {
+                return res.status(409).json({ success: false, message: 'Cette clé d’envoi est déjà utilisée pour un autre devoir.' });
+            }
+            if (sameKeyAssignment.sha256 !== sha256) {
+                return res.status(409).json({ success: false, message: 'Cette clé d’envoi est déjà utilisée pour un autre fichier.' });
+            }
+            if (homeworkWindow?.status === 'uploading'
+                && homeworkWindow.idempotencyKey === idempotencyKey) {
+                await StudentHomeworkWindow.updateOne(
+                    { _id: homeworkWindow._id, status: 'uploading', idempotencyKey },
+                    {
+                        $set: {
+                            status: 'submitted',
+                            refusalReason: null,
+                            studentAssignmentId: sameKeyAssignment._id,
+                            submissionReceivedAt: sameKeyAssignment.receivedAt || sameKeyAssignment.createdAt
+                        }
+                    }
+                );
+            }
+            return res.status(200).json({
+                success: true,
+                assignment: {
+                    id: String(sameKeyAssignment._id),
+                    courseId: sameKeyAssignment.courseId,
+                    taskId: sameKeyAssignment.taskId ? String(sameKeyAssignment.taskId) : '',
+                    fileName: sameKeyAssignment.fileName,
+                    mimeType: sameKeyAssignment.mimeType,
+                    size: sameKeyAssignment.size,
+                    status: sameKeyAssignment.taskId ? (sameKeyAssignment.status || 'en_attente') : '',
+                    createdAt: sameKeyAssignment.createdAt
+                }
+            });
+        }
+        let previousSubmission = null;
+        if (homeworkTask) {
+            previousSubmission = await StudentAssignment.findOne({
                 userId: req.user.id,
                 taskId: homeworkTask._id
             }).sort({ createdAt: -1, _id: -1 }).select('status').lean();
             const previousStatus = previousSubmission?.status || 'en_attente';
             if (previousSubmission && !canResubmitHomework(previousStatus)) {
-                await fs.promises.unlink(uploadedPath);
                 return res.status(409).json({
                     success: false,
                     message: previousStatus === 'approuve'
@@ -5749,11 +6272,86 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
                 });
             }
         }
-        if (!await hasExpectedStudentAssignmentSignature(req.file)) {
-            await fs.promises.unlink(uploadedPath);
-            return res.status(400).json({ success: false, message: 'Le contenu du fichier ne correspond pas à son type.' });
+        if (homeworkWindow) {
+            if (homeworkWindow.status === 'submitted') {
+                if (previousSubmission?.status === 'refuse'
+                    && isHomeworkWithinGrace(homeworkWindow.deadlineAt, receivedAt)) {
+                    homeworkWindow = await StudentHomeworkWindow.findOneAndUpdate(
+                        {
+                            _id: homeworkWindow._id,
+                            status: 'submitted',
+                            studentAssignmentId: { $exists: true }
+                        },
+                        {
+                            $set: { status: 'open', studentAssignmentId: null },
+                            $unset: { idempotencyKey: '', sha256: '', submissionReceivedAt: '' }
+                        },
+                        { new: true }
+                    );
+                } else {
+                    return res.status(409).json({ success: false, message: 'Ce devoir a déjà été envoyé.' });
+                }
+            }
+            if (!isHomeworkWithinGrace(homeworkWindow.deadlineAt, receivedAt)) {
+                const refusal = await StudentHomeworkWindow.findOneAndUpdate(
+                    {
+                        _id: homeworkWindow._id,
+                        status: { $in: ['open', 'refused'] }
+                    },
+                    {
+                        $set: {
+                            status: 'refused',
+                            refusalReason: 'deadline',
+                            lateAttemptAt: receivedAt,
+                            lateFileName: fileName,
+                            lateFileSize: req.file.size
+                        }
+                    },
+                    { new: true }
+                );
+                if (!refusal) {
+                    const currentWindow = await StudentHomeworkWindow.findById(homeworkWindow._id).lean();
+                    return res.status(409).json({
+                        success: false,
+                        message: currentWindow?.status === 'uploading'
+                            ? 'Un envoi de ce devoir est déjà en cours.'
+                            : 'Ce devoir a déjà été envoyé.'
+                    });
+                }
+                return res.status(403).json({
+                    success: false,
+                    code: 'DEADLINE_EXPIRED',
+                    status: 'refused',
+                    message: 'Refusé : délai dépassé',
+                    attempt: { receivedAt, fileName, size: req.file.size }
+                });
+            }
+            const claimedWindow = await StudentHomeworkWindow.findOneAndUpdate(
+                buildHomeworkUploadClaimFilter(req.user.id, homeworkTask._id, receivedAt),
+                {
+                    $set: {
+                        status: 'uploading',
+                        uploadStartedAt: receivedAt,
+                        idempotencyKey,
+                        sha256
+                    }
+                },
+                { new: true }
+            );
+            if (!claimedWindow) {
+                const currentWindow = await StudentHomeworkWindow.findOne({
+                    userId: req.user.id,
+                    taskId: homeworkTask._id
+                }).lean();
+                return res.status(409).json({
+                    success: false,
+                    message: currentWindow?.status === 'uploading'
+                        ? 'Un envoi de ce devoir est déjà en cours.'
+                        : 'Ce devoir a déjà été envoyé.'
+                });
+            }
+            uploadClaimed = true;
         }
-        const fileName = sanitizeStudentAssignmentName(req.file.originalname);
         const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
         const uploadStream = bucket.openUploadStream(`${crypto.randomUUID()}${path.extname(req.file.originalname).toLowerCase()}`, {
             contentType: req.studentAssignmentMimeType,
@@ -5769,12 +6367,30 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
             fileName,
             storageId,
             mimeType: req.studentAssignmentMimeType,
-            size: req.file.size
+            size: req.file.size,
+            receivedAt,
+            idempotencyKey,
+            sha256
         });
-        await fs.promises.unlink(uploadedPath).catch((cleanupError) => {
-            console.error('Could not remove temporary student assignment upload:', cleanupError);
-        });
-        res.status(201).json({
+        assignmentCreated = true;
+        if (timedWindowId) {
+            const submittedWindow = await StudentHomeworkWindow.findOneAndUpdate(
+                { _id: timedWindowId, status: 'uploading', idempotencyKey },
+                {
+                    $set: {
+                        status: 'submitted',
+                        refusalReason: null,
+                        studentAssignmentId: assignment._id,
+                        submissionReceivedAt: receivedAt
+                    }
+                },
+                { new: true }
+            );
+            if (!submittedWindow) {
+                throw new Error('Le statut du devoir chronométré n’a pas pu être confirmé.');
+            }
+        }
+        return res.status(201).json({
             success: true,
             assignment: {
                 id: String(assignment._id),
@@ -5788,22 +6404,37 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
             }
         });
     } catch (error) {
-        await fs.promises.unlink(uploadedPath).catch((cleanupError) => {
-            console.error('Could not remove rejected student assignment upload:', cleanupError);
-        });
-        if (storageId) {
+        if (uploadClaimed && timedWindowId && !assignmentCreated) {
+            await StudentHomeworkWindow.updateOne(
+                { _id: timedWindowId, status: 'uploading', idempotencyKey },
+                {
+                    $set: { status: 'open' },
+                    $unset: { uploadStartedAt: '', idempotencyKey: '', sha256: '' }
+                }
+            ).catch((cleanupError) => {
+                console.error('Could not release failed timed homework upload:', cleanupError);
+            });
+        }
+        if (storageId && !assignmentCreated) {
             const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
             await bucket.delete(storageId).catch((cleanupError) => {
                 console.error('Could not remove rejected GridFS assignment:', cleanupError);
             });
         }
         console.error('Student assignment upload failed:', error);
-        res.status(500).json({ success: false, message: 'Impossible d’enregistrer le devoir.' });
+        return res.status(500).json({ success: false, message: 'Impossible d’enregistrer le devoir.' });
+    } finally {
+        await fs.promises.unlink(uploadedPath).catch((cleanupError) => {
+            if (cleanupError.code !== 'ENOENT') {
+                console.error('Could not remove temporary student assignment upload:', cleanupError);
+            }
+        });
     }
 });
 
 app.get('/api/student/assignments/:id/download', authenticate, async (req, res) => {
     try {
+        await expireStudentHomeworkWindows(req.user.id, new Date());
         if (!mongoose.isValidObjectId(req.params.id)) {
             return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
         }
@@ -6346,7 +6977,8 @@ app.get('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =>
                 moduleTitle: assignment.moduleId?.title || '',
                 title: assignment.title,
                 instructions: assignment.instructions,
-                dueAt: assignment.dueAt
+                dueAt: assignment.dueAt,
+                durationHours: assignment.durationHours
             }))
         });
     } catch (error) {
@@ -6385,14 +7017,22 @@ app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =
     const moduleId = String(req.body?.moduleId || '').trim();
     const title = String(req.body?.title || '').trim();
     const instructions = String(req.body?.instructions || '').trim();
-    const dueAt = new Date(req.body?.dueAt);
+    const hasDuration = req.body?.durationHours !== undefined
+        && req.body?.durationHours !== null
+        && req.body?.durationHours !== '';
+    const durationHours = hasDuration ? Number(req.body.durationHours) : null;
+    const hasDueAt = req.body?.dueAt !== undefined && req.body?.dueAt !== null && req.body?.dueAt !== '';
+    const dueAt = hasDueAt ? new Date(req.body.dueAt) : null;
     if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
         || !mongoose.isValidObjectId(moduleId)
         || !title || title.length > 120
         || !instructions || instructions.length > 2000
-        || !Number.isFinite(dueAt.getTime())
-        || dueAt.getTime() <= Date.now()) {
-        return res.status(400).json({ success: false, message: 'Vérifiez la formation, le titre, la consigne et une date limite future.' });
+        || (hasDuration && (!Number.isFinite(durationHours) || durationHours < 0.0001
+            || !Number.isFinite(new Date(Date.now() + durationHours * 60 * 60 * 1000).getTime())))
+        || (hasDueAt && (!Number.isFinite(dueAt.getTime())
+            || (!hasDuration && dueAt.getTime() <= Date.now())))
+        || (!hasDuration && (!dueAt || !Number.isFinite(dueAt.getTime()) || dueAt.getTime() <= Date.now()))) {
+        return res.status(400).json({ success: false, message: 'Vérifiez la formation, le titre, la consigne et la durée ou la date limite.' });
     }
     try {
         const module = await QuizModule.findOne({ _id: moduleId, courseId, active: true }).select('title').lean();
@@ -6403,6 +7043,7 @@ app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =
             title,
             instructions,
             dueAt,
+            durationHours,
             createdBy: req.admin.email
         });
         return res.status(201).json({
@@ -6416,7 +7057,8 @@ app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =
                 moduleTitle: module.title,
                 title: assignment.title,
                 instructions: assignment.instructions,
-                dueAt: assignment.dueAt
+                dueAt: assignment.dueAt,
+                durationHours: assignment.durationHours
             }
         });
     } catch (error) {
@@ -6444,7 +7086,15 @@ app.delete('/api/admin/course-assignments/:id', requireCourseAdmin, async (req, 
 });
 
 app.get('/api/admin/student-assignments', requireCourseAdmin, async (req, res) => {
+    res.set('Cache-Control', 'private, no-store');
     const filter = { taskId: { $ne: null } };
+    const page = Number.parseInt(String(req.query.page || '1'), 10);
+    const limit = Number.parseInt(String(req.query.limit || '50'), 10);
+    const timedStatus = String(req.query.status || '');
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > 100
+        || (timedStatus && !['open', 'submitted', 'refused', 'en_attente', 'approuve', 'refuse'].includes(timedStatus))) {
+        return res.status(400).json({ success: false, message: 'Les filtres ou la pagination des devoirs sont invalides.' });
+    }
     if (req.query.courseId) {
         const courseId = String(req.query.courseId);
         if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
@@ -6453,16 +7103,47 @@ app.get('/api/admin/student-assignments', requireCourseAdmin, async (req, res) =
         filter.courseId = courseId;
     }
     try {
-        const assignments = await StudentAssignment.find(filter)
-            .populate('userId', 'name nameOnCertificate email')
-            .populate({
-                path: 'taskId',
-                select: 'title courseId moduleId',
-                populate: { path: 'moduleId', select: 'title' }
-            })
-            .sort({ createdAt: -1 })
-            .limit(300)
-            .lean();
+        await expireAllHomeworkWindows(new Date());
+        const skip = (page - 1) * limit;
+        const timedFilter = {
+            status: ['open', 'submitted', 'refused'].includes(timedStatus)
+                ? timedStatus
+                : (timedStatus ? { $in: [] } : { $in: ['submitted', 'refused'] })
+        };
+        if (filter.courseId) timedFilter.courseId = filter.courseId;
+        const legacyFilter = { ...filter };
+        if (['en_attente', 'approuve', 'refuse'].includes(timedStatus)) {
+            legacyFilter.status = timedStatus;
+        } else if (['open', 'submitted', 'refused'].includes(timedStatus)) {
+            legacyFilter._id = { $exists: false };
+        }
+        const [assignments, total, timedAssignments, timedTotal] = await Promise.all([
+            StudentAssignment.find(legacyFilter)
+                .populate('userId', 'name nameOnCertificate email')
+                .populate({
+                    path: 'taskId',
+                    select: 'title courseId moduleId',
+                    populate: { path: 'moduleId', select: 'title' }
+                })
+                .sort({ createdAt: -1, _id: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            StudentAssignment.countDocuments(legacyFilter),
+            StudentHomeworkWindow.find(timedFilter)
+                .populate('userId', 'name nameOnCertificate email')
+                .populate({
+                    path: 'taskId',
+                    select: 'title courseId moduleId',
+                    populate: { path: 'moduleId', select: 'title' }
+                })
+                .populate('studentAssignmentId', 'fileName mimeType size')
+                .sort({ submissionReceivedAt: -1, lateAttemptAt: -1, deadlineAt: -1, _id: -1 })
+                .skip(skip)
+                .limit(limit)
+                .lean(),
+            StudentHomeworkWindow.countDocuments(timedFilter)
+        ]);
         return res.json({
             success: true,
             assignments: assignments.map((assignment) => ({
@@ -6477,9 +7158,52 @@ app.get('/api/admin/student-assignments', requireCourseAdmin, async (req, res) =
                 mimeType: assignment.mimeType,
                 size: assignment.size,
                 createdAt: assignment.createdAt,
+                receivedAt: assignment.receivedAt || assignment.createdAt,
                 status: assignment.taskId ? (assignment.status || 'en_attente') : '',
                 reviewComment: assignment.taskId ? (assignment.reviewComment || '') : ''
-            }))
+            })),
+            timedAssignments: timedAssignments.map((window) => {
+                const lateByMinutes = window.lateAttemptAt
+                    ? Math.max(0, Math.ceil((new Date(window.lateAttemptAt).getTime()
+                        - new Date(window.deadlineAt).getTime()) / 60000))
+                    : 0;
+                return {
+                    id: String(window._id),
+                    studentAssignmentId: window.studentAssignmentId?._id
+                        ? String(window.studentAssignmentId._id)
+                        : '',
+                    courseId: window.courseId,
+                    courseName: COURSE_TITLES[window.courseId],
+                    moduleTitle: window.taskId?.moduleId?.title || 'Module archivé',
+                    taskTitle: window.taskId?.title || 'Devoir archivé',
+                    studentName: window.userId?.nameOnCertificate || window.userId?.name || 'Étudiant',
+                    studentEmail: window.userId?.email || '',
+                    status: window.status,
+                    refusalReason: window.refusalReason || '',
+                    unlockedAt: window.unlockedAt,
+                    deadlineAt: window.deadlineAt,
+                    submittedAt: window.submissionReceivedAt,
+                    lateAttemptAt: window.lateAttemptAt,
+                    lateByMinutes,
+                    penalty: window.status === 'refused' && window.refusalReason === 'deadline'
+                        ? HOMEWORK_LATE_PENALTY
+                        : 0,
+                    fileName: window.studentAssignmentId?.fileName || window.lateFileName || '',
+                    mimeType: window.studentAssignmentId?.mimeType || '',
+                    size: window.studentAssignmentId?.size || window.lateFileSize || null,
+                    fileUrl: window.studentAssignmentId?._id
+                        ? `/api/admin/student-assignments/${window.studentAssignmentId._id}/download`
+                        : ''
+                };
+            }),
+            pagination: {
+                page,
+                limit,
+                total,
+                timedTotal,
+                pages: Math.max(1, Math.ceil(timedTotal / limit)),
+                legacyPages: Math.max(1, Math.ceil(total / limit))
+            }
         });
     } catch (error) {
         console.error('Admin student assignments list failed:', error);
@@ -6556,6 +7280,34 @@ app.post('/api/admin/student-assignments/:id/review', requireCourseAdmin, async 
         assignment.reviewedBy = req.admin.email;
         assignment.reviewedAt = new Date();
         await assignment.save();
+        if (status === 'refuse' && assignment.taskId) {
+            const now = new Date();
+            const reopenResult = await StudentHomeworkWindow.updateOne(
+                {
+                    userId: assignment.userId,
+                    taskId: assignment.taskId,
+                    studentAssignmentId: assignment._id,
+                    status: 'submitted',
+                    deadlineAt: { $gte: new Date(now.getTime() - HOMEWORK_GRACE_MS) }
+                },
+                {
+                    $set: { status: 'open' },
+                    $unset: { idempotencyKey: '', sha256: '', submissionReceivedAt: '' }
+                }
+            );
+            if (!reopenResult.matchedCount) {
+                await StudentHomeworkWindow.updateOne(
+                    {
+                        userId: assignment.userId,
+                        taskId: assignment.taskId,
+                        studentAssignmentId: assignment._id,
+                        status: 'submitted',
+                        deadlineAt: { $lt: new Date(now.getTime() - HOMEWORK_GRACE_MS) }
+                    },
+                    { $set: { status: 'refused', refusalReason: 'review_expired' } }
+                );
+            }
+        }
         return res.json({
             success: true,
             message: status === 'approuve' ? 'Le devoir a été approuvé.' : 'Le devoir a été refusé; l’étudiant peut le renvoyer.',
@@ -7622,6 +8374,18 @@ const startServer = async () => {
         serverSelectionTimeoutMS: 10000
     });
     console.log('MongoDB connected');
+    await StudentHomeworkWindow.collection.createIndex(
+        { userId: 1, taskId: 1 },
+        { unique: true, name: 'uniq_student_homework_window' }
+    );
+    await StudentAssignment.collection.createIndex(
+        { userId: 1, idempotencyKey: 1 },
+        {
+            unique: true,
+            name: 'uniq_student_assignment_upload_key',
+            partialFilterExpression: { idempotencyKey: { $type: 'string' } }
+        }
+    );
     await CoursePrice.bulkWrite(COURSE_PRICE_DEFAULTED_CATEGORIES.map((courseId) => ({
         updateOne: {
             filter: { courseId },
