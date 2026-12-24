@@ -254,7 +254,8 @@ body.sd-open .sd-scrim {
     opacity: 1;
 }
 
-body.sd-open .sd-drawer {
+body.sd-open .sd-drawer,
+#sdDrawer[aria-hidden="false"] {
     visibility: visible;
     transform: translateX(0);
 }
