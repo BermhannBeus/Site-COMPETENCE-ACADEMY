@@ -22,6 +22,15 @@ const nodemailer = require('nodemailer');
 const PDFDocument = require('pdfkit');
 const path = require('path');
 const { validateRegistrationPhone } = require('./registration-phone-validation');
+const {
+    getPortAuPrinceMonthKey,
+    isObviousBot
+} = require('./features/visiteurs/month');
+const {
+    canResubmitHomework,
+    hasModuleAssignmentsApproved,
+    isAssignmentApplicableToStudent
+} = require('./features/devoirs/workflow');
 
 const getTranzakApiBaseUrl = () => {
     const configuredUrl = String(process.env.TRANZAK_API_URL || 'https://api.tranzak.co').trim();
@@ -929,6 +938,30 @@ app.use('/api/', rateLimit({
     skip: (req) => req.path === '/forgot-password' || req.path === '/reset-password-code',
     message: { success: false, message: 'Trop de requêtes, veuillez réessayer plus tard.' }
 }));
+app.post('/api/visitors/track', async (req, res) => {
+    if (isObviousBot(req.get('user-agent'))) return res.status(204).end();
+    const visitorId = String(req.body?.visitorId || '');
+    if (!/^(?:[a-f\d]{32}|[a-f\d-]{36})$/i.test(visitorId)) {
+        return res.status(400).json({ success: false, message: 'Identifiant anonyme invalide.' });
+    }
+    try {
+        const monthKey = getPortAuPrinceMonthKey(new Date());
+        const visitorHash = crypto.createHash('sha256').update(visitorId).digest('hex');
+        try {
+            await MonthlyVisitor.updateOne(
+                { monthKey, visitorHash },
+                { $setOnInsert: { firstSeenAt: new Date() } },
+                { upsert: true }
+            );
+        } catch (error) {
+            if (error.code !== 11000) throw error;
+        }
+        return res.status(204).end();
+    } catch (error) {
+        console.error('Anonymous visitor tracking failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible d’enregistrer cette visite.' });
+    }
+});
 const authLimiter = rateLimit({
     windowMs: LOGIN_LOCKOUT_MS,
     max: LOGIN_MAX_FAILED_ATTEMPTS,
@@ -1144,6 +1177,13 @@ studentPresenceDaySchema.index({ userId: 1, dayStart: 1 }, { unique: true });
 studentPresenceDaySchema.index({ dayStart: 1 });
 studentPresenceDaySchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 studentPresenceDaySchema.index({ lastSeenAt: -1 });
+const monthlyVisitorSchema = new mongoose.Schema({
+    monthKey: { type: String, required: true },
+    visitorHash: { type: String, required: true },
+    firstSeenAt: { type: Date, required: true }
+}, { timestamps: false });
+monthlyVisitorSchema.index({ monthKey: 1, visitorHash: 1 }, { unique: true });
+monthlyVisitorSchema.index({ monthKey: 1 });
 const videoWatchSessionSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     videoId: { type: String, required: true },
@@ -1159,6 +1199,10 @@ const studentAssignmentSchema = new mongoose.Schema({
     userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
     courseId: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES },
     taskId: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseAssignment', default: null },
+    status: { type: String, enum: ['en_attente', 'approuve', 'refuse'], default: null, index: true },
+    reviewComment: { type: String, default: '', trim: true, maxlength: 1000 },
+    reviewedBy: { type: String, default: '', trim: true, maxlength: 150 },
+    reviewedAt: { type: Date, default: null },
     fileName: { type: String, required: true, trim: true, maxlength: 120 },
     storageId: { type: mongoose.Schema.Types.ObjectId, required: true, unique: true },
     mimeType: { type: String, required: true },
@@ -1273,13 +1317,14 @@ const VideoWatchSession = mongoose.model('VideoWatchSession', videoWatchSessionS
 const StudentAssignment = mongoose.model('StudentAssignment', studentAssignmentSchema);
 const courseAssignmentSchema = new mongoose.Schema({
     courseId: { type: String, required: true, enum: COURSE_ACCESS_CATEGORIES, index: true },
+    moduleId: { type: mongoose.Schema.Types.ObjectId, ref: 'QuizModule', default: null, index: true },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     instructions: { type: String, required: true, trim: true, maxlength: 2000 },
     dueAt: { type: Date, required: true, index: true },
     active: { type: Boolean, default: true, index: true },
     createdBy: { type: String, required: true, trim: true, maxlength: 150 }
 }, { timestamps: true });
-courseAssignmentSchema.index({ courseId: 1, active: 1, dueAt: 1 });
+courseAssignmentSchema.index({ courseId: 1, moduleId: 1, active: 1, dueAt: 1 });
 const CourseAssignment = mongoose.model('CourseAssignment', courseAssignmentSchema);
 const liveSessionSchema = new mongoose.Schema({
     title: { type: String, required: true, trim: true, maxlength: 120 },
@@ -1438,6 +1483,7 @@ const studentCertificateSchema = new mongoose.Schema({
 studentCertificateSchema.index({ issuedAt: -1 });
 const StudentCertificate = mongoose.model('StudentCertificate', studentCertificateSchema);
 const StudentPresenceDay = mongoose.model('StudentPresenceDay', studentPresenceDaySchema);
+const MonthlyVisitor = mongoose.model('MonthlyVisitor', monthlyVisitorSchema);
 
 async function recordStudentPresence(userId, occurredAt = new Date()) {
     const timestamp = new Date(occurredAt);
@@ -1759,11 +1805,43 @@ const getOrCreateCourseProgress = async (userId) => {
 };
 
 const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) => {
-    const modules = await QuizModule.find({ courseId, active: true })
+    const modules = await QuizModule.find({ courseId, active: true, key: { $ne: 'unclassified' } })
         .sort({ sortOrder: 1, _id: 1 })
         .lean();
     const synchronized = [];
+    const assignmentTasks = modules.length
+        ? await CourseAssignment.find({
+            courseId,
+            moduleId: { $in: modules.map((module) => module._id) },
+            active: true
+        }).select('_id moduleId createdAt').lean()
+        : [];
+    const assignmentTaskIds = assignmentTasks.map((task) => task._id);
+    const latestSubmissions = assignmentTaskIds.length
+        ? await StudentAssignment.aggregate([
+            {
+                $match: {
+                    userId: new mongoose.Types.ObjectId(String(userId)),
+                    taskId: { $in: assignmentTaskIds }
+                }
+            },
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $group: { _id: '$taskId', status: { $first: '$status' } } }
+        ])
+        : [];
+    const latestStatusByTaskId = new Map(latestSubmissions.map((submission) => [
+        String(submission._id),
+        submission.status || 'en_attente'
+    ]));
+    const assignmentTasksByModuleId = new Map();
+    assignmentTasks.forEach((task) => {
+        const key = String(task.moduleId);
+        const groupedTasks = assignmentTasksByModuleId.get(key) || [];
+        groupedTasks.push(task);
+        assignmentTasksByModuleId.set(key, groupedTasks);
+    });
     let previousModulesPassed = true;
+    let previousHomeworkApproved = true;
     const completedVideoIds = new Set(courseProgress.completedVideoIds || []);
 
     for (const module of modules) {
@@ -1785,7 +1863,7 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
             try {
                 progress = await QuizModuleProgress.create({
                     ...filter,
-                    status: previousModulesPassed ? 'en_cours' : 'verrouille'
+                    status: previousModulesPassed && previousHomeworkApproved ? 'en_cours' : 'verrouille'
                 });
             } catch (error) {
                 if (error.code !== 11000) throw error;
@@ -1796,10 +1874,11 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
 
         const wasPassed = progress.status === 'reussi' || progress.manuallyUnlocked;
         let nextStatus = progress.status;
-        if (wasPassed || (isNewProgress && videoIds.length > 0 && videosCompleted)
-            || (videosCompleted && !quizRequired && previousModulesPassed)) {
+        if (wasPassed
+            || (isNewProgress && videoIds.length > 0 && videosCompleted && previousHomeworkApproved)
+            || (videosCompleted && !quizRequired && previousModulesPassed && previousHomeworkApproved)) {
             nextStatus = 'reussi';
-        } else if (previousModulesPassed) {
+        } else if (previousModulesPassed && previousHomeworkApproved) {
             nextStatus = videosCompleted && quizRequired ? 'quiz_a_passer' : 'en_cours';
         } else if (!wasPassed) {
             nextStatus = 'verrouille';
@@ -1818,7 +1897,13 @@ const synchronizeQuizModuleProgress = async (userId, courseId, courseProgress) =
             quizRequired,
             videosCompleted
         });
+        const moduleAssignmentsApproved = hasModuleAssignmentsApproved(
+            progress,
+            assignmentTasksByModuleId.get(String(module._id)) || [],
+            latestStatusByTaskId
+        );
         previousModulesPassed = nextStatus === 'reussi';
+        previousHomeworkApproved = previousHomeworkApproved && moduleAssignmentsApproved;
     }
 
     for (const entry of synchronized) {
@@ -1843,10 +1928,56 @@ const isCourseVideoModuleUnlocked = async (userId, courseId, videoId, courseProg
         return indexes.length > 0 && Math.max(...indexes) < videoIndex;
     });
     const blockedModule = requiredBefore.find((entry) => entry.progress.status !== 'reussi');
+    if (blockedModule) {
+        return {
+            allowed: false,
+            module: targetIndex >= 0 ? modules[targetIndex].module : null,
+            blockedBy: blockedModule.module
+        };
+    }
+
+    const requiredModuleIds = requiredBefore.map((entry) => entry.module._id);
+    const requiredTasks = requiredModuleIds.length
+        ? await CourseAssignment.find({
+            courseId,
+            moduleId: { $in: requiredModuleIds },
+            active: true
+        }).select('_id moduleId createdAt').lean()
+        : [];
+    let latestStatusByTaskId = new Map();
+    if (requiredTasks.length) {
+        const latestSubmissions = await StudentAssignment.aggregate([
+            {
+                $match: {
+                    userId: new mongoose.Types.ObjectId(String(userId)),
+                    taskId: { $in: requiredTasks.map((task) => task._id) }
+                }
+            },
+            { $sort: { createdAt: -1, _id: -1 } },
+            { $group: { _id: '$taskId', status: { $first: '$status' } } }
+        ]);
+        latestStatusByTaskId = new Map(latestSubmissions.map((submission) => [
+            String(submission._id),
+            submission.status || 'en_attente'
+        ]));
+    }
+    const progressByModuleId = new Map(requiredBefore.map((entry) => [
+        String(entry.module._id),
+        entry.progress
+    ]));
+    const blockedAssignmentTask = requiredTasks.find((task) => !hasModuleAssignmentsApproved(
+        progressByModuleId.get(String(task.moduleId)),
+        requiredTasks.filter((candidate) => String(candidate.moduleId) === String(task.moduleId)),
+        latestStatusByTaskId
+    ));
+    const blockedAssignmentModule = blockedAssignmentTask
+        ? requiredBefore.find((entry) => String(entry.module._id) === String(blockedAssignmentTask.moduleId))
+        : null;
     return {
-        allowed: !blockedModule,
+        allowed: !blockedAssignmentModule,
         module: targetIndex >= 0 ? modules[targetIndex].module : null,
-        blockedBy: blockedModule?.module || null
+        blockedBy: blockedAssignmentModule?.module || null,
+        blockedByAssignment: Boolean(blockedAssignmentModule)
     };
 };
 
@@ -2720,6 +2851,18 @@ const aggregateDashboardPayments = (model, sixMonthStart, thirtyDayStart, rangeE
         }
     }
 ]);
+
+app.get('/api/admin/visitors/monthly', requireCourseAdmin, async (req, res) => {
+    try {
+        const monthKey = getPortAuPrinceMonthKey(new Date());
+        const count = await MonthlyVisitor.countDocuments({ monthKey });
+        res.set('Cache-Control', 'private, no-store');
+        return res.json({ success: true, monthKey, count });
+    } catch (error) {
+        console.error('Admin monthly visitor count failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger le nombre de visiteurs du mois.' });
+    }
+});
 
 app.get('/api/admin/dashboard/overview', requireCourseAdmin, async (req, res) => {
     const rangeValue = String(req.query.range || '14');
@@ -5324,8 +5467,8 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
             User.findById(req.user.id).select('name nameOnCertificate email').lean(),
             CourseEnrollmentAccess.find({ userId: req.user.id }).select('courseId grantedAt').lean(),
             getOrCreateCourseProgress(req.user.id),
-            StudentAssignment.find({ userId: req.user.id }).sort({ createdAt: -1 }).limit(50).lean(),
-            CourseAssignment.find({}).sort({ dueAt: 1 }).lean(),
+            StudentAssignment.find({ userId: req.user.id }).sort({ createdAt: -1, _id: -1 }).limit(50).lean(),
+            CourseAssignment.find({}).populate('moduleId', 'title').sort({ dueAt: 1 }).lean(),
             CourseDocument.find({}).select('courseId fileName storageId').lean(),
             StudentCertificate.find({ studentId: req.user.id }).sort({ issuedAt: -1 }).select('formation certificateNumber issuedAt').lean(),
             StudentResult.find({ email: sanitizeEmail(req.user.email), active: true })
@@ -5337,9 +5480,39 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
         ]);
         if (!user) return res.status(401).json({ success: false, message: 'Session étudiant invalide.' });
         const courseIds = new Set(accesses.map((access) => access.courseId));
-        const activeTasks = homeworkTasks.filter((task) => task.active && courseIds.has(task.courseId));
+        const moduleProgressByCourse = new Map();
+        for (const courseId of courseIds) {
+            moduleProgressByCourse.set(
+                courseId,
+                await synchronizeQuizModuleProgress(req.user.id, courseId, progress)
+            );
+        }
+        const getTaskModuleProgress = (task) => (moduleProgressByCourse.get(task.courseId) || [])
+            .find((entry) => String(entry.module._id) === String(task.moduleId?._id || task.moduleId));
+        const isTaskApplicableToStudent = (task) => {
+            if (!task.moduleId) return true;
+            const moduleEntry = getTaskModuleProgress(task);
+            return Boolean(moduleEntry && isAssignmentApplicableToStudent(moduleEntry.progress, task));
+        };
+        const activeTasks = homeworkTasks.filter((task) => {
+            if (!task.active || !courseIds.has(task.courseId)) return false;
+            if (!task.moduleId) return true;
+            const moduleEntry = getTaskModuleProgress(task);
+            return Boolean(moduleEntry
+                && moduleEntry.progress.status !== 'verrouille'
+                && isTaskApplicableToStudent(task));
+        });
+        const homeworkCourseIds = [...new Set(homeworkTasks
+            .filter((task) => task.active && courseIds.has(task.courseId) && isTaskApplicableToStudent(task))
+            .map((task) => task.courseId))];
         const tasksById = new Map(activeTasks.map((task) => [String(task._id), task]));
         homeworkTasks.forEach((task) => tasksById.set(String(task._id), task));
+        const latestAssignmentsByTaskId = new Map();
+        assignments.forEach((assignment) => {
+            if (assignment.taskId && !latestAssignmentsByTaskId.has(String(assignment.taskId))) {
+                latestAssignmentsByTaskId.set(String(assignment.taskId), assignment);
+            }
+        });
         const uploadedDocuments = new Map(documents.map((document) => [document.courseId, document]));
         const documentDetails = await Promise.all(COURSE_ACCESS_CATEGORIES.map(async (courseId) => {
             const uploadedDocument = uploadedDocuments.get(courseId);
@@ -5470,13 +5643,6 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                 unlockedVideoIds: progress.unlockedVideoIds.filter(isAuthorizedVideo),
                 completedVideoIds: progress.completedVideoIds.filter(isAuthorizedVideo)
             },
-            homeworkTasks: activeTasks.map((task) => ({
-                id: String(task._id),
-                courseId: task.courseId,
-                title: task.title,
-                instructions: task.instructions,
-                dueAt: task.dueAt
-            })),
             documents: documentDetails,
             certificateProgress: certificateProgress.filter((item) => courseIds.has(item.courseId)),
             certificates: certificates.map((certificate) => ({
@@ -5496,8 +5662,25 @@ app.get('/api/student/dashboard', authenticate, async (req, res) => {
                     fileName: assignment.fileName,
                     mimeType: assignment.mimeType,
                     size: assignment.size,
-                    createdAt: assignment.createdAt
-                }))
+                    createdAt: assignment.createdAt,
+                    status: assignment.taskId ? (assignment.status || 'en_attente') : '',
+                    reviewComment: assignment.taskId ? (assignment.reviewComment || '') : ''
+                })),
+            homeworkCourseIds,
+            homeworkTasks: activeTasks.map((task) => {
+                const latestAssignment = latestAssignmentsByTaskId.get(String(task._id));
+                return {
+                    id: String(task._id),
+                    courseId: task.courseId,
+                    moduleId: task.moduleId ? String(task.moduleId._id || task.moduleId) : '',
+                    moduleTitle: task.moduleId?.title || '',
+                    title: task.title,
+                    instructions: task.instructions,
+                    dueAt: task.dueAt,
+                    status: latestAssignment ? (latestAssignment.status || 'en_attente') : '',
+                    reviewComment: latestAssignment?.reviewComment || ''
+                };
+            })
         });
     } catch (error) {
         console.error('Get student dashboard error:', error);
@@ -5521,10 +5704,50 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
             return res.status(403).json({ success: false, message: 'Vous n’avez pas accès à cette formation.' });
         }
         const taskId = String(req.body?.taskId || '').trim();
-        if (taskId && (!mongoose.isValidObjectId(taskId)
-            || !await CourseAssignment.exists({ _id: taskId, courseId, active: true }))) {
-            await fs.promises.unlink(uploadedPath);
-            return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
+        let homeworkTask = null;
+        if (taskId) {
+            if (!mongoose.isValidObjectId(taskId)) {
+                await fs.promises.unlink(uploadedPath);
+                return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
+            }
+            homeworkTask = await CourseAssignment.findOne({ _id: taskId, courseId, active: true }).lean();
+            if (!homeworkTask) {
+                await fs.promises.unlink(uploadedPath);
+                return res.status(400).json({ success: false, message: 'Le devoir sélectionné est invalide ou n’est plus disponible.' });
+            }
+            if (homeworkTask.moduleId) {
+                const module = await QuizModule.findOne({
+                    _id: homeworkTask.moduleId,
+                    courseId,
+                    active: true,
+                    key: { $ne: 'unclassified' }
+                }).lean();
+                const moduleProgress = module
+                    ? await QuizModuleProgress.findOne({
+                        userId: String(req.user.id),
+                        formation: module.formation,
+                        moduleId: module._id
+                    }).lean()
+                    : null;
+                if (!moduleProgress || moduleProgress.status === 'verrouille') {
+                    await fs.promises.unlink(uploadedPath);
+                    return res.status(403).json({ success: false, message: 'Ce devoir sera disponible lorsque vous atteindrez son module.' });
+                }
+            }
+            const previousSubmission = await StudentAssignment.findOne({
+                userId: req.user.id,
+                taskId: homeworkTask._id
+            }).sort({ createdAt: -1, _id: -1 }).select('status').lean();
+            const previousStatus = previousSubmission?.status || 'en_attente';
+            if (previousSubmission && !canResubmitHomework(previousStatus)) {
+                await fs.promises.unlink(uploadedPath);
+                return res.status(409).json({
+                    success: false,
+                    message: previousStatus === 'approuve'
+                        ? 'Ce devoir a déjà été approuvé.'
+                        : 'Ce devoir est déjà en attente de vérification.'
+                });
+            }
         }
         if (!await hasExpectedStudentAssignmentSignature(req.file)) {
             await fs.promises.unlink(uploadedPath);
@@ -5542,6 +5765,7 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
             userId: req.user.id,
             courseId,
             taskId: taskId || null,
+            status: taskId ? 'en_attente' : null,
             fileName,
             storageId,
             mimeType: req.studentAssignmentMimeType,
@@ -5559,6 +5783,7 @@ app.post('/api/student/assignments', requireStudentBearerToken, authenticate, pa
                 fileName: assignment.fileName,
                 mimeType: assignment.mimeType,
                 size: assignment.size,
+                status: assignment.taskId ? (assignment.status || 'en_attente') : '',
                 createdAt: assignment.createdAt
             }
         });
@@ -5737,7 +5962,9 @@ app.post('/api/course-progress/start', authenticate, async (req, res) => {
             return res.status(403).json({
                 success: false,
                 code: 'QUIZ_MODULE_LOCKED',
-                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                message: moduleGate.blockedByAssignment
+                    ? `Faites approuver le devoir du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                    : `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
             });
         }
 
@@ -6105,13 +6332,18 @@ app.get('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =>
         filter.courseId = courseId;
     }
     try {
-        const assignments = await CourseAssignment.find(filter).sort({ dueAt: 1 }).lean();
+        const assignments = await CourseAssignment.find(filter)
+            .populate('moduleId', 'title')
+            .sort({ dueAt: 1 })
+            .lean();
         return res.json({
             success: true,
             assignments: assignments.map((assignment) => ({
                 id: String(assignment._id),
                 courseId: assignment.courseId,
                 courseName: COURSE_TITLES[assignment.courseId],
+                moduleId: assignment.moduleId ? String(assignment.moduleId._id || assignment.moduleId) : '',
+                moduleTitle: assignment.moduleId?.title || '',
                 title: assignment.title,
                 instructions: assignment.instructions,
                 dueAt: assignment.dueAt
@@ -6123,12 +6355,39 @@ app.get('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =>
     }
 });
 
+app.get('/api/admin/course-assignments/modules', requireCourseAdmin, async (req, res) => {
+    const courseId = String(req.query.courseId || '');
+    if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+        return res.status(400).json({ success: false, message: 'Formation invalide.' });
+    }
+    try {
+        const modules = await QuizModule.find({ courseId, active: true, key: { $ne: 'unclassified' } })
+            .select('title key sortOrder')
+            .sort({ sortOrder: 1, _id: 1 })
+            .lean();
+        return res.json({
+            success: true,
+            modules: modules.map((module) => ({
+                id: String(module._id),
+                title: module.title,
+                key: module.key,
+                sortOrder: module.sortOrder
+            }))
+        });
+    } catch (error) {
+        console.error('Admin course assignment modules list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les modules de cette formation.' });
+    }
+});
+
 app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) => {
     const courseId = String(req.body?.courseId || '');
+    const moduleId = String(req.body?.moduleId || '').trim();
     const title = String(req.body?.title || '').trim();
     const instructions = String(req.body?.instructions || '').trim();
     const dueAt = new Date(req.body?.dueAt);
     if (!COURSE_ACCESS_CATEGORIES.includes(courseId)
+        || !mongoose.isValidObjectId(moduleId)
         || !title || title.length > 120
         || !instructions || instructions.length > 2000
         || !Number.isFinite(dueAt.getTime())
@@ -6136,8 +6395,11 @@ app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =
         return res.status(400).json({ success: false, message: 'Vérifiez la formation, le titre, la consigne et une date limite future.' });
     }
     try {
+        const module = await QuizModule.findOne({ _id: moduleId, courseId, active: true }).select('title').lean();
+        if (!module) return res.status(400).json({ success: false, message: 'Sélectionnez un module actif de cette formation.' });
         const assignment = await CourseAssignment.create({
             courseId,
+            moduleId,
             title,
             instructions,
             dueAt,
@@ -6150,6 +6412,8 @@ app.post('/api/admin/course-assignments', requireCourseAdmin, async (req, res) =
                 id: String(assignment._id),
                 courseId,
                 courseName: COURSE_TITLES[courseId],
+                moduleId,
+                moduleTitle: module.title,
                 title: assignment.title,
                 instructions: assignment.instructions,
                 dueAt: assignment.dueAt
@@ -6176,6 +6440,135 @@ app.delete('/api/admin/course-assignments/:id', requireCourseAdmin, async (req, 
     } catch (error) {
         console.error('Admin course assignment archive failed:', error);
         return res.status(500).json({ success: false, message: 'Impossible de retirer le devoir.' });
+    }
+});
+
+app.get('/api/admin/student-assignments', requireCourseAdmin, async (req, res) => {
+    const filter = { taskId: { $ne: null } };
+    if (req.query.courseId) {
+        const courseId = String(req.query.courseId);
+        if (!COURSE_ACCESS_CATEGORIES.includes(courseId)) {
+            return res.status(400).json({ success: false, message: 'Formation invalide.' });
+        }
+        filter.courseId = courseId;
+    }
+    try {
+        const assignments = await StudentAssignment.find(filter)
+            .populate('userId', 'name nameOnCertificate email')
+            .populate({
+                path: 'taskId',
+                select: 'title courseId moduleId',
+                populate: { path: 'moduleId', select: 'title' }
+            })
+            .sort({ createdAt: -1 })
+            .limit(300)
+            .lean();
+        return res.json({
+            success: true,
+            assignments: assignments.map((assignment) => ({
+                id: String(assignment._id),
+                courseId: assignment.courseId,
+                courseName: COURSE_TITLES[assignment.courseId],
+                moduleTitle: assignment.taskId?.moduleId?.title || 'Module archivé',
+                taskTitle: assignment.taskId?.title || 'Devoir archivé',
+                studentName: assignment.userId?.nameOnCertificate || assignment.userId?.name || 'Étudiant',
+                studentEmail: assignment.userId?.email || '',
+                fileName: assignment.fileName,
+                mimeType: assignment.mimeType,
+                size: assignment.size,
+                createdAt: assignment.createdAt,
+                status: assignment.taskId ? (assignment.status || 'en_attente') : '',
+                reviewComment: assignment.taskId ? (assignment.reviewComment || '') : ''
+            }))
+        });
+    } catch (error) {
+        console.error('Admin student assignments list failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de charger les devoirs reçus.' });
+    }
+});
+
+app.get('/api/admin/student-assignments/:id/download', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
+    }
+    try {
+        const assignment = await StudentAssignment.findOne({
+            _id: req.params.id,
+            taskId: { $ne: null }
+        }).lean();
+        if (!assignment) return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
+        const bucket = new mongoose.mongo.GridFSBucket(mongoose.connection.db, { bucketName: 'studentAssignments' });
+        const fileCursor = bucket.find({ _id: assignment.storageId });
+        const fileExists = await fileCursor.hasNext();
+        await fileCursor.close();
+        if (!fileExists) return res.status(404).json({ success: false, message: 'Fichier introuvable.' });
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Content-Type-Options', 'nosniff');
+        res.type(assignment.mimeType);
+        res.attachment(assignment.fileName);
+        bucket.openDownloadStream(assignment.storageId)
+            .on('error', (error) => {
+                console.error('Admin student assignment GridFS stream failed:', error);
+                if (!res.headersSent) res.status(500).json({ success: false, message: 'Impossible de télécharger ce devoir.' });
+                else res.destroy(error);
+            })
+            .pipe(res);
+    } catch (error) {
+        console.error('Admin student assignment download failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible de télécharger ce devoir.' });
+    }
+});
+
+app.post('/api/admin/student-assignments/:id/review', requireCourseAdmin, async (req, res) => {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+        return res.status(400).json({ success: false, message: 'Identifiant de soumission invalide.' });
+    }
+    const status = String(req.body?.status || '');
+    const reviewComment = String(req.body?.comment || '').trim();
+    if (!['approuve', 'refuse'].includes(status)
+        || reviewComment.length > 1000
+        || (status === 'refuse' && !reviewComment)) {
+        return res.status(400).json({
+            success: false,
+            message: status === 'refuse'
+                ? 'Un commentaire est obligatoire pour refuser le devoir.'
+                : 'La décision ou le commentaire est invalide.'
+        });
+    }
+    try {
+        const assignment = await StudentAssignment.findOne({
+            _id: req.params.id,
+            taskId: { $ne: null }
+        });
+        if (!assignment) return res.status(404).json({ success: false, message: 'Soumission introuvable.' });
+        const latestSubmission = await StudentAssignment.findOne({
+            userId: assignment.userId,
+            taskId: assignment.taskId
+        }).sort({ createdAt: -1, _id: -1 }).select('_id').lean();
+        if (!latestSubmission || String(latestSubmission._id) !== String(assignment._id)) {
+            return res.status(409).json({ success: false, message: 'Une soumission plus récente existe; vérifiez-la à la place.' });
+        }
+        if (assignment.status === 'approuve' || assignment.status === 'refuse') {
+            return res.status(409).json({ success: false, message: 'Cette soumission a déjà été examinée.' });
+        }
+        assignment.status = status;
+        assignment.reviewComment = reviewComment;
+        assignment.reviewedBy = req.admin.email;
+        assignment.reviewedAt = new Date();
+        await assignment.save();
+        return res.json({
+            success: true,
+            message: status === 'approuve' ? 'Le devoir a été approuvé.' : 'Le devoir a été refusé; l’étudiant peut le renvoyer.',
+            assignment: {
+                id: String(assignment._id),
+                status: assignment.status,
+                reviewComment: assignment.reviewComment,
+                reviewedAt: assignment.reviewedAt
+            }
+        });
+    } catch (error) {
+        console.error('Admin student assignment review failed:', error);
+        return res.status(500).json({ success: false, message: 'Impossible d’enregistrer la décision sur ce devoir.' });
     }
 });
 
@@ -6787,7 +7180,9 @@ app.post('/api/course-progress/unlock', authenticate, async (req, res) => {
             return res.status(403).json({
                 success: false,
                 code: 'QUIZ_MODULE_LOCKED',
-                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                message: moduleGate.blockedByAssignment
+                    ? `Faites approuver le devoir du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                    : `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
             });
         }
         const previousVideoId = videoIndex > 0 ? getCourseVideoId(courseId, videoIndex - 1) : null;
@@ -6826,7 +7221,9 @@ app.post('/api/course-progress/complete', authenticate, async (req, res) => {
             return res.status(403).json({
                 success: false,
                 code: 'QUIZ_MODULE_LOCKED',
-                message: `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                message: moduleGate.blockedByAssignment
+                    ? `Faites approuver le devoir du module « ${moduleGate.blockedBy.title} » pour continuer.`
+                    : `Réussissez d’abord le quiz du module « ${moduleGate.blockedBy.title} » pour continuer.`
             });
         }
         const videoIndex = getCourseVideoIndex(courseId, videoId);
