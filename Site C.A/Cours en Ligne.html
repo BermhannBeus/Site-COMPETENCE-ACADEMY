@@ -61,9 +61,6 @@
     window.__CA_CONFIG__.courseSessionVerified = false;
     const COURSE_SESSION_TIMEOUT_MS = 15000;
     const COURSE_ABSENCE_STORAGE_KEY = 'ca_course_departed_at';
-    const COURSE_ABSENCE_TIMEOUT_MS = 300000;
-    let courseAbsenceTimer = null;
-    let coursePageDeparted = false;
     let quizExitLogoutStarted = false;
     window.__CA_CONFIG__.studentQuizViewActive = false;
     window.__CA_CONFIG__.renderStudentAvatar = function(image, fallback, user) {
@@ -292,11 +289,6 @@
     }
 
     function clearCourseDeparture() {
-        coursePageDeparted = false;
-        if (courseAbsenceTimer !== null) {
-            clearTimeout(courseAbsenceTimer);
-            courseAbsenceTimer = null;
-        }
         try {
             localStorage.removeItem(COURSE_ABSENCE_STORAGE_KEY);
         } catch (error) {
@@ -325,53 +317,13 @@
     }
     window.__CA_CONFIG__.leaveQuizSession = leaveQuizSession;
 
-    function expireCourseSessionAfterAbsence() {
-        if (!coursePageDeparted || document.visibilityState === 'visible') return;
-        clearCourseDeparture();
-        const logout = window.deconnecterEtudiant;
-        if (typeof logout === 'function') {
-            void logout();
-        } else {
-            clearLocalStudentSession();
-            redirectToLogin(true);
-        }
-    }
-
     function recordCourseDeparture() {
         if (window.__CA_CONFIG__.studentQuizViewActive) {
             leaveQuizSession();
-            return;
         }
-        if (coursePageDeparted) return;
-        coursePageDeparted = true;
-        let departedAt = Date.now();
-        try {
-            const existingDeparture = Number(localStorage.getItem(COURSE_ABSENCE_STORAGE_KEY));
-            if (Number.isFinite(existingDeparture) && existingDeparture > 0) departedAt = existingDeparture;
-            localStorage.setItem(COURSE_ABSENCE_STORAGE_KEY, String(departedAt));
-        } catch (error) {
-            console.warn('Le départ temporaire ne peut pas être mémorisé.', error);
-        }
-        const remaining = Math.max(0, COURSE_ABSENCE_TIMEOUT_MS - (Date.now() - departedAt));
-        courseAbsenceTimer = window.setTimeout(expireCourseSessionAfterAbsence, remaining);
     }
 
     function restoreCourseSessionAfterAbsence() {
-        let departedAt = 0;
-        try {
-            departedAt = Number(localStorage.getItem(COURSE_ABSENCE_STORAGE_KEY));
-        } catch (error) {
-            console.warn('Le départ temporaire ne peut pas être lu.', error);
-        }
-        if (!Number.isFinite(departedAt) || departedAt <= 0) {
-            clearCourseDeparture();
-            return false;
-        }
-        if (Date.now() - departedAt >= COURSE_ABSENCE_TIMEOUT_MS) {
-            clearCourseDeparture();
-            clearLocalStudentSession();
-            return true;
-        }
         clearCourseDeparture();
         return false;
     }
@@ -409,20 +361,14 @@
 
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-            if (restoreCourseSessionAfterAbsence()) {
-                redirectToLogin(true);
-                return;
-            }
+            restoreCourseSessionAfterAbsence();
             sendSessionHeartbeat();
-        } else {
-            recordCourseDeparture();
-        }
+        } else recordCourseDeparture();
     });
 
     async function sendSessionHeartbeat() {
         if (sessionHeartbeatDisabled
-            || window.location.protocol === 'file:'
-            || document.visibilityState !== 'visible') return;
+            || window.location.protocol === 'file:') return;
 
         const token = getStudentSessionToken();
         const headers = {};
@@ -473,10 +419,14 @@
     function sendPresenceBeacon() {
         if (window.location.protocol === 'file:') return;
         const token = getStudentSessionToken();
-        if (!token || token === 'undefined') return;
 
         const endpoint = `${window.__CA_CONFIG__.apiBaseUrl}/auth/heartbeat`;
-        const body = new URLSearchParams({ token });
+        const body = new URLSearchParams();
+        const headers = {};
+        if (token && token !== 'undefined') {
+            body.set('token', token);
+            headers.Authorization = `Bearer ${token}`;
+        }
         try {
             if (navigator.sendBeacon && navigator.sendBeacon(endpoint, body)) return;
             const controller = new AbortController();
@@ -484,7 +434,7 @@
             fetch(endpoint, {
                 method: 'POST',
                 credentials: 'include',
-                headers: { Authorization: `Bearer ${token}` },
+                headers,
                 keepalive: true,
                 signal: controller.signal
             }).catch(() => {}).finally(() => window.clearTimeout(timeoutId));
@@ -2348,7 +2298,7 @@
     }, { once: true });
 
 </script>
-<script defer src="/student-dashboard-loader.js?v=20261224-dashboard-open1"></script>
+<script defer src="/student-dashboard-loader.js?v=20261224-session-upload1"></script>
 
     <script defer src="/global-loading.js?v=20261223-perf1"></script>
 </body>
