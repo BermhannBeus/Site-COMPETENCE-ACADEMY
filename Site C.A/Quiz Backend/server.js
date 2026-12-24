@@ -1577,6 +1577,25 @@ async function getOrCreateQuizCourseProgress(userId) {
   }
 }
 
+const HOMEWORK_LATE_GRACE_MS = 15 * 60 * 1000;
+
+function isHomeworkWindowExpired(homeworkWindow, now = new Date()) {
+  if (homeworkWindow?.status === 'refused' && homeworkWindow.refusalReason === 'deadline') return true;
+  if (homeworkWindow?.status !== 'open') return false;
+  const deadlineTime = new Date(homeworkWindow.deadlineAt).getTime();
+  const currentTime = new Date(now).getTime();
+  return Number.isFinite(deadlineTime)
+    && Number.isFinite(currentTime)
+    && currentTime > deadlineTime + HOMEWORK_LATE_GRACE_MS;
+}
+
+function getUnexpiredHomeworkTasks(tasks, homeworkWindowsByTaskId, now) {
+  return tasks.filter((task) => !isHomeworkWindowExpired(
+    homeworkWindowsByTaskId.get(String(task._id)),
+    now
+  ));
+}
+
 async function synchronizeStudentModuleProgress(userId, formation) {
   const [modules, courseProgress] = await Promise.all([
     QuizModule.find({ formation, active: true, key: { $ne: 'unclassified' } }).sort({ sortOrder: 1, _id: 1 }).lean(),
@@ -1596,14 +1615,22 @@ async function synchronizeStudentModuleProgress(userId, formation) {
       projection: { _id: 1, moduleId: 1, createdAt: 1 }
     }).toArray()
     : [];
-  const assignmentSubmissions = assignmentTasks.length
-    ? await mongoose.connection.collection('studentassignments').find({
-      userId: new mongoose.Types.ObjectId(userId),
-      taskId: { $in: assignmentTasks.map((task) => task._id) }
-    }, {
-      projection: { taskId: 1, status: 1, createdAt: 1 }
-    }).sort({ createdAt: -1, _id: -1 }).toArray()
-    : [];
+  const [assignmentSubmissions, homeworkWindows] = assignmentTasks.length
+    ? await Promise.all([
+      mongoose.connection.collection('studentassignments').find({
+        userId: new mongoose.Types.ObjectId(userId),
+        taskId: { $in: assignmentTasks.map((task) => task._id) }
+      }, {
+        projection: { taskId: 1, status: 1, createdAt: 1 }
+      }).sort({ createdAt: -1, _id: -1 }).toArray(),
+      mongoose.connection.collection('studenthomeworkwindows').find({
+        userId: new mongoose.Types.ObjectId(userId),
+        taskId: { $in: assignmentTasks.map((task) => task._id) }
+      }, {
+        projection: { taskId: 1, status: 1, refusalReason: 1, deadlineAt: 1 }
+      }).toArray()
+    ])
+    : [[], []];
   const latestStatusByTaskId = new Map();
   assignmentSubmissions.forEach((submission) => {
     const key = String(submission.taskId);
@@ -1611,6 +1638,10 @@ async function synchronizeStudentModuleProgress(userId, formation) {
       latestStatusByTaskId.set(key, submission.status || 'en_attente');
     }
   });
+  const homeworkWindowsByTaskId = new Map(homeworkWindows.map((homeworkWindow) => [
+    String(homeworkWindow.taskId),
+    homeworkWindow
+  ]));
   const assignmentTasksByModuleId = new Map();
   assignmentTasks.forEach((task) => {
     const key = String(task.moduleId);
@@ -1665,9 +1696,14 @@ async function synchronizeStudentModuleProgress(userId, formation) {
       activeQuestionCount,
       blockedByHomework: blockedByHomeworkForModule
     });
+    const moduleHomeworkTasks = getUnexpiredHomeworkTasks(
+      assignmentTasksByModuleId.get(String(module._id)) || [],
+      homeworkWindowsByTaskId,
+      new Date()
+    );
     const moduleAssignmentsApproved = hasModuleAssignmentsApproved(
       progress,
-      assignmentTasksByModuleId.get(String(module._id)) || [],
+      moduleHomeworkTasks,
       latestStatusByTaskId
     );
     previousModulesPassed = nextStatus === 'reussi';
