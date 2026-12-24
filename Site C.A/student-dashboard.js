@@ -62,10 +62,6 @@
     const avatarFallback = document.getElementById('sdAvatarFallback');
     let activeTab = 'courses';
     function setActiveTab(nextTab) {
-        if (activeTab === 'quizzes' && nextTab !== 'quizzes') {
-            window.__CA_CONFIG__?.leaveQuizSession?.();
-            return false;
-        }
         activeTab = nextTab;
         if (window.__CA_CONFIG__) {
             window.__CA_CONFIG__.studentQuizViewActive = activeTab === 'quizzes';
@@ -100,7 +96,6 @@
     let liveSessionLoadState = 'idle';
     let liveSessionRequestId = 0;
     let previousFocus = null;
-    let redirectingToLogin = false;
     const homeworkFileSelections = new Map();
     const homeworkUploadsInFlight = new Set();
 
@@ -146,10 +141,6 @@
         liveSessionLoadState = 'idle';
         liveSessionRequestId += 1;
 
-        const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
-        if (pathname === '/login' || pathname === '/login.html' || redirectingToLogin) return true;
-        redirectingToLogin = true;
-        window.location.replace('/Login.html');
         return true;
     }
 
@@ -319,7 +310,6 @@
     }
 
     function quizServiceErrorMessage(error, resource = 'le service Quiz') {
-        redirectExpiredStudentSession(error);
         const detail = typeof error?.message === 'string' ? error.message.trim() : '';
         const status = Number.isInteger(error?.status) ? ` (HTTP ${error.status})` : '';
         if (detail) return `Erreur du service Quiz pour ${resource}${status} : ${detail}`;
@@ -1123,10 +1113,6 @@
             } catch (certificateError) {
                 if (requestId !== quizCertificatesRequestId
                     || getStudentIdentity().token !== identity.token) return;
-                redirectExpiredStudentSession(certificateError);
-                if (certificateError?.status === 401) {
-                    studentSessionState = 'expired';
-                }
                 quizCertificatesState = 'error';
                 console.error('Échec du chargement des certificats depuis le service Quiz.', {
                     url: `${quizApiBase}/student/certificates`,
@@ -1457,7 +1443,10 @@
 
     function openDrawer(event) {
         event?.stopPropagation();
-        if (document.body.classList.contains('sd-open')) return;
+        if (document.body.classList.contains('sd-open')) {
+            void loadDashboard();
+            return;
+        }
         previousFocus = document.activeElement;
         document.body.classList.add('sd-open');
         drawer.setAttribute('aria-hidden', 'false');
@@ -1759,7 +1748,9 @@
                 await downloadQuizCertificate(quizCertificateButton.dataset.sdQuizCertificate);
                 setStatus('');
             } catch (error) {
-                setStatus(userFacingError(error), true);
+                setStatus(userFacingError(error, 'Ce certificat n’est pas disponible pour le moment.', {
+                    suppressSessionRedirect: true
+                }), true);
             } finally {
                 quizCertificateButton.disabled = false;
             }
@@ -1775,7 +1766,9 @@
                 );
                 setStatus('');
             } catch (error) {
-                setStatus(userFacingError(error), true);
+                setStatus(userFacingError(error, 'Ce certificat n’est pas disponible pour le moment.', {
+                    suppressSessionRedirect: true
+                }), true);
             } finally {
                 certificateButton.disabled = false;
             }
@@ -1857,4 +1850,5 @@
     }
     setTheme(theme);
     renderTabs();
+    if (document.body.classList.contains('sd-open')) openDrawer();
 })();
