@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="fr" class="auth-pending ca-global-loading-active">
+<html lang="fr">
+
 <head>
     <script>
         window.__deferredInstall = null;
@@ -28,2182 +29,1369 @@
             }
         })();
     </script>
-    <!--  ========================================================================== -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-BXD7WDY3JD"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>COMPETENCE ACADEMY | Accueil</title>
+    <meta name="description"
+        content="Competence Academy propose des formations professionnelles pratiques en informatique, graphisme, photographie, vidéographie et réseaux à Arcahaie, Haïti.">
+    <meta name="keywords"
+        content="Competence Academy, formation professionnelle Haïti, cours informatique Arcahaie, photographie, vidéographie, graphisme, réseaux informatiques">
+    <meta name="author" content="Competence Academy">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://competenceacademyht.com/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Competence Academy">
+    <meta property="og:title" content="Competence Academy | Formation professionnelle en Haïti">
+    <meta property="og:description"
+        content="Développez des compétences professionnelles pratiques avec Competence Academy à Arcahaie, Haïti.">
+    <meta property="og:url" content="https://competenceacademyht.com/">
+    <meta property="og:image" content="https://competenceacademyht.com/Logo.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Competence Academy | Formation professionnelle en Haïti">
+    <meta name="twitter:description"
+        content="Formations professionnelles pratiques en informatique, création et métiers techniques.">
+    <meta name="twitter:image" content="https://competenceacademyht.com/Logo.png">
+    <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    "name": "Competence Academy",
+    "url": "https://competenceacademyht.com/",
+    "logo": "https://competenceacademyht.com/Logo.png",
+    "description": "Centre de formation professionnelle pratique en Haïti.",
+    "foundingDate": "2024-06-15",
+    "address": {
+      "@type": "PostalAddress",
+      "addressLocality": "Arcahaie",
+      "addressRegion": "Ouest",
+      "addressCountry": "HT"
+    },
+    "email": "competenceacademy34@gmail.com",
+    "telephone": "+50948836113",
+    "sameAs": [
+      "https://wa.me/50948836113"
+    ]
+  }
+  </script>
+    <script>
+        window.caSplashStartedAt = performance.now();
+    </script>
+    <link rel="stylesheet" href="style.css?v=20261223-perf2">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+        media="print" onload="this.media='all'">
+    <noscript><link rel="stylesheet"
+        href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"></noscript>
+    <style>
+        .courses-section .course-card a[data-course-syllabus] {
+            display: flex;
+            width: 100%;
+            min-height: 48px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-top: auto;
+            padding: 12px 15px;
+            border: 1px solid #000641;
+            border-radius: 10px;
+            background: #000641;
+            color: #fff;
+            font: inherit;
+            font-size: .88rem;
+            font-weight: 800;
+            text-align: left;
+            text-decoration: none;
+            box-sizing: border-box;
+            cursor: pointer;
+            transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+        }
 
-  gtag('config', 'G-BXD7WDY3JD');
-</script>
+        .courses-section .course-card a[data-course-syllabus] > span[aria-hidden="true"] {
+            color: #ff6e00;
+            font-size: 1.25rem;
+            line-height: 1;
+            transition: transform .2s ease;
+        }
 
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>COMPETENCE ACADEMY | Cours en ligne</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+        .courses-section .course-card a[data-course-syllabus]:hover,
+        .courses-section .course-card a[data-course-syllabus]:focus-visible {
+            border-color: #0056b3;
+            background: #0056b3;
+            box-shadow: 0 8px 18px rgba(0, 86, 179, .24);
+            transform: translateY(-1px);
+        }
 
-<style>
-    html.auth-pending .course-card-wrapper {
-        visibility: hidden;
-    }
-</style>
-<script>
-    let sessionRedirectStarted = false;
+        .courses-section .course-card a[data-course-syllabus]:hover > span[aria-hidden="true"],
+        .courses-section .course-card a[data-course-syllabus]:focus-visible > span[aria-hidden="true"] {
+            transform: translateX(3px);
+        }
 
-    window.__CA_CONFIG__ = window.__CA_CONFIG__ || {};
-    window.__CA_CONFIG__.apiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5000/api'
-        : 'https://api.competenceacademyht.com/api';
-    window.__CA_CONFIG__.coursePageInitialized = false;
-    window.__CA_CONFIG__.courseSessionVerified = false;
-    const COURSE_SESSION_TIMEOUT_MS = 15000;
-    window.__CA_CONFIG__.renderStudentAvatar = function(image, fallback, user) {
-        if (!image || !fallback) return;
-        const name = typeof user?.name === 'string' ? user.name.trim() : '';
-        const initial = Array.from(name)[0]?.toLocaleUpperCase() || 'É';
-        const rawUrl = [user?.avatarUrl, user?.photoURL, user?.picture, user?.profileImage, user?.profilePicture, user?.avatar]
-            .find(value => typeof value === 'string' && value.trim());
-        let photoUrl = '';
-        if (rawUrl) {
-            try {
-                const url = new URL(rawUrl.trim(), window.location.href);
-                if (url.protocol === 'https:' || url.protocol === 'http:') photoUrl = url.href;
-            } catch (error) {
-                photoUrl = '';
+        .courses-section .course-card a[data-course-syllabus]:focus-visible {
+            outline: 3px solid rgba(255, 110, 0, .55);
+            outline-offset: 3px;
+        }
+
+        .courses-section .course-card a[data-course-syllabus][aria-disabled="true"] {
+            border-color: #667085;
+            background: #667085;
+            box-shadow: none;
+            cursor: not-allowed;
+            opacity: .8;
+            pointer-events: none;
+            transform: none;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .courses-section .course-card a[data-course-syllabus],
+            .courses-section .course-card a[data-course-syllabus] > span[aria-hidden="true"] {
+                transition: none;
             }
         }
 
-        fallback.textContent = initial;
-        image.referrerPolicy = 'no-referrer';
-        image.setAttribute('referrerpolicy', 'no-referrer');
-        image.alt = '';
-        image.onload = () => {
-            image.hidden = false;
-            fallback.hidden = true;
-        };
-        image.onerror = () => {
-            image.hidden = true;
-            fallback.hidden = false;
-            image.removeAttribute('src');
-        };
-        image.hidden = !photoUrl;
-        fallback.hidden = Boolean(photoUrl);
-        if (photoUrl) image.src = photoUrl;
-        else image.removeAttribute('src');
-    };
-
-    async function fetchBackendWithRetry(url, options = {}) {
-        const {
-            timeoutMs = 10000,
-            maxAttempts: requestedAttempts,
-            retryNetworkErrors = false,
-            ...fetchOptions
-        } = options;
-        if (window.location.protocol === 'file:') {
-            throw new TypeError('Network unavailable');
+        #splash-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 100000;
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            overflow: visible;
+            transition: opacity 220ms ease, visibility 0s linear 220ms;
         }
 
-        const isSafeToRetry = !fetchOptions.method || fetchOptions.method.toUpperCase() === 'GET';
-        const maxAttempts = Number.isInteger(requestedAttempts)
-            ? Math.max(1, requestedAttempts)
-            : isSafeToRetry ? 2 : 1;
-        let lastError;
+        #splash-screen .splash-content {
+            display: flex;
+            width: min(calc(100vw - 32px), 360px);
+            max-width: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(10px, 1.6vh, 18px);
+            padding: 24px;
+            box-sizing: border-box;
+        }
 
-        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-            const callerSignal = fetchOptions.signal;
-            const controller = callerSignal ? null : new AbortController();
-            const timeoutId = controller
-                ? window.setTimeout(() => controller.abort(), timeoutMs)
-                : null;
-            try {
-                const response = await fetch(url, {
-                    ...fetchOptions,
-                    signal: callerSignal || controller.signal
+        #splash-screen .splash-card {
+            display: contents;
+        }
+
+        #splash-screen .splash-logo {
+            display: block;
+            width: clamp(96px, 14vmin, 132px);
+            height: clamp(96px, 14vmin, 132px);
+            aspect-ratio: auto;
+            object-fit: contain;
+            flex-shrink: 0;
+            overflow: visible;
+            border: 0;
+            border-radius: 0;
+            clip-path: none;
+        }
+
+        #splash-screen .splash-title {
+            display: block;
+            width: auto;
+            max-width: calc(100vw - 48px);
+            margin: 0;
+            line-height: 1.1;
+            text-align: center;
+            white-space: nowrap;
+            font-size: clamp(18px, 2.4vmin, 22px);
+        }
+
+        #splash-screen .splash-loader-bar {
+            width: clamp(160px, 20vmin, 190px);
+            max-width: calc(100vw - 48px);
+            height: 3px;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        #splash-screen .splash-title span {
+            display: block;
+            white-space: nowrap;
+        }
+    </style>
+
+    <script>
+        try {
+            const savedHomeTheme = localStorage.getItem('ca-home-theme');
+            document.documentElement.dataset.theme = savedHomeTheme === 'dark' ? 'dark' : 'light';
+        } catch (error) {
+            document.documentElement.dataset.theme = 'light';
+            console.warn('Impossible de restaurer le thème enregistré.', error);
+        }
+    </script>
+    <script>
+        function applyHomeTheme(theme, persist) {
+            const nextTheme = theme === "dark" ? "dark" : "light";
+            document.documentElement.dataset.theme = nextTheme;
+            const toggle = document.getElementById("theme-toggle");
+            const icon = toggle && toggle.querySelector("i");
+            const label = nextTheme === "dark" ? "Passer au mode clair" : "Passer au mode sombre";
+
+            if (toggle) {
+                toggle.setAttribute("aria-label", label);
+                toggle.setAttribute("aria-pressed", String(nextTheme === "dark"));
+                toggle.title = label;
+            }
+            if (icon) {
+                icon.classList.toggle("fa-sun", nextTheme === "dark");
+                icon.classList.toggle("fa-moon", nextTheme !== "dark");
+            }
+
+            if (persist) {
+                try {
+                    localStorage.setItem("ca-home-theme", nextTheme);
+                } catch (error) {
+                    console.warn("Impossible d’enregistrer le thème choisi.", error);
+                }
+            }
+        }
+
+        function toggleHomeTheme() {
+            applyHomeTheme(document.documentElement.dataset.theme !== "dark" ? "dark" : "light", true);
+        }
+
+        function setMenuOpen(isOpen) {
+            const navLinks = document.getElementById("nav-links");
+            const menuButton = document.getElementById("menu-btn");
+            if (!navLinks || !menuButton) return;
+
+            navLinks.classList.toggle("active", isOpen);
+            menuButton.setAttribute("aria-expanded", String(isOpen));
+            menuButton.setAttribute("aria-label", isOpen ? "Fermer le menu" : "Ouvrir le menu");
+            menuButton.innerHTML = isOpen
+                ? '<i class="fa-solid fa-xmark" aria-hidden="true"></i>'
+                : '<i class="fa-solid fa-bars" aria-hidden="true"></i>';
+        }
+
+        function toggleMenu() {
+            const navLinks = document.getElementById("nav-links");
+            setMenuOpen(!navLinks?.classList.contains("active"));
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            applyHomeTheme(document.documentElement.dataset.theme, false);
+            const themeToggle = document.getElementById("theme-toggle");
+            if (themeToggle) themeToggle.addEventListener("click", toggleHomeTheme);
+            const menuButton = document.getElementById("menu-btn");
+            const navLinks = document.getElementById("nav-links");
+            if (menuButton) menuButton.addEventListener("click", toggleMenu);
+            if (navLinks) {
+                navLinks.addEventListener("click", (event) => {
+                    if (event.target.closest("a")) setMenuOpen(false);
                 });
-                if (response.status < 500 || attempt === maxAttempts - 1) return response;
-                lastError = new Error(`Le serveur est temporairement indisponible (HTTP ${response.status}).`);
-                lastError.status = response.status;
-            } catch (error) {
-                const isNetworkError = error.name === 'AbortError' || error.name === 'TypeError';
-                lastError = error.name === 'AbortError'
-                    ? new TypeError('Network unavailable')
-                    : error;
-                if (attempt === maxAttempts - 1
-                    || (isNetworkError && !retryNetworkErrors)
-                    || fetchOptions.signal?.aborted
-                    || window.location.protocol === 'file:') {
-                    throw lastError;
-                }
-            } finally {
-                if (timeoutId !== null) window.clearTimeout(timeoutId);
             }
-            if (attempt < maxAttempts - 1) {
-                await new Promise((resolve) => window.setTimeout(resolve, 800 * (attempt + 1)));
-            }
-        }
-
-        throw lastError || new Error('Le serveur est temporairement indisponible.');
-    }
-
-    async function fetchCourseSessionWithRefresh(options) {
-        let response = await fetchBackendWithRetry(
-            `${window.__CA_CONFIG__.apiBaseUrl}/me`,
-            options
-        );
-        if (response.status !== 401) return response;
-        try {
-            await window.caRefreshStudentSession(window.__CA_CONFIG__.apiBaseUrl);
-        } catch (error) {
-            return response;
-        }
-        return fetchBackendWithRetry(
-            `${window.__CA_CONFIG__.apiBaseUrl}/me`,
-            options
-        );
-    }
-
-    const courseExitDialog = document.getElementById('courseExitDialog');
-    let courseExitGuardInstalled = false;
-    let courseExitGuardHandled = false;
-
-    function openCourseExitDialog() {
-        if (!courseExitDialog || courseExitDialog.open) return;
-        courseExitGuardHandled = true;
-        courseExitDialog.showModal();
-    }
-
-    function installCourseExitGuard() {
-        if (courseExitGuardInstalled) return;
-        courseExitGuardInstalled = true;
-        history.pushState({ ...history.state, competenceCourseExitGuard: true }, '', window.location.href);
-        window.addEventListener('popstate', (event) => {
-            if (event.state?.competenceCourseExitGuard) return;
-            history.pushState({ ...history.state, competenceCourseExitGuard: true }, '', window.location.href);
-            openCourseExitDialog();
+            document.addEventListener("keydown", (event) => {
+                if (event.key === "Escape") setMenuOpen(false);
+            });
         });
-    }
 
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', installCourseExitGuard, { once: true });
-    } else {
-        installCourseExitGuard();
-    }
+        async function envoyerFormulaire(event) {
+            event.preventDefault();
+            const form = document.getElementById('contact-form');
+            const submitButton = form.querySelector('.submit-btn');
+            const successMsg = document.getElementById('form-success-msg');
+            const apiUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+                ? 'http://localhost:5000/api/contact'
+                : 'https://api.competenceacademyht.com/api/contact';
 
-    document.querySelector('.back-btn')?.addEventListener('click', (event) => {
-        event.preventDefault();
-        openCourseExitDialog();
-    });
-    document.getElementById('courseExitStay')?.addEventListener('click', () => {
-        courseExitGuardHandled = false;
-        courseExitDialog.close();
-    });
-    document.getElementById('courseExitLeave')?.addEventListener('click', () => {
-        courseExitGuardHandled = false;
-        courseExitDialog.close();
-        history.back();
-    });
-    document.getElementById('courseExitLogout')?.addEventListener('click', async () => {
-        try {
-            await fetch(`${window.__CA_CONFIG__.apiBaseUrl}/logout`, {
-                method: 'POST',
-                credentials: 'include'
-            });
-        } finally {
-            clearLocalStudentSession();
-            courseExitDialog.close();
-            window.location.assign('/Login.html');
-        }
-    });
+            submitButton.disabled = true;
+            submitButton.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Envoi en cours...';
+            successMsg.className = 'success-message';
+            successMsg.style.display = 'none';
 
-    const SINGLE_SESSION_MESSAGE = 'Vous êtes déjà connecté sur un autre appareil. Nouvelle connexion refusée.';
-    let pendingSessionConnectionListener = null;
-
-    function concealCoursePage() {
-        document.documentElement.classList.add('auth-pending');
-    }
-
-    function showCourseSessionError(message) {
-        const panel = document.getElementById('courseSessionError');
-        const messageElement = document.getElementById('courseSessionErrorMessage');
-        if (!panel || !messageElement) {
-            console.error('La vérification de session a échoué.', message);
-            return;
-        }
-        messageElement.textContent = 'Impossible de vérifier la session. Sélectionnez Actualiser pour réessayer.';
-        panel.hidden = false;
-    }
-
-    function showCourseSessionNetworkErrorWhenOnline() {
-        if (pendingSessionConnectionListener) {
-            window.removeEventListener('ca:connection-check-result', pendingSessionConnectionListener);
-        }
-        pendingSessionConnectionListener = (event) => {
-            if (!event.detail?.available) return;
-            window.removeEventListener('ca:connection-check-result', pendingSessionConnectionListener);
-            pendingSessionConnectionListener = null;
-            showCourseSessionError();
-        };
-        window.addEventListener('ca:connection-check-result', pendingSessionConnectionListener);
-        window.dispatchEvent(new Event('ca:request-connection-check'));
-    }
-
-    function redirectToLogin(clearSession) {
-        if (sessionRedirectStarted) return;
-        sessionRedirectStarted = true;
-        window.__CA_CONFIG__.courseSessionVerified = false;
-        window.__CA_CONFIG__.coursePageInitialized = false;
-        concealCoursePage();
-        if (clearSession) clearLocalStudentSession();
-        window.location.replace('/Login.html');
-    }
-
-    function handleSingleSessionConflict(data) {
-        if (data?.message !== SINGLE_SESSION_MESSAGE) return false;
-        redirectToLogin(true);
-        return true;
-    }
-
-    function clearLocalStudentSession() {
-        try {
-            localStorage.removeItem('ca_token');
-            localStorage.removeItem('competence_academy_user');
-            localStorage.removeItem('user');
-        } catch (error) {
-            console.warn('La session locale ne peut pas être effacée.', error);
-        }
-        try {
-            sessionStorage.removeItem('ca_token');
-            sessionStorage.removeItem('competence_academy_user');
-            sessionStorage.removeItem('user');
-            sessionStorage.removeItem('ca_access_challenge_id');
-            sessionStorage.removeItem('ca_pending_course_access');
-        } catch (error) {
-            console.warn('La session temporaire ne peut pas être effacée.', error);
-        }
-    }
-
-    function getStudentSessionToken() {
-        try {
-            const token = localStorage.getItem('ca_token');
-            if (token && token !== 'undefined') return token;
-        } catch (error) {
-            console.warn('La session locale ne peut pas être lue.', error);
-        }
-        try {
-            const token = sessionStorage.getItem('ca_token');
-            return token && token !== 'undefined' ? token : '';
-        } catch (error) {
-            console.warn('La session temporaire ne peut pas être lue.', error);
-            return '';
-        }
-    }
-
-    async function releaseExpiredServerSession() {
-        redirectToLogin(true);
-    }
-
-    const emailCourseAccess = new URLSearchParams(window.location.hash.slice(1));
-    const emailAccessCode = emailCourseAccess.get('access-code');
-    const emailAccessCourse = emailCourseAccess.get('course');
-    let pendingEmailCourseAccess = emailAccessCode && emailAccessCourse
-        ? { code: emailAccessCode, course: emailAccessCourse }
-        : null;
-    const SESSION_HEARTBEAT_INTERVAL_MS = 60 * 1000;
-    let sessionHeartbeatTimer = null;
-    let sessionHeartbeatDisabled = false;
-    let courseSocket = null;
-
-    document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-            sendSessionHeartbeat();
-        }
-    });
-
-    async function sendSessionHeartbeat() {
-        if (sessionHeartbeatDisabled
-            || window.location.protocol === 'file:'
-            || document.visibilityState !== 'visible') return;
-
-        const token = getStudentSessionToken();
-        const headers = {};
-        if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
-        try {
-            const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.apiBaseUrl}/auth/heartbeat`, {
-                method: 'POST',
-                credentials: 'include',
-                headers
-            });
-            const data = await response.json().catch(() => ({}));
-            if (response.ok && courseSocket?.connected) courseSocket.emit('sessionHeartbeat');
-            if ([401, 403].includes(response.status)) {
-                if (handleSingleSessionConflict(data)) return;
-                if (typeof window.caRefreshStudentSession === 'function') {
-                    try {
-                        await window.caRefreshStudentSession(window.__CA_CONFIG__.apiBaseUrl);
-                        if (courseSocket?.connected) courseSocket.emit('sessionHeartbeat');
-                        return;
-                    } catch (refreshError) {
-                        await releaseExpiredServerSession();
-                        return;
-                    }
-                }
-                await releaseExpiredServerSession();
-                return;
-            }
-            if (!response.ok) {
-                sessionHeartbeatDisabled = true;
-                if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
-                sessionHeartbeatTimer = null;
-            }
-        } catch {
-            sessionHeartbeatDisabled = true;
-            if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
-            sessionHeartbeatTimer = null;
-        }
-    }
-
-    function startSessionHeartbeat() {
-        if (sessionHeartbeatTimer !== null) clearInterval(sessionHeartbeatTimer);
-        sessionHeartbeatDisabled = false;
-        sessionHeartbeatTimer = setInterval(sendSessionHeartbeat, SESSION_HEARTBEAT_INTERVAL_MS);
-    }
-
-    function sendPresenceBeacon() {
-        if (window.location.protocol === 'file:') return;
-        const token = getStudentSessionToken();
-        if (!token || token === 'undefined') return;
-
-        const endpoint = `${window.__CA_CONFIG__.apiBaseUrl}/auth/heartbeat`;
-        const body = new URLSearchParams({ token });
-        try {
-            if (navigator.sendBeacon && navigator.sendBeacon(endpoint, body)) return;
-            const controller = new AbortController();
-            const timeoutId = window.setTimeout(() => controller.abort(), 4000);
-            fetch(endpoint, {
-                method: 'POST',
-                credentials: 'include',
-                headers: { Authorization: `Bearer ${token}` },
-                keepalive: true,
-                signal: controller.signal
-            }).catch(() => {}).finally(() => window.clearTimeout(timeoutId));
-        } catch (error) {
-            return;
-        }
-    }
-
-    window.addEventListener('pagehide', sendPresenceBeacon);
-
-    if (pendingEmailCourseAccess) {
-        history.replaceState(history.state, '', `${window.location.pathname}${window.location.search}`);
-    }
-
-    const showOnlineIdentity = (user) => {
-        const nameElement = document.getElementById('onlineIdentity');
-        const emailElement = document.getElementById('onlineEmail');
-        const avatarImage = document.getElementById('onlineAvatarImage');
-        const avatarFallback = document.getElementById('onlineAvatarFallback');
-        const onlinePanel = nameElement?.closest('.online-panel');
-        if (!nameElement || !emailElement || !avatarImage || !avatarFallback || !onlinePanel || !user) return;
-
-        const displayName = typeof user.name === 'string' ? user.name : '';
-        const email = typeof user.email === 'string' ? user.email : '';
-        if (!displayName.trim() || !email.trim()) return;
-        nameElement.textContent = displayName;
-        emailElement.textContent = email;
-        onlinePanel.hidden = false;
-
-        window.__CA_CONFIG__.renderStudentAvatar?.(avatarImage, avatarFallback, user);
-    };
-
-    async function verifyCourseSession() {
-        concealCoursePage();
-        window.__CA_CONFIG__.courseSessionVerified = false;
-        const token = getStudentSessionToken();
-        const headers = token ? { Authorization: `Bearer ${token}` } : {};
-        const sessionPromise = fetchCourseSessionWithRefresh({
-            credentials: 'include',
-            headers,
-            timeoutMs: COURSE_SESSION_TIMEOUT_MS,
-            maxAttempts: 2,
-            retryNetworkErrors: true
-        })
-        .then(async response => {
-            const data = await response.json().catch(() => ({}));
-            if (!response.ok) {
-                if (handleSingleSessionConflict(data)) return null;
-                if ([401, 403].includes(response.status)) {
-                    await releaseExpiredServerSession();
-                    return null;
-                }
-                const error = new Error(data.message || 'Session verification failed');
-                error.status = response.status;
-                throw error;
-            }
-            if (data.success !== true || !data.user || typeof data.user !== 'object') {
-                throw new Error('La réponse du serveur ne permet pas de vérifier la session.');
-            }
-            return data;
-        })
-        .then(data => {
-            if (!data) return false;
-            window.__CA_CONFIG__.verifiedStudent = data.user;
             try {
-                localStorage.setItem('competence_academy_user', JSON.stringify(data.user));
-                localStorage.setItem('user', JSON.stringify(data.user));
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: document.getElementById('form-name').value,
+                        email: document.getElementById('form-email').value,
+                        message: document.getElementById('form-message').value
+                    })
+                });
+                if (!response.ok) {
+                    throw new Error(`Le serveur n’a pas pu envoyer votre message (HTTP ${response.status}).`);
+                }
+                if (!response.headers.get('content-type')?.includes('application/json')) {
+                    throw new Error('Le serveur a renvoyé une réponse invalide. Veuillez réessayer plus tard.');
+                }
+                const result = await response.json();
+                if (result.success !== true) throw new Error(result.message || 'Échec de l’envoi.');
+                successMsg.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${result.message}`;
+                successMsg.style.display = 'flex';
+                form.reset();
             } catch (error) {
-                console.warn('Le profil étudiant vérifié ne peut pas être mis en cache localement.', error);
+                successMsg.className = 'success-message error-message';
+                successMsg.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i> ${error.message}`;
+                successMsg.style.display = 'flex';
+            } finally {
+                submitButton.disabled = false;
+                submitButton.innerHTML = 'Envoyer le message <i class="fa-solid fa-paper-plane"></i>';
             }
-            startSessionHeartbeat();
-            window.__CA_CONFIG__.courseSessionVerified = true;
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', () => showOnlineIdentity(data.user), { once: true });
-            } else {
-                showOnlineIdentity(data.user);
-            }
-            document.documentElement.classList.remove('auth-pending');
-            return true;
-        })
-        .catch((error) => {
-            if (error instanceof TypeError || error.name === 'AbortError' || navigator.onLine === false) {
-                showCourseSessionNetworkErrorWhenOnline();
-            } else {
-                showCourseSessionError();
-            }
-            return false;
-        });
-        window.__CA_CONFIG__.courseSessionPromise = sessionPromise;
-        return sessionPromise;
-    }
-
-    window.__CA_CONFIG__.courseSessionPromise = new Promise((resolve) => {
-        const startVerification = () => {
-            void verifyCourseSession().then(resolve);
-        };
-        if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', startVerification, { once: true });
-        } else {
-            startVerification();
         }
-    });
-    window.addEventListener('pageshow', (event) => {
-        if (!event.persisted) return;
-        sessionRedirectStarted = false;
-        concealCoursePage();
-        void verifyCourseSession().then((isValid) => {
-            if (!isValid || sessionRedirectStarted) return;
-            window.__CA_CONFIG__.coursePageInitialized = true;
+
+        // Tann paj la fin chaje nèt anvan li kouri
+        document.addEventListener("DOMContentLoaded", function () {
+
+            // Seleksyone tout bouton kesyon yo
+            const questions = document.querySelectorAll(".faq-question");
+
+            questions.forEach(question => {
+                question.addEventListener("click", function () {
+                    // Jwenn bwat paran an (faq-item)
+                    const item = this.parentElement;
+
+                    // SIW VLE LOUVRI YON SÈL KESYON ALAFWA (Akòdeyon nòmal):
+                    // Retire klas 'active' sou lòt b bwat yo epi kache repons yo
+                    document.querySelectorAll(".faq-item").forEach(otherItem => {
+                        if (otherItem !== item) {
+                            otherItem.classList.remove("active");
+                            const otherAnswer = otherItem.querySelector(".faq-answer");
+                            if (otherAnswer) otherAnswer.style.display = "none";
+                        }
+                    });
+
+                    // Active oubyen désactive bwat kote moun nan klike la a
+                    item.classList.toggle("active");
+
+                    // Jwenn repons ki anndan bwat sa a parèy la
+                    const answer = item.querySelector(".faq-answer");
+
+                    if (item.classList.contains("active")) {
+                        answer.style.display = "block"; // Montre repons lan
+                    } else {
+                        answer.style.display = "none";  // Kache repons lan
+                    }
+                });
+            });
+
         });
-    });
 
-</script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const statsSection = document.querySelector('.stats-section');
+            const counters = document.querySelectorAll('.stat-number');
+
+            // Fonksyon k ap fè chif yo konte a
+            const startCounting = (counter) => {
+                const target = +counter.getAttribute('data-target');
+                let count = 0;
+                const duration = 1500; // Tan animasyon an ap dire (1.5 segond)
+                const startTime = performance.now();
+
+                const updateCount = (currentTime) => {
+                    const elapsedTime = currentTime - startTime;
+                    const progress = Math.min(elapsedTime / duration, 1); // fòse l bloke nan 1 max
+
+                    // Efè akselerasyon dous (Ease-Out)
+                    const easeOutProgress = 1 - Math.pow(1 - progress, 3);
+
+                    count = easeOutProgress * target;
+                    counter.innerText = Math.ceil(count) + "+";
+
+                    if (progress < 1) {
+                        requestAnimationFrame(updateCount);
+                    } else {
+                        counter.innerText = target + "+"; // Garanti chif final la egzak
+                    }
+                };
+
+                requestAnimationFrame(updateCount);
+            };
+
+            // Obsèvatè k ap siveye lè moun nan rive sou seksyon an (pa klike oswa pa skwòl)
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    // Depi moun nan rive sou seksyon an
+                    if (entry.isIntersecting) {
+                        counters.forEach(counter => {
+                            counter.innerText = "0+"; // Reset chif la nan zewo anvan l kòmanse
+                            startCounting(counter);   // Deklanche kontè a
+                        });
+                    }
+                });
+            }, {
+                threshold: 0.2 // Deklanche depi 20% nan bann nan vizib sou ekran an
+            });
+
+            // Lanse obsèvatè a sou gwo seksyon statistik la
+            if (statsSection) {
+                observer.observe(statsSection);
+            }
+        });
 
 
-    <script defer src="/session-refresh.js"></script>
-    <link rel="stylesheet" href="cours-en-ligne.css?v=20261220-dashboard-logo">
-    <link rel="stylesheet" href="student-dashboard.css">
-    <link rel="stylesheet" href="pdf-viewer.css">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+
+
+
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const slides = document.querySelectorAll('.hero-slider .slide');
+            const progressLine = document.getElementById('progressLine');
+            let currentSlideIndex = 0;
+            const slideInterval = 6000; // 6 segond pou chak foto
+
+            if (slides.length === 0) return;
+
+            const loadSlideImage = (slide) => {
+                const image = slide.querySelector('.slide-img[data-src]');
+                if (!image) return;
+                image.src = image.dataset.src;
+                image.removeAttribute('data-src');
+            };
+
+            // Fonksyon pou reset epi anime ti liy lan
+            const resetProgressBar = () => {
+                progressLine.style.transition = 'none';
+                progressLine.style.width = '0%';
+
+                // Fòse navigatè a rekonèt reset la
+                void progressLine.offsetWidth;
+
+                // Lanse animasyon liy lan pou 6 segond lan
+                progressLine.style.transition = `width ${slideInterval}ms linear`;
+                progressLine.style.width = '100%';
+            };
+
+            const nextSlide = () => {
+                // 1. Bay ansyen foto a klas 'prev' pou l fè efè disparèt la
+                const previousSlide = slides[currentSlideIndex];
+                previousSlide.classList.remove('active');
+                previousSlide.classList.add('prev');
+
+                // Netwaye ansyen klas prev yo sou lòt foto yo
+                slides.forEach((slide, index) => {
+                    if (index !== currentSlideIndex) {
+                        slide.classList.remove('prev');
+                    }
+                });
+
+                // 2. Pase nan pwochen foto a
+                currentSlideIndex = (currentSlideIndex + 1) % slides.length;
+
+                // 3. Aktive nouvo foto a
+                const nextSlideElement = slides[currentSlideIndex];
+                loadSlideImage(nextSlideElement);
+                nextSlideElement.classList.add('active');
+
+                // 4. Rekòmanse kontè liy lan
+                resetProgressBar();
+            };
+
+            // Lanse premye chajman liy lan
+            resetProgressBar();
+
+            // Lanse bouk otomatik la
+            setInterval(nextSlide, slideInterval);
+        });
+
+
+
+
+
+
+    </script>
     <link rel="icon" type="image/png" sizes="16x16" href="./ico/favicon-16x16.png?v=5">
     <link rel="icon" type="image/png" sizes="32x32" href="./ico/favicon-32x32.png?v=5">
     <link rel="icon" type="image/png" sizes="48x48" href="./ico/favicon-48x48.png?v=5">
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
-    <link rel="stylesheet" href="/global-loading.css?v=20261223">
-    <script defer src="/splash-pwa.js"></script>
-    <script defer src="/pwa-register.js"></script>
+    <script defer src="/splash-pwa.js?v=20261223-perf2"></script>
+    <script defer src="/pwa-register.js?v=20261223-perf1"></script>
+    <script>window.__caGlobalLoadingTrackingOnly = true;</script>
+    <script defer src="/global-loading.js?v=20261223-perf1"></script>
 </head>
-<body class="course-pwa-banner-flow">
-    <div id="caGlobalLoading" role="status" aria-live="polite" aria-atomic="true" data-ca-loading-initial>
-        <span class="ca-global-loading-ring" aria-hidden="true">
-            <img class="ca-global-loading-logo" src="/Logo.png" alt="">
-        </span>
-        <span class="ca-visually-hidden">Chargement en cours</span>
+
+<body>
+    <div id="splash-screen" class="goodlock-splash" role="status" aria-live="polite"
+        aria-label="Chargement de la page">
+        <div class="splash-content">
+            <div class="splash-card">
+                <img src="./ico/apple-touch-icon.png?v=5" width="180" height="180" decoding="async" alt="" aria-hidden="true"
+                    class="splash-logo">
+            </div>
+            <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
+            <div class="splash-loader-bar">
+                <div class="splash-loader-progress"></div>
+            </div>
+        </div>
+        <script id="ca-home-splash-watchdog">
+            (() => {
+                const splash = document.getElementById('splash-screen');
+                if (!splash) return;
+                if (splash.dataset.caHomeSplashStarted === 'true') return;
+                splash.dataset.caHomeSplashStarted = 'true';
+                const startedAt = Number(window.caSplashStartedAt) || performance.now();
+                const deadline = startedAt + 2000;
+                const fadeDuration = 220;
+                const fadeDelay = Math.max(0, deadline - performance.now() - fadeDuration);
+                window.setTimeout(() => {
+                    splash.style.pointerEvents = 'none';
+                    splash.classList.add('hide');
+                    window.setTimeout(() => {
+                        splash.hidden = true;
+                        document.documentElement.classList.add('ca-splash-seen');
+                    }, Math.max(0, deadline - performance.now()));
+                }, fadeDelay);
+            })();
+        </script>
     </div>
-    <nav class="navbar">
+
+    <nav class="navbar" aria-label="Navigation du site">
         <div class="logo">
-            <img src="Logo.png" alt="Logo">
+            <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" decoding="async" alt="Logo Competence Academy">
         </div>
-        <div class="nav-marquee">
-            <marquee behavior="scroll" direction="left" scrollamount="6">
-                COMPETENCE ACADEMY — FORMATION PROFESSIONNELLE DE QUALITÉ
-            </marquee>
-        </div>
-        <button class="sd-trigger" id="sdOpenButton" type="button" aria-label="Ouvrir mon espace étudiant" aria-haspopup="dialog" aria-controls="sdDrawer">
-            <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-dashboard"></use></svg>
+
+        <ul class="nav-links" id="nav-links" tabindex="0" aria-label="Navigation principale">
+            <li><a href="#accueil" aria-label="Accueil"><i class="fa-solid fa-house"
+                        aria-hidden="true"></i><span>Accueil</span></a></li>
+            <li><a href="#formations" aria-label="Nos cours"><i class="fa-solid fa-book-open"
+                        aria-hidden="true"></i><span>Nos cours</span></a></li>
+            <li><a href="/cours%20en%20ligne" aria-label="Cours en ligne"><i class="fa-solid fa-laptop"
+                        aria-hidden="true"></i><span>Cours en ligne</span></a></li>
+            <li><a href="inscription.html" aria-label="Inscription"><i class="fa-solid fa-user-pen"
+                        aria-hidden="true"></i><span>Inscription</span></a></li>
+            <li><a href="#Contact" aria-label="Contact"><i class="fa-solid fa-envelope"
+                        aria-hidden="true"></i><span>Contact</span></a></li>
+        </ul>
+
+        <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Passer au mode sombre"
+            aria-pressed="false" title="Passer au mode sombre">
+            <i class="fa-solid fa-moon" aria-hidden="true"></i>
+        </button>
+
+        <button class="menu-icon" id="menu-btn" type="button" aria-label="Ouvrir le menu" aria-controls="nav-links"
+            aria-expanded="false">
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
     </nav>
 
-    <div class="nav-spacer"></div>
 
-    <section class="online-panel" aria-label="Étudiants actuellement en ligne" hidden>
-        <div class="online-panel-header">
-            <div class="online-panel-title">
-                <span class="profile-avatar" aria-hidden="true">
-                    <img id="onlineAvatarImage" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async" hidden>
-                    <span id="onlineAvatarFallback" hidden></span>
-                </span>
-                <div class="profile-identity">
-                    <h2>Présence en direct</h2>
-                    <p class="online-identity">Vous êtes connecté en tant que <strong id="onlineIdentity"></strong></p>
-                    <p id="onlineEmail"></p>
+    <header class="hero-section" id="accueil">
+        <div class="hero-slider" id="heroSlider">
+
+            <div class="slide active">
+                <img src="Slider/IMG_5856.perf.jpg?v=20261223-perf1" alt="Étudiants de Competence Academy en formation"
+                    class="slide-img slide-featured-img" width="1920" height="1019" decoding="async"
+                    fetchpriority="high">
+                <div class="slide-info">
+                    <h2>Formations Pratiques & Professionnelles</h2>
+                    <div class="slide-tagline">Apprendre • Pratiquer • Réussir</div>
+                    <p>Développez des compétences réelles pour propulser votre avenir.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
                 </div>
             </div>
-            <div class="online-count" aria-live="polite">
-                <span class="online-count-dot" aria-hidden="true"></span>
-                <strong id="onlineCount">—</strong>
-                <span>en ligne</span>
-            </div>
-        </div>
-    </section>
 
-    <header class="main-header">
-        <h1> PLATEFORME D'APPRENTISSAGE </h1>
-        <p>Sélectionnez votre formation et commencez à apprendre dès aujourd'hui.</p>
+            <div class="slide">
+                <img data-src="Slider/IMG_9828.perf.jpg?v=20261223-perf1" alt="Étudiants en apprentissage des outils informatiques"
+                        class="slide-img" width="1920" height="1280" decoding="async">
+                <div class="slide-info">
+                    <h2>Informatique Bureautique</h2>
+                    <div class="slide-tagline">Maîtriser • Organiser • Progresser</div>
+                    <p>Maîtrisez Word, Excel, PowerPoint et les outils numériques essentiels.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img data-src="Slider/IMG_9827.perf.jpg?v=20261223-perf1" alt="Formation pratique en photographie professionnelle"
+                    class="slide-img" width="1920" height="1280" decoding="async">
+                <div class="slide-info">
+                    <h2>Photographie Professionnelle</h2>
+                    <div class="slide-tagline">Observer • Créer • Capturer</div>
+                    <p>Capturez chaque instant avec technique et créativité.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img data-src="Slider/IMG_9729.perf.jpg?v=20261223-perf1" alt="Équipe en tournage vidéo et création de contenu" class="slide-img"
+                    width="1920" height="1280" decoding="async">
+                <div class="slide-info">
+                    <h2>Vidéographie & Montage Vidéo</h2>
+                    <div class="slide-tagline">Filmer • Raconter • Inspirer</div>
+                    <p>Créez des contenus captivants pour le monde moderne.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="slide">
+                <img data-src="Slider/IMG_9824.perf.jpg?v=20261223-perf1" alt="Création graphique réalisée en formation d'infographie"
+                    class="slide-img" width="1920" height="1280" decoding="async">
+                <div class="slide-info">
+                    <h2>Infographie Créative</h2>
+                    <div class="slide-tagline">Imaginer • Concevoir • Innover</div>
+                    <p>Créez des graphismes percutants et engageants pour votre communication.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slide">
+                <img data-src="Slider/IMG_9784.perf.jpg?v=20261223-perf1" alt="Communauté des étudiants de Competence Academy" class="slide-img"
+                    width="1920" height="1280" decoding="async">
+                <div class="slide-info">
+                    <h2>Rejoignez la Famille COMPETENCE ACADEMY</h2>
+                    <div class="slide-tagline">Se former • Grandir • S'épanouir</div>
+                    <p>Inscrivez-vous dès aujourd'hui et développez votre potentiel.</p>
+                    <div class="hero-actions">
+                        <a href="inscription.html" class="btn-decouvrir"><i class="fa-solid fa-user-pen"></i>
+                            S'INSCRIRE</a>
+                        <a href="/cours%20en%20ligne" class="btn-decouvrir btn-decouvrir-secondary"><i
+                                class="fa-solid fa-laptop" aria-hidden="true"></i> Cours en ligne</a>
+                    </div>
+                </div>
+            </div>
+
+
+
+        </div>
+
+        <div class="progress-bar-container">
+            <div class="progress-line" id="progressLine"></div>
+        </div>
+        <div class="video-overlay"></div>
     </header>
 
-    <section id="courseSessionError" class="course-session-error" role="alert" aria-live="polite" hidden>
-        <p id="courseSessionErrorMessage"></p>
-        <button id="courseSessionRetry" type="button">Actualiser</button>
+    <section class="about-academy" id="a-propos">
+        <div class="about-academy-visual">
+            <img src="Slider/IMG_9721.jpg"
+                alt="Étudiants travaillant ensemble dans une salle de formation de Competence Academy" width="3747"
+                height="4121" loading="lazy" decoding="async">
+            <div class="about-academy-features" aria-label="Nos engagements">
+                <div>
+                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                    <span>Enseignement<br>de qualité</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-lightbulb" aria-hidden="true"></i>
+                    <span>Recherche et<br>innovation</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                    <span>Épanouissement<br>de l'étudiant</span>
+                </div>
+                <div>
+                    <i class="fa-solid fa-handshake-angle" aria-hidden="true"></i>
+                    <span>Engagement<br>social</span>
+                </div>
+            </div>
+        </div>
+        <div class="about-academy-content">
+            <p class="about-academy-kicker">À propos de l'académie</p>
+            <h2>Une formation pratique pour <span>construire l'avenir</span></h2>
+            <p>Competence Academy accompagne les étudiants, professionnels et entrepreneurs dans le développement de
+                compétences techniques solides, utiles et immédiatement applicables.</p>
+            <p>À travers un encadrement exigeant, des équipements modernes et des projets concrets, nous préparons
+                chaque apprenant à réussir dans un monde professionnel en constante évolution.</p>
+            <a class="about-academy-link" href="En savoir plus sur l'entreprise.html">Lire plus <span
+                    aria-hidden="true">→</span></a>
+        </div>
     </section>
 
-    <div class="filter-container">
-        <button class="filter-btn active" onclick="filtrerCours('tous')"><i class="fa-solid fa-border-all" aria-hidden="true"></i> Tout</button>
-        <button class="filter-btn" onclick="filtrerCours('bureautique')"><i class="fa-solid fa-laptop-code"></i> Bureautique</button>
-        <button class="filter-btn" onclick="filtrerCours('photographie')"><i class="fa-solid fa-camera"></i> Photographie</button>
-        <button class="filter-btn" onclick="filtrerCours('design')"><i class="fa-solid fa-palette"></i> Design Graphic</button>
-        <button class="filter-btn" onclick="filtrerCours('videographie')"><i class="fa-solid fa-video"></i> Vidéographie</button>
-        <button class="filter-btn" onclick="filtrerCours('montage')"><i class="fa-solid fa-film"></i> Montage Vidéo</button>
-        <button class="filter-btn" onclick="filtrerCours('quickbooks')"><i class="fa-solid fa-calculator"></i> QuickBooks</button>
-        <button class="filter-btn" onclick="filtrerCours('surveillance')"><i class="fa-solid fa-video-camera"></i> Surveillance</button>
-    </div>
+    <section class="vision-section" id="notre-vision">
+        <h2 class="section-title">Révéler le potentiel par le numérique</h2>
+        <p class="section-intro">Notre vision est de rendre les compétences technologiques et créatives accessibles,
+            concrètes et utiles au développement professionnel en Haïti.</p>
 
-    <main class="courses-container">
-        
-        <!-- ==================== INFORMATIQUE BUREAUTIQUE ==================== -->
-        <div class="course-card-wrapper" data-category="bureautique">
-            <div class="category-badge">Informatique Bureautique</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="bureautique-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-bureautique">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Informatique Bureautique.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-bureautique" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-bureautique', 'lock-bureautique', 'bureautique-video', 'tag-bureautique', 'doc-bureautique', 'text-bureautique', '1.2 MB')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="bureautique"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg" id="err-bureautique"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-bureautique">Premium <i class="fa-solid fa-lock"></i></span>
-                </div>
-                <div class="course-info">
-                    <h2>Introduction à Microsoft Word Professionnel</h2>
-                    <p class="course-description">Apprenez à structurer vos rapports, lettres administratives et documents officiels.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="bureautique-word" data-video-src="videos/bureautique-word.mp4" onclick="selectionnerVideo('bureautique-word')">
-                                <span>Introduction à Microsoft Word Professionnel</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_BUREAUTIQUE" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item" id="doc-bureautique" data-course-document="bureautique" role="group" aria-label="Document PDF de la formation Informatique Bureautique" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-pdf"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Guide Word.pdf</span>
-                                    <span class="doc-size" id="text-bureautique">Bloqué • 1.2 MB</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="bureautique" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+        <h3 class="vision-commitments-title">Nos engagements clés</h3>
+        <ul class="vision-commitments">
+            <li><i class="fa-solid fa-laptop-code" aria-hidden="true"></i><span><strong>Apprendre par la
+                        pratique</strong><span>Des exercices et projets concrets pour transformer chaque notion en
+                        savoir-faire.</span></span></li>
+            <li><i class="fa-solid fa-lightbulb" aria-hidden="true"></i><span><strong>Suivre les évolutions du
+                        secteur</strong><span>Des parcours ancrés dans les outils et méthodes utilisés
+                        aujourd'hui.</span></span></li>
+            <li><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Ouvrir des
+                        opportunités</strong><span>Un accompagnement qui aide chacun à progresser et à construire son
+                        avenir professionnel.</span></span></li>
+        </ul>
+        <p class="vision-call-to-action">Une pédagogie tournée vers l'autonomie, la confiance et l'insertion
+            professionnelle.</p>
+    </section>
+
+    <!-- Section Cours -->
+    <section class="courses-section" id="formations">
+
+        <div class="courses-header">
+            <h2 class="section-title">Nos Cours</h2>
+            <p class="section-intro">Découvrez nos programmes de formation technique et professionnelle conçus pour
+                propulser vos compétences vers un niveau supérieur. Chaque parcours comprend un apprentissage pratique,
+                un encadrement personnalisé et la délivrance d'un certificat officiel.</p>
         </div>
 
-        <!-- ==================== PHOTOGRAPHIE ==================== -->
-        <div class="course-card-wrapper" data-category="photographie">
-            <div class="category-badge">Photographie</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="photo-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-photo">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Photographie.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-photo" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-photo', 'lock-photo', 'photo-video', 'tag-photo', 'doc-photo', 'text-photo', '3.5 MB')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="photographie"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg" id="err-photo"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-photo">Premium <i class="fa-solid fa-lock"></i></span>
+        <div class="cards">
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-computer"></i></span>
                 </div>
-                <div class="course-info">
-                    <h2>Maîtriser le Mode Manuel (Ouverture, Vitesse, ISO)</h2>
-                    <p class="course-description">Prenez le contrôle total de votre appareil photo pour réussir vos portraits et paysages.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="photographie-manuel" data-video-src="videos/photographie-manuel.mp4" onclick="selectionnerVideo('photographie-manuel')">
-                                <span>Maîtriser le Mode Manuel (Ouverture, Vitesse, ISO)</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_PHOTOGRAPHIE" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item" id="doc-photo" data-course-document="photographie" role="group" aria-label="Document PDF de la formation Photographie" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-pdf"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Triangle_Exposition.pdf</span>
-                                    <span class="doc-size" id="text-photo">Bloqué • 3.5 MB</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="photographie" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
+                <div class="course-card-content">
+                    <h3>Informatique</h3>
+                    <p>Maîtrisez les outils numériques et les fondamentaux de l’informatique.</p>
                 </div>
-            </section>
+                <a data-course-syllabus="bureautique" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-pen-nib"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Infographie</h3>
+                    <p>Concevez des visuels professionnels et développez votre créativité graphique.</p>
+                </div>
+                <a data-course-syllabus="design" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-camera"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Photographie</h3>
+                    <p>Maîtrisez la lumière, le cadrage et la composition d’images de qualité.</p>
+                </div>
+                <a data-course-syllabus="photographie" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Vidéographie</h3>
+                    <p>Réalisez des vidéos soignées grâce aux techniques essentielles de tournage.</p>
+                </div>
+                <a data-course-syllabus="videographie" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-film"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Montage Vidéo</h3>
+                    <p>Assemblez vos séquences et donnez du rythme à vos projets vidéo.</p>
+                </div>
+                <a data-course-syllabus="montage" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-calculator"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>QuickBooks</h3>
+                    <p>Organisez les opérations comptables et le suivi financier avec QuickBooks.</p>
+                </div>
+                <a data-course-syllabus="quickbooks" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Caméra de surveillance</h3>
+                    <p>Installez et configurez les éléments d’un système de vidéosurveillance.</p>
+                </div>
+                <a data-course-syllabus="surveillance" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-network-wired"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Réseaux informatiques</h3>
+                    <p>Apprenez à installer, configurer et maintenir des réseaux informatiques.</p>
+                </div>
+                <a data-course-syllabus="reseaux" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
+
+            <article class="card course-card">
+                <div class="course-card-heading">
+                    <span class="course-icon" aria-hidden="true"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                </div>
+                <div class="course-card-content">
+                    <h3>Dépannage d’ordinateur</h3>
+                    <p>Diagnostiquez les pannes courantes et maîtrisez les réparations de base.</p>
+                </div>
+                <a data-course-syllabus="depannage-ordinateur" target="_blank" rel="noopener noreferrer" aria-disabled="true" tabindex="-1"><span class="syllabus-button-label">Chargement du syllabus…</span> <span aria-hidden="true">→</span></a>
+            </article>
         </div>
 
-        <!-- ==================== DESIGN GRAPHIC ==================== -->
-        <div class="course-card-wrapper" data-category="design">
-            <div class="category-badge">Design Graphic</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="design-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1626785774573-4b799315345d?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-design">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Design Graphic.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-design" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-design', 'lock-design', 'design-video', 'tag-design', 'doc-design', 'text-design', '4.2 MB')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="design"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg" id="err-design"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-design">Premium <i class="fa-solid fa-lock"></i></span>
+        <div class="stats-section">
+            <div class="stats-banner">
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="2">0+</h3>
+                    <p class="stat-text">Ans d'expérience</p>
                 </div>
-                <div class="course-info">
-                    <h2>Création de Logo Vectoriel sur Adobe Illustrator</h2>
-                    <p class="course-description">Apprenez à utiliser les grilles et l'outil Plume pour concevoir des logos professionnels.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="design-logo" data-video-src="videos/design-logo.mp4" onclick="selectionnerVideo('design-logo')">
-                                <span>Création de Logo Vectoriel sur Adobe Illustrator</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_DESIGN" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item" id="doc-design" data-course-document="design" role="group" aria-label="Document PDF de la formation Design Graphic" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-pdf"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Guide_Vecteurs.pdf</span>
-                                    <span class="doc-size" id="text-design">Bloqué • 4.2 MB</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="design" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="100">0+</h3>
+                    <p class="stat-text">Étudiants formés</p>
                 </div>
-            </section>
-        </div>
-
-        <!-- ==================== VIDEOGRAPHIE ==================== -->
-        <div class="course-card-wrapper" data-category="videographie">
-            <div class="category-badge">Vidéographie</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="video-vid" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1492691527719-9d1e07e534b4?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-vid">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Vidéographie.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-vid" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-vid', 'lock-vid', 'video-vid', 'tag-vid', 'doc-vid', 'text-vid', '2.8 MB')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="videographie"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg" id="err-vid"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-vid">Premium <i class="fa-solid fa-lock"></i></span>
+                <div class="stat-item">
+                    <h3 class="stat-number" data-target="9">0+</h3>
+                    <p class="stat-text">Filières disponibles</p>
                 </div>
-                <div class="course-info">
-                    <h2>Les Règles de Cadrage et Mouvements de Caméra</h2>
-                    <p class="course-description">Découvrez les secrets des travellings, panos et la règle des tiers au cinéma.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="videographie-cadrage" data-video-src="videos/videographie-cadrage.mp4" onclick="selectionnerVideo('videographie-cadrage')">
-                                <span>Les Règles de Cadrage et Mouvements de Caméra</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_VIDEOGRAPHIE" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item" id="doc-vid" data-course-document="videographie" role="group" aria-label="Document PDF de la formation Vidéographie" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-pdf"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Mouvements_Camera.pdf</span>
-                                    <span class="doc-size" id="text-vid">Bloqué • 2.8 MB</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="videographie" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <!-- ==================== MONTAGE VIDEO ==================== -->
-        <div class="course-card-wrapper" data-category="montage">
-            <div class="category-badge">Montage Vidéo</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="montage-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1574717024653-61fd2cf4d44d?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-montage">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Montage Vidéo.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-montage" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-montage', 'lock-montage', 'montage-video', 'tag-montage', 'doc-montage', 'text-montage', '5.1 MB')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="montage"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg" id="err-montage"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-montage">Premium <i class="fa-solid fa-lock"></i></span>
-                </div>
-                <div class="course-info">
-                    <h2>Montage Rythmique et Transitions sur Adobe Premiere Pro</h2>
-                    <p class="course-description">Apprenez à couper sur le temps de la musique et intégrer des effets fluides.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="montage-rythmique" data-video-src="videos/montage-rythmique.mp4" onclick="selectionnerVideo('montage-rythmique')">
-                                <span>Montage Rythmique et Transitions sur Adobe Premiere Pro</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_MONTAGE" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item" id="doc-montage" data-course-document="montage" role="group" aria-label="Document PDF de la formation Montage Vidéo" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-pdf"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Raccourcis_Premiere.pdf</span>
-                                    <span class="doc-size" id="text-montage">Bloqué • 5.1 MB</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="montage" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <!-- ==================== QUICKBOOKS ==================== -->
-        <div class="course-card-wrapper" data-category="quickbooks">
-            <div class="category-badge">QuickBooks</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="quickbooks-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-quickbooks">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en QuickBooks.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-quickbooks" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-quickbooks', 'lock-quickbooks', 'quickbooks-video', 'tag-quickbooks', 'doc-quickbooks', 'text-quickbooks', 'Document réservé')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="quickbooks"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-quickbooks">Premium <i class="fa-solid fa-lock"></i></span>
-                </div>
-                <div class="course-info">
-                    <h2>Gestion comptable avec QuickBooks</h2>
-                    <p class="course-description">Apprenez à organiser les revenus, dépenses, factures et rapports financiers de votre activité.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="quickbooks-introduction" data-video-src="videos/quickbooks-introduction.mp4" onclick="selectionnerVideo('quickbooks-introduction')">
-                                <span>Introduction à QuickBooks</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3> Logiciel du cours</h3>
-                        <a class="document-item" href="COLLER_ICI_LIEN_GOOGLE_DRIVE_QUICKBOOKS" target="_blank" rel="noopener noreferrer">
-                            <div class="doc-icon"><i class="fa-solid fa-download"></i></div>
-                            <div class="doc-details"><span class="doc-name">Télécharger le logiciel</span></div>
-                        </a>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item document-item-locked" id="doc-quickbooks" data-course-document="quickbooks" role="group" aria-label="Document PDF de la formation QuickBooks" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-lines"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Guide QuickBooks.pdf</span>
-                                    <span class="doc-size" id="text-quickbooks">Bloqué • Document réservé</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="quickbooks" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-        <!-- ==================== CAMERA DE SURVEILLANCE ==================== -->
-        <div class="course-card-wrapper" data-category="surveillance">
-            <div class="category-badge">Caméra de surveillance</div>
-            <section class="course-card">
-                <div class="video-wrapper">
-                    <div class="video-container">
-                        <video id="surveillance-video" preload="none" controlsList="nodownload noremoteplayback noplaybackrate" disablePictureInPicture data-poster="https://images.unsplash.com/photo-1557597774-9d273605dfa9?auto=format&fit=crop&q=60&w=480"></video>
-                    </div>
-                    <div class="overlay-lock" id="lock-surveillance">
-                        <div class="lock-form-container">
-                            <i class="fa-solid fa-lock"></i>
-                            <p>Cours complet en Caméra de surveillance.</p>
-                            <div class="password-box">
-                                <input type="password" id="input-surveillance" placeholder="Code d'accès">
-                                <button type="button" onclick="verifierCode('input-surveillance', 'lock-surveillance', 'surveillance-video', 'tag-surveillance', 'doc-surveillance', 'text-surveillance', 'Document réservé')">Débloquer</button>
-                                <button class="course-payment-button" type="button" data-course-id="surveillance"><i class="fa-solid fa-credit-card" aria-hidden="true"></i> Effectuer le paiement</button>
-                            </div>
-                            <p class="error-msg"><i class="fa-solid fa-circle-exclamation"></i> Code incorrect !</p>
-                        </div>
-                    </div>
-                    <span class="badge-status pou-peye" id="tag-surveillance">Premium <i class="fa-solid fa-lock"></i></span>
-                </div>
-                <div class="course-info">
-                    <h2>Installation de caméras de surveillance</h2>
-                    <p class="course-description">Découvrez les bases du positionnement, du câblage et de la configuration d’un système de surveillance.</p>
-                    <div class="resources-section course-videos-section">
-                        <h3><i class="fa-solid fa-circle-play"></i> Vidéos de formation</h3>
-                        <div class="course-video-list">
-                            <button class="course-video-item" type="button" data-video-id="surveillance-installation" data-video-src="videos/surveillance-installation.mp4" onclick="selectionnerVideo('surveillance-installation')">
-                                <span>Installation de caméras de surveillance</span><span class="course-video-status"><i class="fa-solid fa-lock"></i></span>
-                            </button>
-                        </div>
-                    </div>
-                    <div class="resources-section">
-                        <h3><i class="fa-solid fa-folder-open"></i> Documents</h3>
-                        <div class="document-list">
-                            <div class="document-item document-item-locked" id="doc-surveillance" data-course-document="surveillance" role="group" aria-label="Document PDF de la formation Surveillance" aria-disabled="true" tabindex="-1">
-                                <div class="doc-icon"><i class="fa-solid fa-file-lines"></i></div>
-                                <div class="doc-details">
-                                    <span class="doc-name">Guide Caméra.pdf</span>
-                                    <span class="doc-size" id="text-surveillance">Bloqué • Document réservé</span>
-                                </div>
-                                <button class="doc-download-label" type="button" data-course-document-download="surveillance" disabled><i class="fa-solid fa-lock" aria-hidden="true"></i> Débloquer pour télécharger</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </div>
-
-    </main>
-
-    <dialog id="paymentMethodDialog" class="payment-method-dialog" aria-labelledby="paymentMethodTitle">
-        <button class="payment-method-close" type="button" aria-label="Fermer" data-close-payment-dialog><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        <h2 id="paymentMethodTitle">Paiement sécurisé</h2>
-        <p id="paymentMethodCourse"></p>
-        <div class="payment-method-options">
-            <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="moncash">
-                <img class="payment-provider-logo" src="Logo/Moncash.png" alt="" aria-hidden="true" loading="lazy" decoding="async">
-                <span>Payer avec MonCash</span>
-            </button>
-            <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="natcash">
-                <img class="payment-provider-logo" src="Logo/Natcash.png" alt="" aria-hidden="true" loading="lazy" decoding="async">
-                <span>Payer avec NatCash</span>
-            </button>
-            <button class="payment-method-option" type="button" data-tranzak-checkout data-payment-method="card">
-                <i class="fa-regular fa-credit-card" aria-hidden="true"></i>
-                <span>Payer par carte bancaire</span>
-            </button>
-        </div>
-        <div id="tranzakCardPanel" hidden>
-            <p>Saisissez les informations de votre carte pour continuer.</p>
-            <div id="tranzak-card-element"></div>
-            <button id="confirmTranzakCard" class="payment-method-option" type="button">
-                <i class="fa-solid fa-lock" aria-hidden="true"></i>
-                <span>Confirmer le paiement par carte</span>
-            </button>
-        </div>
-        <p id="paymentMethodNotice" class="payment-method-notice" role="status" aria-live="polite" hidden></p>
-    </dialog>
-
-    <dialog id="paymentConfirmationDialog" class="payment-method-dialog payment-confirmation-dialog" aria-labelledby="paymentConfirmationTitle">
-        <button class="payment-method-close" type="button" aria-label="Fermer" data-close-payment-confirmation><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        <p class="payment-confirmation-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></p>
-        <h2 id="paymentConfirmationTitle">Paiement confirmé</h2>
-        <p id="paymentConfirmationMessage" role="status" aria-live="polite"></p>
-        <div class="payment-confirmation-code">
-            <span>Votre code d’accès</span>
-            <code id="paymentAccessCode"></code>
-            <button id="copyPaymentAccessCode" class="secondary" type="button"><i class="fa-regular fa-copy" aria-hidden="true"></i> Copier le code</button>
-        </div>
-        <button id="viewPaymentReceipt" class="payment-receipt-open" type="button"><i class="fa-solid fa-receipt" aria-hidden="true"></i> Voir le reçu</button>
-        <p id="paymentConfirmationNotice" class="payment-method-notice" role="status" aria-live="polite" hidden></p>
-        <button class="payment-confirmation-done" type="button" data-close-payment-confirmation>Continuer le cours</button>
-    </dialog>
-    <dialog id="paymentReceiptDialog" class="payment-method-dialog payment-receipt-dialog" aria-labelledby="paymentReceiptTitle">
-        <button class="payment-method-close" type="button" aria-label="Fermer le reçu" data-close-payment-receipt><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-        <div id="paymentReceiptPrintable" class="payment-receipt-paper">
-            <p class="payment-receipt-brand">COMPETENCE ACADEMY</p>
-            <h2 id="paymentReceiptTitle">Reçu de paiement</h2>
-            <p class="payment-receipt-status"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Paiement confirmé</p>
-            <dl class="payment-receipt-details">
-                <div><dt>Étudiant</dt><dd id="paymentReceiptStudent"></dd></div>
-                <div><dt>Date</dt><dd id="paymentReceiptDate"></dd></div>
-                <div><dt>Formation</dt><dd id="paymentReceiptCourse"></dd></div>
-                <div><dt>Montant</dt><dd id="paymentReceiptAmount"></dd></div>
-                <div><dt>Moyen de paiement</dt><dd id="paymentReceiptProvider"></dd></div>
-                <div><dt>Référence</dt><dd id="paymentReceiptReference"></dd></div>
-            </dl>
-            <p class="payment-receipt-thanks">Merci d’avoir choisi Competence Academy.</p>
-        </div>
-        <button id="printPaymentReceipt" class="payment-receipt-print" type="button"><i class="fa-solid fa-print" aria-hidden="true"></i> Imprimer le reçu</button>
-    </dialog>
-    <p id="paymentReturnNotice" class="payment-return-notice" role="status" aria-live="polite" hidden></p>
-    <dialog id="courseExitDialog" class="course-exit-dialog" aria-labelledby="courseExitTitle" aria-describedby="courseExitMessage">
-        <div class="course-exit-dialog-inner">
-            <h2 id="courseExitTitle">Quitter les cours en ligne</h2>
-            <p id="courseExitMessage">Déconnectez-vous avant de quitter la session de cours pour conserver la validation de votre prochaine connexion.</p>
-            <div class="course-exit-actions">
-                <button id="courseExitLogout" class="primary" type="button">Se déconnecter</button>
-                <button id="courseExitStay" class="secondary" type="button">Rester sur le cours</button>
             </div>
-            <button id="courseExitLeave" class="course-exit-leave" type="button">Quitter quand même</button>
         </div>
-    </dialog>
+    </section>
 
-    <footer class="course-footer">
-        <a href="/index.html" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Retour à l'accueil</a>
-    </footer>
+    <section class="services-section">
 
-    <svg class="sd-sprite" aria-hidden="true" focusable="false">
-        <symbol id="sd-i-close" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"></path></symbol>
-        <symbol id="sd-i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path></symbol>
-        <symbol id="sd-i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></symbol>
-        <symbol id="sd-i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4m7 14 5-5-5-5m5 5H9"></path></symbol>
-        <symbol id="sd-i-dashboard" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></symbol>
-        <symbol id="sd-i-book" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2zM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></symbol>
-        <symbol id="sd-i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></symbol>
-        <symbol id="sd-i-flame" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6-4-9 0 3-2 4-3 5-1-3-1-5 0-8-4 3-7 7-7 12a7 7 0 0 0 7 7Z"></path><path d="M12 22a3 3 0 0 0 3-3c0-2-2-3-2-5-2 2-4 3-4 5a3 3 0 0 0 3 3Z"></path></symbol>
-        <symbol id="sd-i-trend" viewBox="0 0 24 24"><path d="M3 17 9 11l4 4 8-8"></path><path d="M15 7h6v6"></path></symbol>
-        <symbol id="sd-i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7zM14 2v4a2 2 0 0 0 2 2h4M10 13H8m8 4H8"></path></symbol>
-        <symbol id="sd-i-task" viewBox="0 0 24 24"><path d="M12 20h9m-4.5-16.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"></path></symbol>
-        <symbol id="sd-i-quiz" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2m1 10 2 2 4-4"></path></symbol>
-        <symbol id="sd-i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m4-5 5 5 5-5m-5 5V3"></path></symbol>
-        <symbol id="sd-i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></symbol>
-        <symbol id="sd-i-play" viewBox="0 0 24 24"><path d="m6 3 14 9-14 9z"></path></symbol>
-        <symbol id="sd-i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4m14-7-5-5-5 5m5-5v12"></path></symbol>
-        <symbol id="sd-i-check" viewBox="0 0 24 24"><path d="m20 6-11 11-5-5"></path></symbol>
-        <symbol id="sd-i-certificate" viewBox="0 0 24 24"><circle cx="12" cy="8" r="6"></circle><path d="m8.5 12.9-1 8.1 4.5-2.7 4.5 2.7-1-8.1"></path></symbol>
-    </svg>
-    <div class="sd-scrim" id="sdScrim"></div>
-    <aside class="sd-drawer" id="sdDrawer" role="dialog" aria-modal="true" aria-labelledby="sdTitle" aria-hidden="true" data-theme="light">
-        <header class="sd-header">
-            <span class="sd-avatar" aria-hidden="true">
-                <img id="sdAvatarImage" alt="" referrerpolicy="no-referrer" loading="lazy" decoding="async" hidden>
-                <span id="sdAvatarFallback">É</span>
-            </span>
-            <div class="sd-identity">
-                <small>Suivi &amp; Progression</small>
-                <h2 id="sdTitle">Compte étudiant</h2>
-                <p id="sdEmail" class="sd-email"></p>
+        <h2 id="services" class="section-title" style="scroll-margin-top: 120px;">NOS SERVICES</h2>
+        <div class="services-grid">
+            <article class="service-card">
+                <i class="fa-solid fa-fingerprint service-icon" aria-hidden="true"></i>
+                <h3>Branding</h3>
+                <p>Identité visuelle complète pour construire une marque cohérente et mémorable.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-pen-nib service-icon" aria-hidden="true"></i>
+                <h3>Graphisme</h3>
+                <p>Création de visuels pour les réseaux sociaux, affiches et supports de communication.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-video service-icon" aria-hidden="true"></i>
+                <h3>Vidéographie</h3>
+                <p>Captation et montage vidéo pour donner vie à vos idées et à vos projets.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-camera service-icon" aria-hidden="true"></i>
+                <h3>Photographie</h3>
+                <p>Photographie événementielle, portraits et reportages réalisés avec soin.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-network-wired service-icon" aria-hidden="true"></i>
+                <h3>Réseaux informatiques</h3>
+                <p>Câblage, configuration et maintenance de vos infrastructures réseau.</p>
+            </article>
+            <article class="service-card">
+                <i class="fa-solid fa-headset service-icon" aria-hidden="true"></i>
+                <h3>Assistance</h3>
+                <p>Dépannage informatique et support technique adaptés à vos besoins.</p>
+            </article>
+        </div>
+    </section>
+
+
+
+
+
+
+
+    <!-- ==========================================================================
+     SECTION : POURQUOI NOUS CHOISIR ?
+     ========================================================================== -->
+    <section class="why-choose-us" id="why-choose-us">
+        <div class="section-title-container">
+            <h2 class="section-title">Pourquoi Choisir Competence Academy ?</h2>
+            <p class="section-intro">Découvrez les avantages exclusifs qui font de notre académie le meilleur choix pour
+                votre avenir professionnel.</p>
+        </div>
+
+        <div class="advantages-grid">
+            <!-- Avantage 1 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-laptop"></i>
+                </div>
+                <h3>Apprentissage 100% Pratique</h3>
+                <p>Pas de théorie inutile. Nos cours sont basés sur des projets réels, des simulations de serveurs et
+                    des ateliers techniques pour vous préparer directement au marché du travail.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Excellence</span>
             </div>
-            <button class="sd-icon-button" id="sdThemeButton" type="button" aria-label="Activer le mode sombre"></button>
-            <button class="sd-icon-button" id="sdLogoutButton" type="button" aria-label="Se déconnecter">
-                <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-out"></use></svg>
-            </button>
-            <button class="sd-icon-button" id="sdCloseButton" type="button" aria-label="Fermer le panneau">
-                <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-close"></use></svg>
-            </button>
-        </header>
-        <div class="sd-content">
-            <section class="sd-resume" aria-labelledby="sdResumeTitle">
-                <div class="sd-resume-copy">
-                    <p>Reprenez là où vous vous êtes arrêté</p>
-                    <h3 id="sdResumeTitle">Chargement…</h3>
-                    <button class="sd-resume-button" id="sdContinueButton" type="button" disabled>
-                        Continuer le cours
+
+            <!-- Avantage 2 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-certificate"></i>
+                </div>
+                <h3>Certifications Reconnues</h3>
+                <p>Validez vos compétences technologiques. À la fin de chaque formation, vous recevez un certificat
+                    officiel qui booste instantanément la valeur de votre CV auprès des recruteurs.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Professionnel</span>
+            </div>
+
+            <!-- Avantage 3 -->
+            <div class="advantage-card">
+                <div class="advantage-icon-wrapper">
+                    <i class="fa-solid fa-user-shield"></i>
+                </div>
+                <h3>Accès À Vie & Support</h3>
+                <p>Progressez à votre rythme. Une fois inscrit, vous bénéficiez d'un accès illimité aux contenus de
+                    cours en ligne et d'un encadrement personnalisé par nos experts techniques.</p>
+                <span class="advantage-badge"><i class="fa-solid fa-star"></i> Garantie</span>
+            </div>
+        </div>
+    </section>
+
+
+
+
+    <section class="founders-section" id="founders">
+        <div class="founders-header">
+            <h2 class="section-title">Nos Fondateurs</h2>
+            <p class="section-intro">L'équipe visionnaire derrière COMPETENCE ACADEMY</p>
+        </div>
+
+        <div class="founders-container">
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/Werdy.jpg" alt="Werdy Wendesky Louis" width="1042" height="696"
+                        loading="lazy" decoding="async">
+                    <span class="badge-star"><i class="fa-solid fa-star" aria-hidden="true"></i> CEO</span>
+                </div>
+                <div class="founder-info">
+                    <h3>WERDY WENDESKY LOUIS</h3>
+                    <p class="founder-description">
+                        Spécialiste en informatique de gestion et infrastructures.
+                        Il est expert dans la conception de bases de données sécurisées,
+                        l'administration système et la gestion du réseautage pour garantir une connectivité stable et
+                        performante.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/PGD.jpg" alt="Bermhann Beus" width="694" height="464" loading="lazy"
+                        decoding="async">
+                    <span class="badge-star"><i class="fa-solid fa-code" aria-hidden="true"></i> PDG</span>
+                </div>
+                <div class="founder-info">
+                    <h3>BERMHANN BEUS</h3>
+                    <p class="founder-description">
+                        Ingénieur en informatique, concepteur visuel et développeur web. Expert dans la conception de
+                        bases de données sécurisées
+                        Il combine expertise technique et créativité pour concevoir l'architecture numérique, l'identité
+                        de marque et les solutions web innovantes de l'academy.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/Pouchy.jpg" alt="Pouchy Charles" width="1042" height="696" loading="lazy"
+                        decoding="async">
+                    <span class="badge-star"><i class="far fa-chart-bar" aria-hidden="true"></i> DIR. GÉNÉRAL</span>
+                </div>
+                <div class="founder-info">
+                    <h3>POUCHY CHARLES</h3>
+                    <p class="founder-description">
+                        Responsable de la gestion financière et administrative. Rigoureux et analytique, il assure le
+                        suivi comptable,
+                        la planification budgétaire et la stabilité financière nécessaires au développement et à la
+                        croissance de l'academy.
+                    </p>
+                </div>
+            </div>
+
+            <div class="founder-card">
+                <div class="founder-img-wrapper">
+                    <img src="Founders/IMG-20260624-WA0028.jpg?v=20261223-perf1"
+                        alt="Lova Production, photographe et producteur visuel de Competence Academy" width="1035"
+                        height="1280" loading="lazy" decoding="async">
+                    <span class="badge-star"><i class="fa-solid fa-camera" aria-hidden="true"></i> ASSISTANT</span>
+                </div>
+                <div class="founder-info">
+                    <h3>LOVA PRODUCTION</h3>
+                    <p class="founder-description">
+                        Professionnel de la photographie et de la production visuelle. Passionné par l'image,
+                        il capture l'essence de nos projets et encadre les étudiants dans la maîtrise des techniques de
+                        prise de vue, de lumière et de composition.
+                    </p>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+
+    <!-- ==================== SEKSYON CONTACT ==================== -->
+
+    <section class="Contact-section" id="Contact">
+
+        <!-- TI TIT SA A KI TE MANKE ANLÈ A -->
+        <div class="contact-header">
+            <h2 class="section-title">CONTACTEZ-NOUS</h2>
+            <p class="section-intro">Prenez contact avec notre équipe pour toute assistance ou information
+                complémentaire.</p>
+        </div>
+
+        <div class="Contact-container">
+            <!-- Rès kòd bwat enfòmasyon ak fòm ou an ap rete la nòmal... -->
+            <div class="contact-info-box">
+                <h2>Discutez avec un Conseiller</h2>
+                <p>Une question sur nos formations, les horaires ou les modalités de paiement ? Notre équipe est
+                    disponible pour vous guider en temps réel.</p>
+
+                <div class="contact-details">
+                    <div class="detail-item">
+                        <i class="fa-solid fa-envelope"></i>
+                        <span>competenceacademy34@gmail.com</span>
+                    </div>
+                    <a class="detail-item contact-map-link" href="https://maps.app.goo.gl/ZbwGuew3zaqMMZRBA"
+                        target="_blank" rel="noopener noreferrer"
+                        aria-label="Ouvrir l’emplacement de Competence Academy sur Google Maps">
+                        <i class="fa-solid fa-location-dot"></i>
+                        <span>Arcahaie, Bas-Cortade, Ouest / Haïti</span>
+                    </a>
+                </div>
+
+                <a href="https://wa.me/+50948836113?text=Bonjour%20Competence%20Academy,%20je%20souhaite%20avoir%20plus%20d'informations%20sur%20vos%20cours."
+                    target="_blank" class="whatsapp-btn">
+                    <i class="fa-brands fa-whatsapp"></i> Contactez-nous sur WhatsApp
+                </a>
+            </div>
+
+            <div class="contact-form-box">
+                <h3>Envoyer un message</h3>
+                <form id="contact-form" onsubmit="envoyerFormulaire(event)">
+                    <div class="form-group">
+                        <label for="form-name">Nom complet</label>
+                        <input type="text" id="form-name" placeholder="Ex: Jean Bernard" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="form-email">Adresse Email</label>
+                        <input type="email" id="form-email" placeholder="Ex: jean@gmail.com" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="form-message">Votre Message</label>
+                        <textarea id="form-message" rows="4" placeholder="Comment pouvons-nous vous aider ?"
+                            required></textarea>
+                    </div>
+
+                    <button type="submit" class="submit-btn">
+                        Envoyer le message <i class="fa-solid fa-paper-plane"></i>
                     </button>
-                </div>
-                <div class="sd-progress-ring" id="sdResumeProgress" role="progressbar"
-                    aria-label="Progression de la formation" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100">
-                    <span id="sdResumePercent">0%</span>
-                </div>
-            </section>
-            <section class="sd-stats" aria-label="Statistiques d’apprentissage">
-                <article class="sd-stat">
-                    <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-book"></use></svg>
-                    <strong id="sdMetricCourses">—</strong>
-                    <span>Formations</span>
-                </article>
-                <article class="sd-stat">
-                    <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-clock"></use></svg>
-                    <strong id="sdMetricWeek">—</strong>
-                    <span>Cette semaine</span>
-                </article>
-                <article class="sd-stat">
-                    <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-flame"></use></svg>
-                    <strong id="sdMetricStreak">—</strong>
-                    <span>Série d’étude</span>
-                </article>
-                <article class="sd-stat">
-                    <svg class="sd-icon" aria-hidden="true"><use href="#sd-i-trend"></use></svg>
-                    <strong id="sdMetricAverage">—</strong>
-                    <span>Moyenne</span>
-                </article>
-            </section>
-            <nav class="sd-tabs" id="sdTabs" role="tablist" aria-label="Navigation de l’espace étudiant, dont les certificats"></nav>
-            <section class="sd-list" id="sdPanel" role="tabpanel" aria-live="polite">
-                <p class="sd-empty">Ouvrez votre espace pour charger vos données</p>
-            </section>
-            <p class="sd-status" id="sdStatus" role="status" aria-live="polite"></p>
+                </form>
+                <p id="form-success-msg" class="success-message" style="display: none;">
+                    <i class="fa-solid fa-circle-check"></i> Message envoyé avec succès !
+                </p>
+            </div>
+
         </div>
-    </aside>
+    </section>
 
 
 
 
+
+    <section class="faq-section">
+        <h2 class="section-title">Questions Fréquentes</h2>
+
+        <div class="faq-container">
+
+            <div class="faq-item">
+                <button class="faq-question">Recevons-nous un certificat ?</button>
+                <div class="faq-answer">
+                    Oui, un certificat officiel vous sera délivré par Competence Academy après avoir suivi et validé
+                    avec succès l'ensemble des modules de votre formation.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">La formation est-elle pratique ou théorique ?</button>
+                <div class="faq-answer">
+                    Nos formations sont axées à 80% sur la pratique. Vous travaillerez sur des laboratoires réels, des
+                    serveurs physiques et des configurations concrètes adaptées aux exigences du marché de l'emploi.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Comment s'effectue le paiement ?</button>
+                <div class="faq-answer">
+                    Le paiement peut s'effectuer en plusieurs versements selon les modalités définies lors de votre
+                    inscription.
+                    Vous pouvez payer directement à notre secrétariat ou via nos canaux de paiement autorisés.
+                    Pour ceux qui suivent les cours en ligne, le paiement peut être effectué sur le site via des
+                    plateformes de paiement sécurisées.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Y a-t-il une cérémonie de graduation ?</button>
+                <div class="faq-answer">
+                    Oui, chaque fin de cycle est couronnée par une cérémonie officielle de remise des diplômes pour
+                    célébrer la réussite de nos étudiants certifiés qui ont pris le cours en présentiel.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Puis-je suivre les cours en ligne ?</button>
+                <div class="faq-answer">
+                    Grâce à notre plateforme numérique intégrée, accédez directement à nos ressources pédagogiques,
+                    évaluations interactives et certifications en ligne.
+
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Comment fonctionnent les cours sur la plateforme en ligne ?</button>
+                <div class="faq-answer">
+                    Une fois inscrit, vous avez un accès 24/7 à votre espace étudiant avec des cours vidéo, des quiz
+                    d'évaluation automatisés et des supports de cours téléchargeables.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Quels sont les prérequis pour s'inscrire à nos formations ?</button>
+                <div class="faq-answer">
+                    La majorité de nos formations sont accessibles aux débutants passionnés. Il vous suffit d'avoir un
+                    ordinateur, une connexion internet et la volonté d'apprendre.
+                </div>
+            </div>
+
+            <div class="faq-item">
+                <button class="faq-question">Comment bénéficier d'une bourse d'études ?</button>
+                <div class="faq-answer">
+                    Les bourses s'appliquent sur les frais mensuels de scolarité. Pour en bénéficier,
+                    il suffit de remplir le formulaire d'admission disponible sur le site et e contacter notre service
+                    d'admission pour savoir les critères d'éligibilité et les documents requis.
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+
+
+
+    <section class="remerciement-section">
+        <div class="remerciement-wrapper">
+            <button class="btn-deroule" onclick="this.nextElementSibling.classList.toggle('show')">
+                Voir nos Remerciements ▼
+            </button>
+
+            <div class="content-deroule">
+                <h3>Merci à vous !</h3>
+                <p>Depuis le lancement de <strong>Competence Academy</strong>, notre mission a toujours été guidée par
+                    une conviction profonde : l'éducation pratique et la maîtrise des compétences techniques sont les
+                    plus puissants leviers de transformation personnelle et professionnelle.
+                    Aujourd'hui, si notre plateforme évolue et franchit de nouvelles étapes majeures, c'est avant tout
+                    grâce à vous.</p>
+                <br>
+                <p><strong>À nos étudiants</strong>, qui investissent leur temps, leur énergie et leur passion dans
+                    chaque module de formation : votre détermination à apprendre, à surmonter les défis techniques et à
+                    viser l'excellence est notre plus grande source d'inspiration au quotidien.</p>
+                <br>
+                <p><strong>À nos partenaires, formateurs et collaborateurs</strong>, qui partagent notre vision et
+                    contribuent sans relâche à garantir des contenus pédagogiques de haut niveau, alignés sur les
+                    réalités et les exigences du marché actuel.</p>
+                <br>
+                <P> <strong>À nos visiteurs et membres de la communauté</strong>, dont la confiance, les retours
+                    constructifs et l'engagement continu nous poussent à innover sans cesse et à perfectionner nos
+                    outils, notre plateforme en ligne et nos infrastructures d'apprentissage.
+                    <br>
+                <p>Nous restons engagés à vous accompagner dans votre parcours de développement personnel et
+                    professionnel.</p>
+                <br>
+                <p>Chaque inscription, chaque évaluation réussie, chaque projet concrétisé et chaque échange au sein de
+                    notre réseau renforce une communauté dynamique, ambitieuse et tournée vers l'avenir. Vous ne faites
+                    pas seulement partie de Competence Academy — vous en êtes le cœur battant.</p>
+                <br>
+                </p>Nous renouvelons notre engagement solennel à vous accompagner avec rigueur, passion et bienveillance
+                tout au long de votre parcours professionnel. Ensemble, nous continuons à bâtir des opportunités
+                concrètes et à transformer le potentiel de chacun en réussites durables. </p <p> <strong> <i> Merci du
+                        fond du cœur pour votre confiance inébranlable. Ensemble, façonnons l'avenir par la compétence
+                        et l'excellence. </strong> </i></p>
+            </div>
+        </div>
+    </section>
+
+
+
+    <footer class="site-footer" id="site-footer">
+        <div class="site-footer-main">
+            <div class="footer-brand">
+                <a class="footer-logo" href="#" aria-label="Competence Academy — accueil">
+                    <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" loading="lazy" decoding="async"
+                        alt="Competence Academy">
+                </a>
+                <p>L'institution de référence pour la formation professionnelle moderne en Haïti, alliant théorie et
+                    pratique.</p>
+                <div class="footer-social" aria-label="Réseaux sociaux">
+                    <a href="https://www.facebook.com/share/1JDUim79ZT/" target="_blank" rel="noopener noreferrer"
+                        aria-label="Facebook">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
+                    </a>
+                    <a href="https://www.instagram.com/_competence_academy?igsh=MTJ6dDVycnlmMDV4eg==" target="_blank"
+                        rel="noopener noreferrer" aria-label="Instagram">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
+                    </a>
+                    <a href="https://www.tiktok.com/@competenceacademy1?_r=1&_t=ZS-96mODNOfhS9" target="_blank"
+                        rel="noopener noreferrer" aria-label="TikTok">
+                        <i class="fa-brands fa-tiktok" aria-hidden="true"></i>
+                    </a>
+                </div>
+            </div>
+
+            <nav class="footer-link-group" aria-label="Plateforme">
+                <h2>Plateforme</h2>
+                <a href="#formations">Nos formations</a>
+                <a href="/cours%20en%20ligne">Cours en ligne</a>
+                <a href="resultats.html">Bulletin</a>
+            </nav>
+
+            <nav class="footer-link-group" aria-label="Ressources">
+                <h2>Ressources</h2>
+                <a href="#formations">Documentation</a>
+                <a href="#Contact">Aide &amp; Support</a>
+                <a href="Login.html">Espace étudiant</a>
+            </nav>
+
+            <nav class="footer-link-group" aria-label="Entreprise">
+                <h2>Entreprise</h2>
+                <a href="#notre-vision">Notre vision</a>
+                <a href="En savoir plus sur l'entreprise.html">En savoir plus sur l'entreprise</a>
+                <a href="#Contact">Contact</a>
+                <a href="mailto:competenceacademy34@gmail.com?subject=Rejoindre%20l%27%C3%A9quipe">Rejoindre
+                    l'équipe</a>
+            </nav>
+        </div>
+
+        <div class="site-footer-bottom">
+            <p class="footer-copyright">© 2026 Competence Academy. Tous droits réservés.</p>
+            <nav class="footer-legal-links" aria-label="Mentions légales">
+                <a href="conditions.html">Centre juridique</a>
+                <a href="conditions.html">Conditions d'utilisation</a>
+                <a href="privacy.html">Politique de confidentialité</a>
+            </nav>
+            <p class="footer-location"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> Arcahaie, Haïti</p>
+        </div>
+    </footer>
     <script>
-    // ==========================================================================
-    // GESTIONNAIRE DES MOTS DE PASS
-    // ==========================================================================
-    window.__CA_CONFIG__.courseApiBaseUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5000/api'
-        : 'https://api.competenceacademyht.com/api';
-    window.COURSE_API_BASE_URL = window.__CA_CONFIG__.courseApiBaseUrl;
-    window.COURSE_QUIZ_API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-        ? 'http://localhost:5100'
-        : 'https://quiz.competenceacademyht.com';
-    const courseProgress = { unlockedVideoIds: [], completedVideoIds: [] };
-    const furthestWatchedByVideo = new Map();
-    const watchSessionByVideo = new Map();
-    const lastWatchReportByVideo = new Map();
-    const watchReportQueueByVideo = new Map();
-    let activeVideoId = null;
+        const API_BASE_URL = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+            ? 'http://localhost:5000/api'
+            : 'https://api.competenceacademyht.com/api';
 
-    async function deconnecterEtudiant() {
-        const token = getStudentSessionToken();
-        const headers = { 'Content-Type': 'application/json' };
-        if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
-        sendPresenceBeacon();
-        const requestLogout = async function(path) {
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 4000);
+        (function () {
+            const allowedCourseIds = new Set([
+                'bureautique', 'design', 'photographie', 'videographie',
+                'montage', 'quickbooks', 'surveillance', 'reseaux', 'depannage-ordinateur'
+            ]);
+            const syllabusLinks = Array.from(document.querySelectorAll('[data-course-syllabus]'));
+            let apiBase;
             try {
-                return await fetch(`${window.__CA_CONFIG__.courseApiBaseUrl}${path}`, {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers,
-                    signal: controller.signal,
-                    keepalive: true
-                });
-            } finally {
-                clearTimeout(timeoutId);
-            }
-        };
-        try {
-            const response = await requestLogout('/auth/logout');
-            if (!response.ok) {
-                console.error('La déconnexion authentifiée a échoué:', response.status);
-                const fallbackResponse = await requestLogout('/logout');
-                if (!fallbackResponse.ok) {
-                    console.error('La déconnexion de secours a échoué:', fallbackResponse.status);
+                apiBase = new URL(API_BASE_URL);
+                if (!['https:', 'http:'].includes(apiBase.protocol)
+                    || (apiBase.protocol === 'http:' && !['localhost', '127.0.0.1'].includes(apiBase.hostname))) {
+                    throw new Error('URL API non sécurisée.');
                 }
-            }
-        } catch (error) {
-            console.error('La fermeture de session côté serveur a échoué:', error);
-        } finally {
-            clearLocalStudentSession();
-            window.location.replace(new URL('Login.html', window.location.href).href);
-        }
-    }
-
-    document.querySelectorAll('.video-wrapper').forEach(function(wrapper) {
-        wrapper.addEventListener('contextmenu', function(event) {
-            event.preventDefault();
-        });
-        wrapper.addEventListener('dragstart', function(event) {
-            if (event.target.closest('video')) event.preventDefault();
-        });
-    });
-
-    document.querySelectorAll('.password-box input[type="password"]').forEach(function(input) {
-        const fieldWrapper = document.createElement('div');
-        fieldWrapper.className = 'password-input-wrapper';
-        input.parentElement.insertBefore(fieldWrapper, input);
-        fieldWrapper.appendChild(input);
-
-        const toggle = document.createElement('button');
-        toggle.type = 'button';
-        toggle.className = 'password-toggle';
-        toggle.setAttribute('aria-label', 'Afficher le code d’accès');
-        toggle.innerHTML = '<i class="fa-solid fa-eye" aria-hidden="true"></i>';
-        fieldWrapper.appendChild(toggle);
-        toggle.addEventListener('click', function() {
-            const isHidden = input.type === 'password';
-            input.type = isHidden ? 'text' : 'password';
-            toggle.setAttribute('aria-label', isHidden ? 'Masquer le code d’accès' : 'Afficher le code d’accès');
-            toggle.innerHTML = isHidden
-                ? '<i class="fa-solid fa-eye-slash" aria-hidden="true"></i>'
-                : '<i class="fa-solid fa-eye" aria-hidden="true"></i>';
-            input.focus();
-        });
-    });
-
-    // Fonksyon pou jere klik sou bouton filtè yo
-    function filtrerCours(categorie) {
-        const boutons = document.querySelectorAll('.filter-btn');
-        boutons.forEach(function(btn) {
-            btn.classList.remove('active');
-        });
-        
-        if (event && event.currentTarget) {
-            event.currentTarget.classList.add('active');
-        }
-
-        const katYo = document.querySelectorAll('.course-card-wrapper');
-        katYo.forEach(function(kat) {
-            if (categorie === 'tous' || kat.getAttribute('data-category') === categorie) {
-                kat.style.display = "block";
-            } else {
-                kat.style.display = "none";
-            }
-        });
-    }
-
-    async function courseApiRequest(path, options) {
-        const token = getStudentSessionToken();
-        const headers = { 'Content-Type': 'application/json' };
-        if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
-
-        const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}${path}`, {
-            ...options,
-            headers: { ...headers, ...(options && options.headers) },
-            credentials: 'include'
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok || !data.success) {
-            if ([401, 403].includes(response.status)) {
-                if (!handleSingleSessionConflict(data)) redirectToLogin(true);
-            }
-            const error = new Error(data.message || 'Une erreur est survenue lors de la mise à jour de votre progression.');
-            error.status = response.status;
-            throw error;
-        }
-        return data;
-    }
-
-    function isCourseNetworkFailure(error) {
-        const message = String(error?.message || '').toLowerCase();
-        return navigator.onLine === false
-            || error?.name === 'TypeError'
-            || error?.name === 'AbortError'
-            || error?.status >= 500
-            || message.includes('failed to fetch')
-            || message.includes('networkerror')
-            || message.includes('connexion momentanément indisponible');
-    }
-
-    function courseUserErrorMessage(error, fallback) {
-        const message = typeof error?.message === 'string' ? error.message : '';
-        if (isCourseNetworkFailure(error)) return fallback || 'Cette action n’a pas pu aboutir. Réessayez.';
-        return message || fallback || 'Une erreur est survenue. Réessayez.';
-    }
-
-    const paymentMethodDialog = document.getElementById('paymentMethodDialog');
-    const paymentMethodCourse = document.getElementById('paymentMethodCourse');
-    const paymentMethodNotice = document.getElementById('paymentMethodNotice');
-    const paymentMethodOptions = paymentMethodDialog.querySelector('.payment-method-options');
-    const tranzakCardPanel = document.getElementById('tranzakCardPanel');
-    const confirmTranzakCardButton = document.getElementById('confirmTranzakCard');
-    const paymentConfirmationDialog = document.getElementById('paymentConfirmationDialog');
-    const paymentConfirmationMessage = document.getElementById('paymentConfirmationMessage');
-    const paymentAccessCode = document.getElementById('paymentAccessCode');
-    const paymentConfirmationNotice = document.getElementById('paymentConfirmationNotice');
-    const paymentReceiptDialog = document.getElementById('paymentReceiptDialog');
-    const paymentReturnNotice = document.getElementById('paymentReturnNotice');
-    const coursePrices = new Map();
-    let coursePricesLoaded = false;
-    let coursePricesPromise = null;
-    let selectedPaymentCourseId = '';
-    let pendingTranzakCardPayment = null;
-    let tranzakCardScriptPromise = null;
-
-    function coursePriceLabel(courseName, price) {
-        if (!price || price.amount == null || price.configured === false) {
-            return `${courseName} — Tarif à configurer`;
-        }
-        return `${courseName} — ${new Intl.NumberFormat('fr-HT').format(price.amount)} ${price.currencyCode}`;
-    }
-
-    function ouvrirChoixPaiement(courseId) {
-        selectedPaymentCourseId = courseId;
-        pendingTranzakCardPayment = null;
-        paymentMethodOptions.hidden = false;
-        tranzakCardPanel.hidden = true;
-        document.getElementById('tranzak-card-element').replaceChildren();
-        confirmTranzakCardButton.disabled = false;
-        const price = coursePrices.get(courseId);
-        const courseName = document.querySelector(`.course-card-wrapper[data-category="${courseId}"] .category-badge`)?.textContent.trim()
-            || courseId;
-        paymentMethodCourse.textContent = coursePriceLabel(courseName, price);
-        paymentMethodNotice.hidden = true;
-        paymentMethodDialog.showModal();
-        if (!coursePricesLoaded) {
-            paymentMethodNotice.textContent = 'Chargement des tarifs…';
-            paymentMethodNotice.hidden = false;
-            afficherTarifsCours().catch(function(error) {
-                paymentMethodNotice.textContent = 'Impossible de charger le tarif pour le moment. Réessayez.';
-                paymentMethodNotice.hidden = false;
-                console.warn('Course prices could not be loaded.', error);
-            });
-        }
-    }
-
-    function loadTranzakCardSdk() {
-        if (window.TranzakCard) return Promise.resolve(window.TranzakCard);
-        if (!tranzakCardScriptPromise) {
-            tranzakCardScriptPromise = new Promise(function(resolve, reject) {
-                const script = document.createElement('script');
-                script.src = 'https://api.tranzak.co/js/tranzak-card.js';
-                script.async = true;
-                script.onload = function() {
-                    if (window.TranzakCard) resolve(window.TranzakCard);
-                    else reject(new Error('Le formulaire de paiement par carte n’a pas pu être chargé.'));
-                };
-                script.onerror = function() {
-                    tranzakCardScriptPromise = null;
-                    reject(new Error('Impossible de charger le formulaire de paiement par carte.'));
-                };
-                document.head.appendChild(script);
-            });
-        }
-        return tranzakCardScriptPromise;
-    }
-
-    async function payerFormation(courseId, button, paymentMethod) {
-        button.disabled = true;
-        paymentMethodNotice.hidden = true;
-        try {
-            if (!coursePricesLoaded) await afficherTarifsCours();
-            const price = coursePrices.get(courseId);
-            if (!price || price.amount == null || price.configured === false) {
-                paymentMethodNotice.textContent = 'Le tarif de cette formation doit être configuré avant le paiement.';
-                paymentMethodNotice.hidden = false;
-                return;
-            }
-            const payment = await courseApiRequest('/pay-tranzak', {
-                method: 'POST',
-                body: JSON.stringify({ courseId, paymentMethod })
-            });
-            if (payment.accessCode) {
-                paymentMethodDialog.close();
-                await afficherConfirmationPaiement({
-                    courseId,
-                    accessCode: payment.accessCode,
-                    courseName: payment.courseName || paymentMethodCourse.textContent
-                });
-                return;
-            }
-            if (payment.paymentUrl) {
-                const paymentUrl = new URL(payment.paymentUrl);
-                if (paymentUrl.protocol !== 'https:') {
-                    throw new Error('Impossible d’ouvrir le paiement. Réessayez dans quelques instants.');
-                }
-                paymentMethodDialog.close();
-                window.location.assign(paymentUrl.href);
-                return;
-            }
-            if (paymentMethod === 'card' && payment.clientSecret && payment.publishableKey) {
-                const cardSdk = await loadTranzakCardSdk();
-                pendingTranzakCardPayment = payment;
-                paymentMethodOptions.hidden = true;
-                tranzakCardPanel.hidden = false;
-                cardSdk.mount({
-                    containerId: 'tranzak-card-element',
-                    clientSecret: payment.clientSecret,
-                    publishableKey: payment.publishableKey
-                });
-                return;
-            }
-            if (payment.reference) {
-                paymentMethodDialog.close();
-                await attendreConfirmationPaiement(payment.reference);
-                return;
-            }
-            throw new Error('Impossible d’ouvrir le paiement. Réessayez dans quelques instants.');
-        } catch (error) {
-            console.error('Could not start Tranzak course payment:', error);
-            paymentMethodNotice.textContent = 'Impossible d’ouvrir le paiement. Réessayez dans quelques instants.';
-            paymentMethodNotice.hidden = false;
-        } finally {
-            button.disabled = false;
-        }
-    }
-
-    confirmTranzakCardButton.addEventListener('click', async function() {
-        if (!pendingTranzakCardPayment || confirmTranzakCardButton.disabled) return;
-        confirmTranzakCardButton.disabled = true;
-        paymentMethodNotice.hidden = true;
-        try {
-            const cardSdk = await loadTranzakCardSdk();
-            cardSdk.confirm({
-                onSuccess: function() {
-                    const reference = pendingTranzakCardPayment.reference;
-                    paymentMethodDialog.close();
-                    attendreConfirmationPaiement(reference).catch(function(error) {
-                        console.error('Could not confirm Tranzak card payment:', error);
-                        paymentReturnNotice.textContent = 'Le paiement est en cours de vérification. Vos leçons se débloqueront après confirmation.';
-                        paymentReturnNotice.hidden = false;
-                    });
-                },
-                onError: function() {
-                    paymentMethodNotice.textContent = 'Le paiement par carte n’a pas abouti. Vérifiez les informations et réessayez.';
-                    paymentMethodNotice.hidden = false;
-                    confirmTranzakCardButton.disabled = false;
-                }
-            });
-        } catch (error) {
-            console.error('Could not confirm Tranzak card payment:', error);
-            paymentMethodNotice.textContent = 'Impossible de confirmer le paiement par carte. Réessayez dans quelques instants.';
-            paymentMethodNotice.hidden = false;
-            confirmTranzakCardButton.disabled = false;
-        }
-    });
-
-    let paymentFailureNoticeTimer = null;
-    function afficherEchecPaiement() {
-        window.clearTimeout(paymentFailureNoticeTimer);
-        paymentReturnNotice.textContent = 'Paiement non effectué. Aucun reçu n’a été envoyé.';
-        paymentReturnNotice.classList.add('is-payment-failed');
-        paymentReturnNotice.hidden = false;
-        paymentFailureNoticeTimer = window.setTimeout(function() {
-            paymentReturnNotice.hidden = true;
-            paymentReturnNotice.classList.remove('is-payment-failed');
-        }, 5000);
-    }
-
-    async function afficherTarifsCours() {
-        if (coursePricesLoaded) return;
-        if (!coursePricesPromise) {
-            coursePricesPromise = (async function() {
-                const response = await fetchBackendWithRetry(`${window.__CA_CONFIG__.courseApiBaseUrl}/course-prices`, {
-                    cache: 'no-store'
-                });
-                const data = await response.json().catch(() => ({}));
-                if (!response.ok || !data.success) {
-                    const error = new Error(data.message || 'Impossible de charger les tarifs des formations.');
-                    error.status = response.status;
-                    throw error;
-                }
-                data.prices.forEach((price) => coursePrices.set(price.courseId, price));
-                coursePricesLoaded = true;
-                document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
-                    const icon = button.querySelector('i');
-                    button.replaceChildren(
-                        icon,
-                        document.createTextNode(' Effectuer le paiement')
-                    );
-                });
-                if (selectedPaymentCourseId && paymentMethodDialog.open) {
-                    const courseName = document.querySelector(`.course-card-wrapper[data-category="${selectedPaymentCourseId}"] .category-badge`)?.textContent.trim()
-                        || selectedPaymentCourseId;
-                    const price = coursePrices.get(selectedPaymentCourseId);
-                    paymentMethodCourse.textContent = coursePriceLabel(courseName, price);
-                    paymentMethodNotice.hidden = true;
-                }
-            })();
-        }
-        try {
-            await coursePricesPromise;
-        } finally {
-            coursePricesPromise = null;
-        }
-    }
-
-    document.querySelectorAll('.course-payment-button[data-course-id]').forEach(function(button) {
-        button.addEventListener('click', function() {
-            ouvrirChoixPaiement(button.dataset.courseId);
-        });
-    });
-    paymentMethodDialog.querySelector('[data-close-payment-dialog]').addEventListener('click', function() {
-        paymentMethodDialog.close();
-    });
-    paymentMethodDialog.addEventListener('click', function(event) {
-        if (event.target === paymentMethodDialog) paymentMethodDialog.close();
-    });
-    paymentMethodDialog.querySelectorAll('[data-tranzak-checkout]').forEach(function(button) {
-        button.addEventListener('click', function() {
-            payerFormation(selectedPaymentCourseId, button, button.dataset.paymentMethod);
-        });
-    });
-    paymentConfirmationDialog.querySelectorAll('[data-close-payment-confirmation]').forEach(function(button) {
-        button.addEventListener('click', function() {
-            paymentConfirmationDialog.close();
-        });
-    });
-    document.getElementById('copyPaymentAccessCode').addEventListener('click', async function() {
-        try {
-            await navigator.clipboard.writeText(paymentAccessCode.textContent);
-            paymentConfirmationNotice.textContent = 'Le code d’accès a été copié.';
-            paymentConfirmationNotice.hidden = false;
-        } catch (error) {
-            console.error('Could not copy course access code:', error);
-            paymentConfirmationNotice.textContent = 'Copie automatique indisponible. Sélectionnez et copiez le code manuellement.';
-            paymentConfirmationNotice.hidden = false;
-        }
-    });
-    document.getElementById('viewPaymentReceipt').addEventListener('click', function() {
-        paymentReceiptDialog.showModal();
-    });
-    paymentReceiptDialog.querySelector('[data-close-payment-receipt]').addEventListener('click', function() {
-        paymentReceiptDialog.close();
-    });
-    document.getElementById('printPaymentReceipt').addEventListener('click', function() {
-        window.print();
-    });
-    async function afficherConfirmationPaiement(payment) {
-        const wrapper = document.querySelector(`.course-card-wrapper[data-category="${payment.courseId}"]`);
-        if (!wrapper || !payment.accessCode) {
-            throw new Error('Le code d’accès ou la formation est introuvable.');
-        }
-
-        const videos = Array.from(wrapper.querySelectorAll('.course-video-item'));
-        if (!videos.length) throw new Error('Aucune leçon n’est disponible pour cette formation.');
-
-        const videoIds = videos.map((video) => video.dataset.videoId);
-        const progressResult = await courseApiRequest('/course-progress/unlock-paid', {
-            method: 'POST',
-            body: JSON.stringify({
-                courseId: payment.courseId,
-                videoIds,
-                accessCode: payment.accessCode
-            })
-        });
-        courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
-        courseProgress.completedVideoIds = progressResult.progress.completedVideoIds;
-        activeVideoId = videoIds[0];
-        syncCourseProgress();
-        wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
-
-        paymentConfirmationMessage.textContent =
-            `Votre paiement pour ${payment.courseName || payment.courseId} est confirmé. ` +
-            'Les leçons, les documents et le quiz sont maintenant débloqués.';
-        paymentAccessCode.textContent = payment.accessCode;
-        document.getElementById('paymentReceiptStudent').textContent = payment.studentName || 'Étudiant';
-        document.getElementById('paymentReceiptDate').textContent = payment.paidAt
-            ? new Intl.DateTimeFormat('fr-HT', { dateStyle: 'long', timeStyle: 'short' }).format(new Date(payment.paidAt))
-            : new Intl.DateTimeFormat('fr-HT', { dateStyle: 'long', timeStyle: 'short' }).format(new Date());
-        document.getElementById('paymentReceiptCourse').textContent = payment.courseName || payment.courseId;
-        document.getElementById('paymentReceiptAmount').textContent = payment.amount !== undefined
-            ? `${new Intl.NumberFormat('fr-HT').format(payment.amount)} ${payment.currencyCode || 'HTG'}`
-            : '—';
-        document.getElementById('paymentReceiptProvider').textContent = payment.providerName || 'Carte bancaire';
-        document.getElementById('paymentReceiptReference').textContent = payment.reference || '—';
-        paymentConfirmationNotice.hidden = true;
-        paymentMethodDialog.close();
-        paymentConfirmationDialog.showModal();
-    }
-
-    async function attendreConfirmationPaiement(reference) {
-        const maxAttempts = 75;
-        for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-            const data = await courseApiRequest(
-                '/payments/status?reference=' + encodeURIComponent(reference),
-                { method: 'GET' }
-            );
-            if (data.accessCode && data.status === 'SUCCESSFUL') {
-                await afficherConfirmationPaiement({
-                    courseId: data.courseId,
-                    courseName: data.courseName,
-                    accessCode: data.accessCode,
-                    studentName: data.studentName,
-                    amount: data.amount,
-                    currencyCode: data.currencyCode,
-                    paidAt: data.paidAt,
-                    providerName: data.providerName,
-                    reference: data.transactionReference
-                });
-                return;
-            }
-            if (data.status === 'CANCELLED' || data.status === 'REJECTED') {
-                afficherEchecPaiement();
-                return;
-            }
-            await new Promise((resolve) => window.setTimeout(resolve, 2000));
-        }
-
-        paymentReturnNotice.textContent =
-            'Le paiement est en cours de confirmation. Vos leçons se débloqueront automatiquement dès sa validation.';
-        paymentReturnNotice.hidden = false;
-    }
-
-    async function traiterRetourPaiement() {
-        const url = new URL(window.location.href);
-        const paymentResult = url.searchParams.get('payment');
-        const reference = url.searchParams.get('reference')
-            || url.searchParams.get('transaction_id');
-        const tranzakReturnStatus = url.searchParams.get('status');
-        if (!paymentResult && !reference) return;
-
-        ['payment', 'reference', 'transaction_id', 'status', 'amount', 'currency', 'timestamp', 'signature']
-            .forEach((parameter) => url.searchParams.delete(parameter));
-        history.replaceState(null, '', url.pathname + url.search + url.hash);
-        if (paymentMethodDialog.open) paymentMethodDialog.close();
-        if (paymentResult === 'cancel' && !tranzakReturnStatus) {
-            if (reference) {
-                courseApiRequest('/payments/cancel', {
-                    method: 'POST',
-                    body: JSON.stringify({ reference })
-                }).catch(function(error) {
-                    console.error('Could not mark the cancelled payment:', error);
-                });
-            }
-            afficherEchecPaiement();
-            return;
-        }
-        if (!reference) return;
-
-        try {
-            await attendreConfirmationPaiement(reference);
-        } catch (error) {
-            console.error('Could not confirm the returned payment:', error);
-            paymentReturnNotice.textContent = courseUserErrorMessage(error, 'Impossible de vérifier le paiement pour le moment.');
-            paymentReturnNotice.hidden = false;
-        }
-    }
-
-    function isVideoUnlocked(videoId) {
-        return courseProgress.unlockedVideoIds.includes(videoId);
-    }
-
-    function syncCourseProgress() {
-        document.querySelectorAll('.course-video-item').forEach(function(item) {
-            const videoId = item.dataset.videoId;
-            const unlocked = isVideoUnlocked(videoId);
-            const completed = courseProgress.completedVideoIds.includes(videoId);
-            const status = item.querySelector('.course-video-status');
-
-            item.classList.toggle('is-active', videoId === activeVideoId);
-            status.innerHTML = completed
-                ? "<i class='fa-solid fa-circle-check'></i> Terminé"
-                : unlocked
-                    ? "<i class='fa-solid fa-unlock'></i> Disponible"
-                    : "<i class='fa-solid fa-lock'></i>";
-        });
-
-        document.querySelectorAll('.course-card-wrapper').forEach(function(wrapper) {
-            const items = Array.from(wrapper.querySelectorAll('.course-video-item'));
-            const anyUnlocked = items.some((item) => isVideoUnlocked(item.dataset.videoId));
-            const activeItem = items.find((item) => item.dataset.videoId === activeVideoId) || items[0];
-            const activeUnlocked = Boolean(activeItem && isVideoUnlocked(activeItem.dataset.videoId));
-            const video = wrapper.querySelector('video');
-            const lockScreen = wrapper.querySelector('.overlay-lock');
-            const tag = wrapper.querySelector('.badge-status');
-            const documentItem = wrapper.querySelector('.document-list .document-item');
-            const documentStatus = wrapper.querySelector('.doc-size');
-            const downloadLabel = wrapper.querySelector('.doc-download-label');
-            const sizeText = documentStatus?.dataset.size;
-
-            video.controls = activeUnlocked;
-            lockScreen.style.display = activeUnlocked ? 'none' : 'flex';
-            if (tag) {
-                tag.innerHTML = anyUnlocked
-                    ? "Débloqué <i class='fa-solid fa-unlock'></i>"
-                    : "Premium <i class='fa-solid fa-lock'></i>";
-                tag.style.backgroundColor = anyUnlocked ? '#22c55e' : '';
-            }
-            if (documentItem) {
-                documentItem.style.opacity = anyUnlocked ? '1' : '0.5';
-                documentItem.style.pointerEvents = anyUnlocked ? 'auto' : 'none';
-                documentItem.setAttribute('aria-disabled', String(!anyUnlocked));
-                documentItem.tabIndex = anyUnlocked ? 0 : -1;
-            }
-            if (documentStatus && sizeText) {
-                documentStatus.textContent = anyUnlocked ? `PDF • ${sizeText}` : `Bloqué • ${sizeText}`;
-            }
-            if (downloadLabel) {
-                downloadLabel.disabled = !anyUnlocked;
-                downloadLabel.innerHTML = anyUnlocked
-                    ? "<i class='fa-solid fa-download' aria-hidden='true'></i> Télécharger"
-                    : "<i class='fa-solid fa-lock' aria-hidden='true'></i> Débloquer pour télécharger";
-                downloadLabel.style.backgroundColor = anyUnlocked ? '#16a34a' : '#e2e8f0';
-                downloadLabel.style.color = anyUnlocked ? '#fff' : '#475569';
-            }
-        });
-    }
-
-    window.addEventListener('course-module-progress-updated', function(event) {
-        courseApiRequest('/course-progress', { method: 'GET' }).then(function(result) {
-            courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-            courseProgress.completedVideoIds = result.progress.completedVideoIds;
-            syncCourseProgress();
-        }).catch(function(error) {
-            const courseId = event.detail?.courseId;
-            const wrapper = courseId
-                ? Array.from(document.querySelectorAll('.course-card-wrapper'))
-                    .find((item) => item.dataset.category === courseId)
-                : null;
-            if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
-        });
-    });
-
-    function showCourseError(wrapper, message) {
-        let notice = wrapper.querySelector('.course-video-error');
-        if (!notice) {
-            notice = document.createElement('p');
-            notice.className = 'course-video-error';
-            notice.setAttribute('role', 'alert');
-            wrapper.querySelector('.video-wrapper').appendChild(notice);
-        }
-        notice.textContent = message;
-        notice.hidden = !message;
-    }
-
-    function getStudentCourseDocumentUrl(courseId, disposition) {
-        const documentItem = Array.from(document.querySelectorAll('.document-item[data-course-document]'))
-            .find((item) => item.dataset.courseDocument === courseId);
-        if (!documentItem || !['inline', 'attachment'].includes(disposition)) {
-            throw new Error('Document de formation invalide.');
-        }
-        const apiUrl = new URL(window.__CA_CONFIG__.courseApiBaseUrl, window.location.href);
-        const localHost = ['localhost', '127.0.0.1'].includes(apiUrl.hostname);
-        const validOrigin = localHost
-            ? ['http:', 'https:'].includes(apiUrl.protocol)
-            : apiUrl.origin === 'https://api.competenceacademyht.com';
-        const basePath = apiUrl.pathname.replace(/\/+$/, '');
-        if (!validOrigin || apiUrl.username || apiUrl.password || apiUrl.search || apiUrl.hash
-            || !basePath.endsWith('/api')) {
-            throw new Error('Adresse sécurisée du document invalide.');
-        }
-        const url = new URL(`${basePath}/student/documents/${encodeURIComponent(courseId)}`, apiUrl.origin);
-        url.searchParams.set('disposition', disposition);
-        if (url.origin !== apiUrl.origin
-            || url.pathname !== `${basePath}/student/documents/${encodeURIComponent(courseId)}`) {
-            throw new Error('Adresse du document refusée.');
-        }
-        return url;
-    }
-
-    async function fetchAuthorizedCourseDocument(courseId, disposition) {
-        const token = getStudentSessionToken();
-        const headers = {};
-        if (token && token !== 'undefined') headers.Authorization = `Bearer ${token}`;
-        const response = await fetchBackendWithRetry(
-            getStudentCourseDocumentUrl(courseId, disposition).href,
-            { credentials: 'include', headers }
-        );
-        if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            throw new Error(data.message || `Le document PDF n’a pas pu être chargé (HTTP ${response.status}).`);
-        }
-        const contentType = (response.headers.get('Content-Type') || '').split(';', 1)[0].trim().toLowerCase();
-        if (contentType !== 'application/pdf') throw new Error('Le serveur n’a pas renvoyé un document PDF valide.');
-        return { response, blob: await response.blob() };
-    }
-
-    function getCourseDocumentFileName(response, fallbackName) {
-        const contentDisposition = response.headers.get('Content-Disposition') || '';
-        const encodedFileName = contentDisposition.match(/filename\*=UTF-8''([^;]+)/i);
-        const plainFileName = contentDisposition.match(/filename="?([^";]+)"?/i);
-        if (encodedFileName) {
-            try {
-                return decodeURIComponent(encodedFileName[1]);
             } catch (error) {
-                console.warn('Le nom encodé du document n’est pas valide.');
-            }
-        }
-        return plainFileName?.[1] || fallbackName;
-    }
-
-    async function downloadAuthorizedCourseDocument(courseId, fallbackName) {
-        const { response, blob } = await fetchAuthorizedCourseDocument(courseId, 'attachment');
-        const fileUrl = URL.createObjectURL(blob);
-        const downloadLink = document.createElement('a');
-        downloadLink.href = fileUrl;
-        downloadLink.download = getCourseDocumentFileName(response, fallbackName || 'document.pdf');
-        document.body.appendChild(downloadLink);
-        downloadLink.click();
-        downloadLink.remove();
-        window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
-    }
-
-    window.openCourseDocumentReader = function(courseId) {
-        const documentItem = Array.from(document.querySelectorAll('.document-item[data-course-document]'))
-            .find((item) => item.dataset.courseDocument === courseId);
-        if (!documentItem || documentItem.getAttribute('aria-disabled') === 'true') {
-            throw new Error('Vous n’avez pas accès à ce document PDF.');
-        }
-        const wrapper = documentItem.closest('.course-card-wrapper');
-        const videoContainer = wrapper?.querySelector('.video-container');
-        if (!wrapper || !videoContainer) throw new Error('Le lecteur vidéo de cette formation est introuvable.');
-        if (wrapper.style.display === 'none') {
-            document.querySelectorAll('.course-card-wrapper').forEach((courseWrapper) => {
-                courseWrapper.style.display = courseWrapper === wrapper ? 'block' : 'none';
-            });
-            document.querySelectorAll('.filter-btn').forEach((button) => {
-                button.classList.toggle(
-                    'active',
-                    button.getAttribute('onclick') === `filtrerCours('${wrapper.dataset.category}')`
-                );
-            });
-        }
-        if (typeof window.openPdf !== 'function') throw new Error('Le lecteur PDF n’est pas disponible.');
-        return window.openPdf(
-            getStudentCourseDocumentUrl(courseId, 'inline').href,
-            documentItem.querySelector('.doc-name')?.textContent.trim() || 'Document PDF',
-            videoContainer
-        );
-    };
-
-    document.addEventListener('click', function(event) {
-        const downloadButton = event.target.closest('.document-item [data-course-document-download]');
-        if (downloadButton) {
-            event.preventDefault();
-            event.stopPropagation();
-            if (downloadButton.disabled) return;
-            const documentItem = downloadButton.closest('.document-item[data-course-document]');
-            const wrapper = documentItem?.closest('.course-card-wrapper');
-            downloadButton.disabled = true;
-            downloadAuthorizedCourseDocument(
-                documentItem.dataset.courseDocument,
-                documentItem.querySelector('.doc-name')?.textContent.trim() || 'document.pdf'
-            )
-            .catch(function(error) {
-                console.error('Course document download failed:', error);
-                if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
-            })
-            .finally(function() {
-                downloadButton.disabled = documentItem?.getAttribute('aria-disabled') === 'true';
-            });
-            return;
-        }
-        const documentItem = event.target.closest('.document-item[data-course-document]');
-        if (!documentItem) return;
-        event.preventDefault();
-        if (documentItem.getAttribute('aria-disabled') === 'true') return;
-        const wrapper = documentItem.closest('.course-card-wrapper');
-        documentItem.setAttribute('aria-busy', 'true');
-        window.openCourseDocumentReader(documentItem.dataset.courseDocument)
-            .catch(function(error) {
-                console.error('Course document preview failed:', error);
-                if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
-            })
-            .finally(function() {
-                documentItem.removeAttribute('aria-busy');
-            });
-    });
-
-    document.addEventListener('keydown', function(event) {
-        const documentItem = event.target.closest('.document-item[data-course-document]');
-        if (!documentItem || event.target !== documentItem || documentItem.getAttribute('aria-disabled') === 'true') return;
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        window.openCourseDocumentReader(documentItem.dataset.courseDocument).catch(function(error) {
-            const wrapper = documentItem.closest('.course-card-wrapper');
-            if (wrapper) showCourseError(wrapper, courseUserErrorMessage(error));
-        });
-    });
-
-    function reportVideoWatchProgress(videoId, video) {
-        const watchSessionId = watchSessionByVideo.get(videoId);
-        if (!watchSessionId || !Number.isFinite(video.duration) || video.duration <= 0) {
-            return Promise.reject(new Error('Le suivi de lecture vidéo n’est pas prêt.'));
-        }
-
-        const previousRequest = watchReportQueueByVideo.get(videoId) || Promise.resolve();
-        const request = previousRequest.catch(function() {}).then(function() {
-            return courseApiRequest('/course-progress/watch', {
-                method: 'POST',
-                body: JSON.stringify({
-                    videoId,
-                    watchSessionId,
-                    currentTime: video.currentTime,
-                    duration: video.duration
-                })
-            });
-        });
-        watchReportQueueByVideo.set(videoId, request);
-        return request;
-    }
-
-    async function selectionnerVideo(videoId) {
-        if (!window.__CA_CONFIG__.courseSessionVerified) return;
-        const item = document.querySelector(`.course-video-item[data-video-id="${videoId}"]`);
-        if (!item) return;
-
-        const wrapper = item.closest('.course-card-wrapper');
-        const video = wrapper.querySelector('video');
-        if (activeVideoId !== videoId) {
-            document.querySelectorAll('.course-card-wrapper video').forEach(function(player) {
-                player.pause();
-            });
-            if (activeVideoId) watchSessionByVideo.delete(activeVideoId);
-        }
-        activeVideoId = videoId;
-        showCourseError(wrapper, '');
-
-        syncCourseProgress();
-        if (!isVideoUnlocked(videoId)) {
-            const input = wrapper.querySelector('.lock-form-container input');
-            if (input) input.focus();
-            return;
-        }
-
-        if (video.dataset.poster && video.poster !== video.dataset.poster) {
-            video.poster = video.dataset.poster;
-        }
-        const videoUrl = new URL(item.dataset.videoSrc, document.baseURI).href;
-        if (video.dataset.selectedSource !== videoUrl) {
-            video.dataset.selectedSource = videoUrl;
-            video.src = videoUrl;
-            video.load();
-        }
-
-        try {
-            if (video.readyState > 0) video.currentTime = 0;
-            const result = await courseApiRequest('/course-progress/start', {
-                method: 'POST',
-                body: JSON.stringify({ videoId })
-            });
-            watchSessionByVideo.set(videoId, result.watchSessionId);
-            lastWatchReportByVideo.set(videoId, 0);
-            furthestWatchedByVideo.set(videoId, 0);
-            await video.play();
-        } catch (error) {
-            showCourseError(wrapper, courseUserErrorMessage(error, 'La vidéo est indisponible. Vérifiez le chemin MP4 indiqué dans la liste du cours.'));
-        }
-    }
-
-    async function verifierCode(inputId, lockId, videoId, tagId, docId, textId, sizeText) {
-        const inputField = document.getElementById(inputId);
-        const lockScreen = document.getElementById(lockId);
-        const wrapper = lockScreen.closest('.course-card-wrapper');
-        const videoItem = wrapper.querySelector(`.course-video-item[data-video-id="${activeVideoId}"]`)
-            || wrapper.querySelector('.course-video-item');
-        const video = videoId ? document.getElementById(videoId) : null;
-        const tag = document.getElementById(tagId);
-        const docItem = document.getElementById(docId);
-        const statusText = document.getElementById(textId);
-        const errorMsg = lockScreen.querySelector('.error-msg');
-
-        try {
-            const code = inputField.value.trim();
-            if (videoItem) {
-                const result = await courseApiRequest('/course-progress/unlock', {
-                    method: 'POST',
-                    body: JSON.stringify({ videoId: videoItem.dataset.videoId, accessCode: code })
-                });
-                courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-                courseProgress.completedVideoIds = result.progress.completedVideoIds;
-                syncCourseProgress();
-                await selectionnerVideo(videoItem.dataset.videoId);
-            } else {
-                await courseApiRequest('/course-access/verify', {
-                    method: 'POST',
-                    body: JSON.stringify({ category: wrapper.dataset.category, accessCode: code })
-                });
-                lockScreen.style.display = 'none';
-                if (tag) {
-                    tag.innerHTML = "Débloqué <i class='fa-solid fa-unlock'></i>";
-                    tag.style.backgroundColor = '#22c55e';
-                }
-                if (docItem) {
-                    docItem.style.opacity = '1';
-                    docItem.style.pointerEvents = 'auto';
-                    docItem.tabIndex = 0;
-                    docItem.setAttribute('aria-disabled', 'false');
-                    const downloadLabel = docItem.querySelector('.doc-download-label');
-                    if (downloadLabel) {
-                        downloadLabel.disabled = false;
-                        downloadLabel.innerHTML = "<i class='fa-solid fa-download' aria-hidden='true'></i> Télécharger";
-                        downloadLabel.style.backgroundColor = '#16a34a';
-                        downloadLabel.style.color = '#fff';
-                    }
-                }
-                if (statusText) statusText.innerText = `PDF • ${sizeText}`;
-            }
-            errorMsg.style.display = 'none';
-            inputField.value = '';
-        } catch (error) {
-            const errorMessage = typeof error?.message === 'string' ? error.message : '';
-            if (errorMessage.toLowerCase().includes('incorrect')) {
-                errorMsg.style.display = 'block';
-                inputField.style.borderColor = '#ffc107';
-                inputField.value = '';
-                inputField.focus();
+                console.error('Configuration de l’API syllabus invalide.', error);
+                syllabusLinks.forEach(setSyllabusUnavailable);
                 return;
             }
-            showCourseError(wrapper, courseUserErrorMessage(error, 'Impossible de vérifier le code. Réessayez.'));
-        }
-    }
 
-    function initializeCourseVideos() {
-        document.querySelectorAll('.course-video-item').forEach(function(item) {
-            if (item.dataset.watchInitialized === 'true') return;
-            item.dataset.watchInitialized = 'true';
-            const videoId = item.dataset.videoId;
-            const wrapper = item.closest('.course-card-wrapper');
-            const video = wrapper.querySelector('video');
-            furthestWatchedByVideo.set(videoId, 0);
-
-            const documentStatus = wrapper.querySelector('.doc-size');
-            if (documentStatus) {
-                documentStatus.dataset.size = documentStatus.textContent.split('•').pop().trim();
+            function setSyllabusLink(link, label, state, url) {
+                const labelElement = link.querySelector('.syllabus-button-label');
+                if (labelElement) labelElement.textContent = label;
+                link.dataset.syllabusState = state;
+                link.dataset.syllabusUrl = url || '';
+                link.setAttribute('aria-label', label);
+                link.setAttribute('aria-disabled', String(state !== 'published'));
+                link.tabIndex = state === 'published' ? 0 : -1;
+                if (state === 'published') {
+                    link.href = url;
+                } else {
+                    link.removeAttribute('href');
+                }
             }
 
-            video.addEventListener('timeupdate', function() {
-                if (!watchSessionByVideo.has(videoId)) return;
-                furthestWatchedByVideo.set(videoId, Math.max(furthestWatchedByVideo.get(videoId), video.currentTime));
-                const lastReportedAt = lastWatchReportByVideo.get(videoId) || 0;
-                if (!video.paused && watchSessionByVideo.has(videoId)
-                    && video.currentTime - lastReportedAt >= 4) {
-                    lastWatchReportByVideo.set(videoId, video.currentTime);
-                    reportVideoWatchProgress(videoId, video).catch(function(error) {
-                        showCourseError(wrapper, courseUserErrorMessage(error));
-                    });
-                }
-            });
-            video.addEventListener('seeking', function() {
-                if (activeVideoId !== videoId) return;
-                const furthestWatched = furthestWatchedByVideo.get(videoId) || 0;
-                if (video.currentTime > furthestWatched + 1) video.currentTime = furthestWatched;
-            });
-            video.addEventListener('ended', function() {
-                if (!watchSessionByVideo.has(videoId)) return;
-                if (!Number.isFinite(video.duration) || video.currentTime < video.duration - 1) return;
-                reportVideoWatchProgress(videoId, video).then(function() {
-                    return courseApiRequest('/course-progress/complete', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            videoId,
-                            watchSessionId: watchSessionByVideo.get(videoId),
-                            currentTime: video.currentTime,
-                            duration: video.duration
-                        })
-                    });
-                }).then(function(result) {
-                    courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-                    courseProgress.completedVideoIds = result.progress.completedVideoIds;
-                    syncCourseProgress();
-                    window.dispatchEvent(new CustomEvent('course-progress-updated', {
-                        detail: { videoId }
-                    }));
-                }).catch(function(error) {
-                    showCourseError(wrapper, courseUserErrorMessage(error));
-                });
-            });
-            video.addEventListener('error', function() {
-                if (activeVideoId === videoId && isVideoUnlocked(videoId)) {
-                    showCourseError(wrapper, 'La vidéo est indisponible. Vérifiez le chemin MP4 indiqué dans la liste du cours.');
-                }
-            });
-        });
-    }
+            function setSyllabusUnavailable(link) {
+                setSyllabusLink(link, 'Syllabus indisponible', 'unavailable', '');
+            }
 
-    async function initializeCourseVideosAndProgress() {
-        initializeCourseVideos();
-        const firstVideo = document.querySelector('.course-video-item');
-        if (firstVideo && !activeVideoId) activeVideoId = firstVideo.dataset.videoId;
-        syncCourseProgress();
+            function getTrustedDownloadUrl(courseId) {
+                const basePath = apiBase.pathname.replace(/\/+$/, '');
+                const downloadUrl = new URL(`${basePath}/syllabi/${encodeURIComponent(courseId)}`, apiBase.origin);
+                const expectedPath = `${basePath}/syllabi/${encodeURIComponent(courseId)}`;
+                if (downloadUrl.origin !== apiBase.origin || downloadUrl.pathname !== expectedPath
+                    || !['https:', 'http:'].includes(downloadUrl.protocol)) {
+                    throw new Error('URL de téléchargement du syllabus invalide.');
+                }
+                return downloadUrl.href;
+            }
 
-        const [progressResult] = await Promise.all([
-            courseApiRequest('/course-progress', { method: 'GET' }),
-            courseApiRequest('/student/dashboard', { method: 'GET' }).then(function(data) {
-                (data.documents || []).forEach(function(documentInfo) {
-                    const wrapper = document.querySelector(`.course-card-wrapper[data-category="${documentInfo.courseId}"]`);
-                    const documentName = wrapper?.querySelector('.document-list .doc-name');
-                    if (documentName && typeof documentInfo.fileName === 'string') {
-                        documentName.textContent = documentInfo.fileName;
+            syllabusLinks.forEach(function (link) {
+                setSyllabusLink(link, 'Chargement du syllabus…', 'loading', '');
+            });
+
+            const listUrl = new URL(`${apiBase.pathname.replace(/\/+$/, '')}/syllabi`, apiBase.origin);
+            fetch(listUrl.href, { method: 'GET', cache: 'no-store', credentials: 'omit' })
+                .then(function (response) {
+                    if (!response.ok) {
+                        syllabusLinks.forEach(setSyllabusUnavailable);
+                        return null;
                     }
-                });
-            }).catch(function(error) {
-                console.warn('Impossible de charger les informations du tableau de bord étudiant.', error);
-            })
-        ]);
-        courseProgress.unlockedVideoIds = progressResult.progress.unlockedVideoIds;
-        courseProgress.completedVideoIds = progressResult.progress.completedVideoIds;
-        initializeCourseVideos();
-        syncCourseProgress();
-
-        if (pendingEmailCourseAccess) {
-            const pendingAccess = pendingEmailCourseAccess;
-            pendingEmailCourseAccess = null;
-            const wrapper = Array.from(document.querySelectorAll('.course-card-wrapper'))
-                .find((courseWrapper) => courseWrapper.dataset.category === pendingAccess.course);
-            if (wrapper) {
-                try {
-                    const videoIds = Array.from(wrapper.querySelectorAll('.course-video-item'))
-                        .map((item) => item.dataset.videoId);
-                    const result = await courseApiRequest('/course-progress/unlock-paid', {
-                        method: 'POST',
-                        body: JSON.stringify({
-                            courseId: pendingAccess.course,
-                            videoIds,
-                            accessCode: pendingAccess.code
-                        })
+                    return response.json();
+                })
+                .then(function (data) {
+                    if (!data || data.success !== true || !Array.isArray(data.syllabi)) {
+                        syllabusLinks.forEach(setSyllabusUnavailable);
+                        return;
+                    }
+                    const publishedCourses = new Set(data.syllabi
+                        .map((syllabus) => syllabus && syllabus.courseId)
+                        .filter((courseId) => allowedCourseIds.has(courseId)));
+                    syllabusLinks.forEach(function (link) {
+                        const courseId = link.dataset.courseSyllabus;
+                        if (!allowedCourseIds.has(courseId)) {
+                            setSyllabusUnavailable(link);
+                        } else if (publishedCourses.has(courseId)) {
+                            setSyllabusLink(link, 'Voir le syllabus', 'published', getTrustedDownloadUrl(courseId));
+                        } else {
+                            setSyllabusUnavailable(link);
+                        }
                     });
-                    courseProgress.unlockedVideoIds = result.progress.unlockedVideoIds;
-                    courseProgress.completedVideoIds = result.progress.completedVideoIds;
-                    syncCourseProgress();
-                    wrapper.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } catch (error) {
-                    showCourseError(wrapper, courseUserErrorMessage(error));
-                }
-            }
-        }
-    }
-
-    // Pèmèt elèv yo peze Enter pou debloke rapid
-    document.querySelectorAll('.lock-form-container input').forEach(function(input) {
-        input.addEventListener("keydown", function(event) {
-            if (event.key === "Enter") {
-                event.preventDefault();
-                const unlockButton = this.closest('.password-box').querySelector('button:not(.password-toggle)');
-                if (unlockButton) unlockButton.click();
-            }
-        });
-    });
-
-    async function initializeCoursePage(sessionPromise) {
-        let sessionVerified = false;
-        try {
-            sessionVerified = await sessionPromise;
-            if (!sessionVerified) return;
-            await initializeCourseVideosAndProgress();
-            await traiterRetourPaiement();
-        } catch (error) {
-            console.error('Échec du chargement des données du cours.', error);
-        } finally {
-            if (sessionVerified && !sessionRedirectStarted && window.__CA_CONFIG__.courseSessionVerified) {
-                window.__CA_CONFIG__.coursePageInitialized = true;
-            }
-        }
-    }
-
-    document.getElementById('courseSessionRetry')?.addEventListener('click', async (event) => {
-        const button = event.currentTarget;
-        button.disabled = true;
-        document.getElementById('courseSessionError').hidden = true;
-        sessionRedirectStarted = false;
-        const retryPromise = verifyCourseSession();
-        window.__CA_CONFIG__.courseSessionPromise = retryPromise;
-        try {
-            await initializeCoursePage(retryPromise);
-        } finally {
-            button.disabled = false;
-        }
-    });
-
-    void initializeCoursePage(window.__CA_CONFIG__.courseSessionPromise);
-
-
-
-
-</script>
-
-<script defer src="https://api.competenceacademyht.com/socket.io/socket.io.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function() {
-        window.__CA_CONFIG__.isLocalCoursePreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-        if (!window.__CA_CONFIG__.isLocalCoursePreview && window.location.protocol !== 'file:'
-            && typeof window.io === 'function') {
-            courseSocket = window.io('https://api.competenceacademyht.com', {
-                withCredentials: true
-            });
-
-            courseSocket.on('onlineCount', (count) => {
-                const counterElement = document.getElementById('onlineCount');
-                if (!counterElement || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return;
-
-                counterElement.textContent = String(count);
-            });
-        }
-    }, { once: true });
-
-</script>
-<script defer src="pdf-viewer.js"></script>
-<script defer src="student-dashboard.js"></script>
-
-    <script defer src="/global-loading.js?v=20261223"></script>
+                })
+                .catch(function () {
+                    syllabusLinks.forEach(setSyllabusUnavailable);
+                });
+        })();
+    </script>
 </body>
+
 </html>
