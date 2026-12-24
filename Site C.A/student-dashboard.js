@@ -21,7 +21,23 @@
         ['quizzes', 'quiz', 'Quiz'],
         ['issued-certificates', 'certificate', 'Certificats']
     ];
-    const allowedExtensions = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.zip', '.jpg', '.jpeg', '.png', '.mp4']);
+    const allowedMimeTypesByExtension = new Map([
+        ['.pdf', new Set(['application/pdf'])],
+        ['.doc', new Set(['application/msword', 'application/vnd.ms-word'])],
+        ['.docx', new Set(['application/vnd.openxmlformats-officedocument.wordprocessingml.document'])],
+        ['.xls', new Set(['application/vnd.ms-excel', 'application/msexcel'])],
+        ['.xlsx', new Set(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])],
+        ['.zip', new Set(['application/zip', 'application/x-zip-compressed', 'multipart/x-zip'])],
+        ['.jpg', new Set(['image/jpeg', 'image/pjpeg'])],
+        ['.jpeg', new Set(['image/jpeg', 'image/pjpeg'])],
+        ['.png', new Set(['image/png'])],
+        ['.mp4', new Set(['video/mp4', 'application/mp4'])]
+    ]);
+    const allowedExtensions = new Set(allowedMimeTypesByExtension.keys());
+    const assignmentFileAccept = Array.from(new Set([
+        ...allowedExtensions,
+        ...Array.from(allowedMimeTypesByExtension.values()).flatMap((types) => [...types])
+    ])).join(',');
     const maxFileSize = 20 * 1024 * 1024;
     const drawer = document.getElementById('sdDrawer');
     const scrim = document.getElementById('sdScrim');
@@ -52,6 +68,9 @@
     let dashboardLoadErrorToken = '';
     let quizDashboard = null;
     let quizDashboardError = '';
+    let quizDashboardState = 'idle';
+    let quizDashboardPromise = null;
+    let quizDashboardToken = '';
     let quizCertificates = [];
     let quizCertificatesState = 'idle';
     let quizCertificatesLoading = false;
@@ -69,6 +88,9 @@
     let liveSessionLoadState = 'idle';
     let liveSessionRequestId = 0;
     let previousFocus = null;
+    let redirectingToLogin = false;
+    const homeworkFileSelections = new Map();
+    const homeworkUploadsInFlight = new Set();
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;',
@@ -77,6 +99,47 @@
         '"': '&quot;',
         "'": '&#39;'
     }[character]));
+
+    function sanitizeUiErrorMessage(message, fallback = 'Contenu momentanément indisponible.') {
+        const text = String(message ?? '');
+        const technicalDetails = /HTTP\s*\d{3}|non authentifié|Erreur du service Quiz|délai de réponse|\b404\b|\bError\s*:|https?:\/\/|stack(?:\s+trace)?|(?:Type|Reference|Syntax|Abort)Error\b|ECONN(?:REFUSED|RESET|ABORTED)?|failed to fetch|unexpected token/i;
+        return technicalDetails.test(text) ? fallback : text;
+    }
+
+    function isExpiredStudentSessionError(error) {
+        return error?.status === 401
+            || /non authentifié/i.test(String(error?.message || ''));
+    }
+
+    function redirectExpiredStudentSession(error) {
+        if (!isExpiredStudentSessionError(error)) return false;
+
+        studentSessionState = 'expired';
+        sessionUser = null;
+        dashboard = null;
+        quizDashboard = null;
+        quizDashboardError = '';
+        quizDashboardState = 'idle';
+        quizDashboardToken = '';
+        quizCertificates = [];
+        quizCertificatesState = 'idle';
+        quizCertificatesToken = '';
+        quizCertificatesRequestId += 1;
+        quizCertificatesPromise = null;
+        quizCertificatesLoading = false;
+        studentModuleProgress.clear();
+        moduleProgressRequestId += 1;
+        moduleProgressRequests.clear();
+        upcomingLiveSession = null;
+        liveSessionLoadState = 'idle';
+        liveSessionRequestId += 1;
+
+        const pathname = window.location.pathname.toLowerCase().replace(/\/+$/, '') || '/';
+        if (pathname === '/login' || pathname === '/login.html' || redirectingToLogin) return true;
+        redirectingToLogin = true;
+        window.location.replace('/Login.html');
+        return true;
+    }
 
     const icon = (name) => `<svg class="sd-icon" aria-hidden="true"><use href="#sd-i-${name}"></use></svg>`;
 
@@ -244,6 +307,7 @@
     }
 
     function quizServiceErrorMessage(error, resource = 'le service Quiz') {
+        redirectExpiredStudentSession(error);
         const detail = typeof error?.message === 'string' ? error.message.trim() : '';
         const status = Number.isInteger(error?.status) ? ` (HTTP ${error.status})` : '';
         if (detail) return `Erreur du service Quiz pour ${resource}${status} : ${detail}`;
@@ -392,16 +456,15 @@
     }
 
     function setStatus(message, isError = false) {
-        status.textContent = message;
+        status.textContent = isError
+            ? sanitizeUiErrorMessage(message)
+            : message;
         status.classList.toggle('sd-error', isError);
     }
 
     function userFacingError(error, notFoundMessage = 'Ce contenu n’est pas disponible pour le moment.') {
-        if (error?.status === 401) {
-            return studentSessionState === 'expired'
-                ? 'Votre session étudiante a expiré. Reconnectez-vous puis réessayez.'
-                : 'Le service a refusé cette requête; votre espace étudiant reste ouvert.';
-        }
+        redirectExpiredStudentSession(error);
+        if (isExpiredStudentSessionError(error)) return 'Contenu momentanément indisponible.';
         if (error?.status === 504) {
             return 'La synchronisation prend un peu plus de temps que prévu. Réessayez dans un instant.';
         }
@@ -532,7 +595,7 @@
             ? ''
             : quizCertificatesState === 'idle' || quizCertificatesState === 'loading'
                 ? '<p class="sd-empty sd-status" role="status">Chargement des certificats…</p>'
-                : '<p class="sd-empty sd-status sd-error" role="status">Certificats momentanément indisponibles.</p>';
+                : `<p class="sd-empty sd-status sd-error" role="status">${sanitizeUiErrorMessage('Certificats momentanément indisponibles.', 'Certificats momentanément indisponibles.')}</p>`;
         if (!certificates.length) {
             return `${statusMessage}${refreshButtons}`;
         }
@@ -636,7 +699,7 @@
             return '<p class="sd-module-loading">Chargement de la progression des modules…</p>';
         }
         if (state.status === 'error') {
-            return `<div class="sd-module-error"><p>${escapeHtml(state.message)}</p>
+            return `<div class="sd-module-error"><p>${escapeHtml(sanitizeUiErrorMessage(state.message, 'Progression momentanément indisponible.'))}</p>
                 <button class="sd-button sd-secondary" type="button" data-sd-quiz-refresh="${escapeHtml(course.id)}" ${state.status === 'loading' ? 'disabled' : ''}>Actualiser</button>
             </div>`;
         }
@@ -815,17 +878,60 @@
     }
 
     function renderAssignmentForm(course, task = null) {
+        const uploadKey = homeworkUploadKey(course.id, task?.id);
+        const selectedFile = homeworkFileSelections.get(uploadKey);
+        const uploadInFlight = homeworkUploadsInFlight.has(uploadKey);
         return `<form class="sd-assignment-form" data-sd-upload="${escapeHtml(course.id)}" ${task ? `data-sd-task-id="${escapeHtml(task.id)}"` : ''}>
             <label class="sd-file-drop">
                 ${icon('upload')}
-                <span class="sd-file-name">Déposer ou choisir un fichier</span>
-                <input class="sd-file-input" type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.jpg,.jpeg,.png,.mp4" required>
+                <span class="sd-file-name">${escapeHtml(selectedFile?.name || 'Déposer ou choisir un fichier')}</span>
+                <input class="sd-file-input" type="file" name="file" accept="${assignmentFileAccept}" required>
             </label>
             <div class="sd-assignment-footer">
                 <span>PDF, Word, Excel, ZIP, image ou MP4 · 20 Mo maximum</span>
-                <button class="sd-button" type="submit">${icon('upload')}Envoyer</button>
+                <button class="sd-button${selectedFile ? ' btn-upload-ready' : ''}" type="submit"${uploadInFlight ? ' disabled' : ''}>${icon('upload')}Envoyer</button>
             </div>
         </form>`;
+    }
+
+    function homeworkUploadKey(courseId, taskId = '') {
+        return `${courseId}:${taskId || ''}`;
+    }
+
+    function syncHomeworkFormState(form) {
+        const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
+        const selectedFile = homeworkFileSelections.get(uploadKey);
+        const fileInput = form.querySelector('.sd-file-input');
+        const fileName = form.querySelector('.sd-file-name');
+        const submitButton = form.querySelector('button[type="submit"]');
+
+        if (fileName) fileName.textContent = selectedFile?.name || 'Déposer ou choisir un fichier';
+        if (fileInput) fileInput.required = !selectedFile;
+        submitButton?.classList.toggle('btn-upload-ready', Boolean(selectedFile));
+        if (submitButton) submitButton.disabled = homeworkUploadsInFlight.has(uploadKey);
+        return { uploadKey, fileInput, selectedFile };
+    }
+
+    function restoreSelectedHomeworkFiles() {
+        panel.querySelectorAll('.sd-assignment-form').forEach((form) => {
+            const { fileInput, selectedFile } = syncHomeworkFormState(form);
+            if (!fileInput || !selectedFile) return;
+            const currentFile = fileInput.files?.[0];
+            if (currentFile
+                && currentFile.name === selectedFile.name
+                && currentFile.size === selectedFile.size
+                && currentFile.lastModified === selectedFile.lastModified) return;
+
+            try {
+                const transfer = new DataTransfer();
+                transfer.items.add(selectedFile);
+                fileInput.files = transfer.files;
+                if (!fileInput.files.length) throw new Error('Le navigateur n’a pas restauré le fichier sélectionné.');
+            } catch (error) {
+                console.warn('Le fichier sélectionné ne peut pas être restauré après actualisation du panneau.', error);
+                syncHomeworkFormState(form);
+            }
+        });
     }
 
     function renderCourseDocumentActions(course, documentInfo) {
@@ -875,7 +981,7 @@
             return '<p class="sd-empty">Les quiz par module apparaîtront ici pour les formations accessibles.</p>';
         }
         const quizError = quizDashboardError
-            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(quizDashboardError)}</p><button class="sd-button sd-secondary" type="button" data-sd-refresh-quiz-dashboard>Actualiser</button>`
+            ? `<p class="sd-empty sd-status sd-error" role="status">${escapeHtml(sanitizeUiErrorMessage(quizDashboardError, 'Les résultats des quiz sont momentanément indisponibles.'))}</p><button class="sd-button sd-secondary" type="button" data-sd-refresh-quiz-dashboard>Actualiser</button>`
             : '';
         return quizError + accessibleCourses.map((course) => {
             const legacyResult = (quizDashboard?.quizzes || []).find((quiz) => quiz.courseId === course.id)?.result;
@@ -906,33 +1012,57 @@
             'issued-certificates': renderIssuedCertificates
         };
         panel.innerHTML = views[activeTab]();
+        restoreSelectedHomeworkFiles();
     }
 
-    async function loadQuizDashboard() {
+    async function loadQuizDashboard(force = false) {
+        if (quizDashboardPromise) return quizDashboardPromise;
         const identity = getStudentIdentity();
-        if (!identity.authenticated) {
+        if (identity.authenticated && quizDashboardToken !== identity.token) {
+            quizDashboardToken = identity.token;
             quizDashboard = null;
-            quizDashboardError = identity.state === 'expired'
-                ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos résultats de quiz.'
-                : 'Connectez-vous pour charger vos résultats de quiz.';
-            if (dashboard && activeTab === 'quizzes') render();
-            return;
+            quizDashboardState = 'idle';
+        } else if (!identity.authenticated && quizDashboardToken) {
+            quizDashboardToken = '';
+            quizDashboard = null;
+            quizDashboardState = 'idle';
         }
-        quizDashboardError = '';
-        try {
-            const data = await quizApiRequest('/quiz/dashboard', {
-                headers: authHeaders(identity)
-            });
-            if (!Array.isArray(data.quizzes)) {
-                throw new Error('Réponse de quiz invalide.');
+        if (!force && quizDashboardState !== 'idle') return;
+        quizDashboardState = 'loading';
+        const request = (async () => {
+            if (!identity.authenticated) {
+                quizDashboard = null;
+                quizDashboardError = identity.state === 'expired'
+                    ? 'Votre session étudiante a expiré. Reconnectez-vous pour charger vos résultats de quiz.'
+                    : 'Connectez-vous pour charger vos résultats de quiz.';
+                quizDashboardState = 'error';
+                if (dashboard && activeTab === 'quizzes') render();
+                return;
             }
-            quizDashboard = data;
-        } catch (error) {
-            quizDashboard = null;
-            quizDashboardError = quizServiceErrorMessage(error, 'les résultats des quiz');
-            console.warn('Legacy quiz results could not be loaded:', error);
+            quizDashboardError = '';
+            try {
+                const data = await quizApiRequest('/quiz/dashboard', {
+                    headers: authHeaders(identity)
+                });
+                if (!Array.isArray(data.quizzes)) {
+                    throw new Error('Réponse de quiz invalide.');
+                }
+                quizDashboard = data;
+                quizDashboardState = 'ready';
+            } catch (error) {
+                quizDashboard = null;
+                quizDashboardError = quizServiceErrorMessage(error, 'les résultats des quiz');
+                quizDashboardState = 'error';
+                console.warn('Legacy quiz results could not be loaded:', error);
+            }
+            if (dashboard && activeTab === 'quizzes') render();
+        })();
+        quizDashboardPromise = request;
+        try {
+            await request;
+        } finally {
+            if (quizDashboardPromise === request) quizDashboardPromise = null;
         }
-        if (dashboard && activeTab === 'quizzes') render();
     }
 
     async function loadQuizCertificates(force = false) {
@@ -981,6 +1111,7 @@
             } catch (certificateError) {
                 if (requestId !== quizCertificatesRequestId
                     || getStudentIdentity().token !== identity.token) return;
+                redirectExpiredStudentSession(certificateError);
                 if (certificateError?.status === 401) {
                     studentSessionState = 'expired';
                 }
@@ -1054,7 +1185,7 @@
         const coursesToLoad = accessibleCourses.filter((course) => {
             if (forceCourseId) return course.id === forceCourseId;
             const state = studentModuleProgress.get(course.id);
-            return !state || state.status === 'ready' || state.status === 'idle';
+            return !state || state.status === 'idle';
         });
         if (!coursesToLoad.length) return;
         const requestIds = new Map();
@@ -1271,19 +1402,18 @@
             render();
             setStatus('');
             loadUpcomingLiveSession();
-            void loadQuizDashboard();
-            void loadQuizCertificates();
             loadStudentModuleProgress();
         } catch (error) {
             dashboardLoadError = error;
             dashboardLoadErrorToken = getStudentIdentity().token;
+            redirectExpiredStudentSession(error);
             if (error?.status === 401) studentSessionState = 'expired';
             setStatus('');
             const keepCachedDashboard = dashboard && error?.status !== 401;
             if (keepCachedDashboard) {
                 render();
                 panel.insertAdjacentHTML('afterbegin', `<div class="sd-sync-notice" role="status">
-                    <span>${escapeHtml(dashboardErrorMessage(error))} Vos données récentes restent affichées.</span>
+                    <span>${escapeHtml(sanitizeUiErrorMessage(dashboardErrorMessage(error)))} Vos données récentes restent affichées.</span>
                     <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`);
             } else {
@@ -1294,6 +1424,8 @@
                 moduleProgressRequests.clear();
                 studentModuleProgress = new Map();
                 quizDashboard = null;
+                quizDashboardState = 'idle';
+                quizDashboardToken = '';
                 quizCertificates = [];
                 quizCertificatesState = 'idle';
                 quizCertificatesRequestId += 1;
@@ -1302,7 +1434,7 @@
                 quizCertificatesToken = '';
                 render();
                 panel.innerHTML = `<div class="sd-load-state" role="status">
-                    <p>${escapeHtml(dashboardErrorMessage(error))}</p>
+                    <p>${escapeHtml(sanitizeUiErrorMessage(dashboardErrorMessage(error)))}</p>
                     <button class="sd-button sd-secondary" type="button" data-sd-refresh-dashboard>Actualiser</button>
                 </div>`;
             }
@@ -1382,28 +1514,47 @@
     function validateFile(file) {
         if (!file) return 'Choisissez un fichier.';
         const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+        const allowedMimeTypes = allowedMimeTypesByExtension.get(extension);
         if (!allowedExtensions.has(extension)) return 'Type de fichier non autorisé.';
+        const mimeType = String(file.type || '').toLowerCase().split(';')[0].trim();
+        if (mimeType
+            && mimeType !== 'application/octet-stream'
+            && allowedMimeTypes
+            && !allowedMimeTypes.has(mimeType)) {
+            console.warn('Le type MIME ne correspond pas à l’extension du fichier; validation conservée sur l’extension.', {
+                fileName: file.name,
+                extension,
+                mimeType
+            });
+        }
         if (file.size > maxFileSize) return 'Le fichier dépasse la limite de 20 Mo.';
         if (file.size < 1) return 'Le fichier est vide.';
         return '';
     }
 
     async function submitHomework(form) {
-        const file = form.querySelector('input[type="file"]').files[0];
+        const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
+        if (homeworkUploadsInFlight.has(uploadKey)) return;
+        const file = form.querySelector('input[type="file"]').files[0] || homeworkFileSelections.get(uploadKey);
         const validationError = validateFile(file);
         if (validationError) {
             setStatus(validationError, true);
             return;
         }
+        homeworkFileSelections.set(uploadKey, file);
+        homeworkUploadsInFlight.add(uploadKey);
         const body = new FormData();
         body.append('courseId', form.dataset.sdUpload);
         const taskId = form.dataset.sdTaskId;
         if (taskId) body.append('taskId', taskId);
         body.append('file', file, file.name);
         setBusy(form, true);
+        syncHomeworkFormState(form);
         setStatus('Envoi du devoir au serveur…');
         try {
             await apiRequest('/student/assignments', { method: 'POST', body });
+            homeworkFileSelections.delete(uploadKey);
+            form.querySelector('.sd-file-input').value = '';
             await loadDashboard();
             activeTab = 'homework';
             render();
@@ -1411,7 +1562,9 @@
         } catch (error) {
             setStatus(userFacingError(error), true);
         } finally {
+            homeworkUploadsInFlight.delete(uploadKey);
             setBusy(form, false);
+            restoreSelectedHomeworkFiles();
         }
     }
 
@@ -1446,7 +1599,14 @@
         activeTab = tab.dataset.sdTab;
         render();
         setStatus('');
-        if (activeTab === 'issued-certificates') void loadQuizCertificates();
+        if (activeTab === 'issued-certificates') {
+            void loadQuizCertificates();
+        } else if (activeTab === 'quizzes') {
+            void loadQuizDashboard();
+            void loadStudentModuleProgress();
+        } else if (activeTab === 'courses') {
+            void loadStudentModuleProgress();
+        }
     });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden && dashboard && activeTab === 'issued-certificates') {
@@ -1470,7 +1630,7 @@
         if (refreshQuizDashboardButton) {
             refreshQuizDashboardButton.disabled = true;
             refreshQuizDashboardButton.textContent = 'Actualisation…';
-            await loadQuizDashboard();
+            await loadQuizDashboard(true);
             return;
         }
         const documentDownloadButton = event.target.closest('[data-sd-document-download]');
@@ -1539,7 +1699,14 @@
             render();
             setStatus('');
             tabsElement.querySelector(`[data-sd-tab="${activeTab}"]`)?.focus();
-            if (activeTab === 'issued-certificates') void loadQuizCertificates();
+            if (activeTab === 'issued-certificates') {
+                void loadQuizCertificates();
+            } else if (activeTab === 'quizzes') {
+                void loadQuizDashboard();
+                void loadStudentModuleProgress();
+            } else if (activeTab === 'courses') {
+                void loadStudentModuleProgress();
+            }
             return;
         }
         const continueButton = event.target.closest('[data-sd-continue]');
@@ -1612,14 +1779,21 @@
             }
         }
         const input = event.target.closest('.sd-file-input');
-        if (!input || !input.files[0]) return;
-        const validationError = validateFile(input.files[0]);
+        if (!input) return;
+        const form = input.closest('.sd-assignment-form');
+        if (!form) return;
+        const file = input.files[0];
+        const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
+        const validationError = file ? validateFile(file) : 'Choisissez un fichier.';
         if (validationError) {
+            homeworkFileSelections.delete(uploadKey);
             input.value = '';
+            syncHomeworkFormState(form);
+            if (!file) return;
             setStatus(validationError, true);
         } else {
-            const fileName = input.closest('.sd-file-drop')?.querySelector('.sd-file-name');
-            if (fileName) fileName.textContent = input.files[0].name;
+            homeworkFileSelections.set(uploadKey, file);
+            syncHomeworkFormState(form);
             setStatus('');
         }
     });
