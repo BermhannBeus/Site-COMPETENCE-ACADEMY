@@ -212,13 +212,14 @@
             throw new Error('Connexion momentanément indisponible. Réessayez.');
         }
 
-        const headers = { Accept: 'application/json', ...authHeaders(), ...options.headers };
-        if (options.body && !(options.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+        const { timeoutMs = 25000, ...requestOptions } = options;
+        const headers = { Accept: 'application/json', ...authHeaders(), ...requestOptions.headers };
+        if (requestOptions.body && !(requestOptions.body instanceof FormData)) headers['Content-Type'] = 'application/json';
         const controller = new AbortController();
-        const timeoutId = window.setTimeout(() => controller.abort(), 25000);
+        const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
         try {
             let response = await fetch(`${apiBase}${path}`, {
-                ...options,
+                ...requestOptions,
                 credentials: 'include',
                 headers,
                 signal: controller.signal
@@ -226,7 +227,7 @@
             if (response.status === 401 && window.caRefreshStudentSession) {
                 await window.caRefreshStudentSession(apiBase);
                 response = await fetch(`${apiBase}${path}`, {
-                    ...options,
+                    ...requestOptions,
                     credentials: 'include',
                     headers,
                     signal: controller.signal
@@ -840,42 +841,64 @@
             return '<p class="sd-empty">Aucune formation accessible n’est associée à votre compte.</p>';
         }
         const tasks = Array.isArray(dashboard.homeworkTasks) ? dashboard.homeworkTasks : [];
-        const submittedTaskIds = new Set((dashboard.assignments || []).map((assignment) => assignment.taskId).filter(Boolean));
+        const scheduledCourseIds = new Set(dashboard.homeworkCourseIds || []);
         const taskCards = tasks.map((task) => {
             const course = courses.find((item) => item.id === task.courseId);
             if (!course || !authorized.has(course.id)) return '';
-            const submitted = submittedTaskIds.has(task.id);
+            const status = task.status || 'a_rendre';
+            const statusLabels = {
+                a_rendre: 'À rendre',
+                en_attente: 'En attente',
+                approuve: 'Approuvé',
+                refuse: 'Refusé'
+            };
+            const canSubmit = status === 'a_rendre' || status === 'refuse';
+            const moduleTitle = task.moduleTitle ? ` · ${escapeHtml(task.moduleTitle)}` : '';
             return `<article class="sd-card sd-homework-card">
                 <div class="sd-card-row">
                     <span class="sd-card-icon">${icon('task')}</span>
                     <div class="sd-card-copy">
                         <h3>${escapeHtml(task.title)}</h3>
-                        <p>${escapeHtml(course.name)} · À rendre avant le ${escapeHtml(formatDeadline(task.dueAt))}</p>
+                        <p>${escapeHtml(course.name)}${moduleTitle} · À rendre avant le ${escapeHtml(formatDeadline(task.dueAt))}</p>
                         <p>${escapeHtml(task.instructions || '')}</p>
+                        ${status === 'refuse' && task.reviewComment ? `<p class="sd-deadline">Commentaire : ${escapeHtml(task.reviewComment)}</p>` : ''}
                     </div>
-                    <span class="sd-chip ${submitted ? 'sd-active' : 'sd-due-badge'}">${submitted ? 'Remis' : 'À rendre'}</span>
+                    <span class="sd-chip ${status === 'approuve' ? 'sd-active' : 'sd-due-badge'}">${escapeHtml(statusLabels[status] || 'En attente')}</span>
                 </div>
-                ${renderAssignmentForm(course, task)}
+                ${canSubmit ? renderAssignmentForm(course, task) : ''}
             </article>`;
         }).join('');
-        const assignmentItems = (dashboard.assignments || []).map((assignment) =>
-            `<article class="sd-card sd-card-row">
+        const assignmentItems = (dashboard.assignments || []).map((assignment) => {
+            const reviewStatus = {
+                en_attente: 'En attente de vérification',
+                approuve: 'Devoir approuvé',
+                refuse: 'Devoir refusé'
+            }[assignment.status] || '';
+            const reviewDetails = reviewStatus || assignment.reviewComment
+                ? `<p class="sd-deadline">${escapeHtml(reviewStatus)}${assignment.reviewComment ? ` · Commentaire : ${escapeHtml(assignment.reviewComment)}` : ''}</p>`
+                : '';
+            return `<article class="sd-card sd-card-row">
                 <span class="sd-card-icon">${icon('file')}</span>
                 <div class="sd-card-copy">
                     <h3>${escapeHtml(assignment.fileName)}</h3>
                     <p>${escapeHtml(assignment.taskTitle || courses.find((course) => course.id === assignment.courseId)?.name || assignment.courseId)} · Déposé le ${escapeHtml(formatDeadline(assignment.createdAt))}</p>
                     <p class="sd-deadline">Échéance : ${escapeHtml(formatDeadline(assignment.dueAt))}</p>
+                    ${reviewDetails}
                 </div>
                 <button class="sd-button sd-secondary" type="button" data-sd-assignment="${escapeHtml(assignment.id)}" data-sd-filename="${escapeHtml(assignment.fileName)}">${icon('download')}Télécharger</button>
-            </article>`
-        ).join('');
+            </article>`;
+        }).join('');
         const coursesWithoutTasks = accessibleCourses
-            .filter((course) => !tasks.some((task) => task.courseId === course.id))
+            .filter((course) => !scheduledCourseIds.has(course.id))
             .map((course) => `<article class="sd-card sd-homework-card">
                 <div class="sd-card-row"><span class="sd-card-icon">${icon('task')}</span><div class="sd-card-copy"><h3>${escapeHtml(course.name)}</h3><p>Aucun devoir planifié pour le moment.</p></div></div>
                 ${renderAssignmentForm(course)}
             </article>`).join('');
-        const emptyTasks = !tasks.length ? '<p class="sd-empty">Aucun devoir planifié pour le moment.</p>' : '';
+        const emptyTasks = !tasks.length
+            ? scheduledCourseIds.size
+                ? '<p class="sd-empty">Les devoirs apparaîtront lorsque vous atteindrez les modules concernés.</p>'
+                : '<p class="sd-empty">Aucun devoir planifié pour le moment.</p>'
+            : '';
         return `${emptyTasks}${taskCards}${coursesWithoutTasks}${assignmentItems}${renderLiveCard()}`;
     }
 
@@ -1555,7 +1578,7 @@
         syncHomeworkFormState(form);
         setStatus('Envoi du devoir au serveur…');
         try {
-            await apiRequest('/student/assignments', { method: 'POST', body });
+            await apiRequest('/student/assignments', { method: 'POST', body, timeoutMs: 120000 });
             homeworkFileSelections.delete(uploadKey);
             form.querySelector('.sd-file-input').value = '';
             await loadDashboard();
