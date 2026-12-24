@@ -1467,8 +1467,11 @@ body * {
     display: block;
     visibility: visible;
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    min-height: 68px;
+    height: auto;
+    min-height: 78px;
+    overflow: visible;
     border: 0;
     border-radius: 0;
     background: transparent;
@@ -1479,8 +1482,11 @@ body * {
     display: block;
     visibility: visible;
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    min-height: 68px;
+    height: auto;
+    min-height: 78px;
+    overflow: visible;
     box-sizing: border-box;
 }
 
@@ -1540,8 +1546,11 @@ body * {
 
 #googleSignupSignInButton {
     width: 100%;
+    max-width: 100%;
     min-width: 0;
     min-height: 48px;
+    height: auto;
+    overflow: visible;
 }
 
 #googleSignInButton,
@@ -1556,8 +1565,11 @@ body * {
 
 #signupCaptchaWidget {
     width: 100%;
+    max-width: 100%;
     min-width: 0;
-    min-height: 68px;
+    min-height: 78px;
+    height: auto;
+    overflow: visible;
     box-sizing: border-box;
 }
 
@@ -2093,6 +2105,10 @@ body,
     .signup-course-options {
         grid-template-columns: minmax(0, 1fr);
     }
+}
+
+html:has(#signupForm.active) {
+    scrollbar-gutter: stable;
 }
 
 @media (max-width: 380px) {
