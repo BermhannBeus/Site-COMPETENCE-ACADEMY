@@ -13,7 +13,7 @@
         stylesheet.rel = 'stylesheet';
         stylesheet.href = '/student-dashboard.css?v=20261224-cssfix1';
         const script = document.createElement('script');
-        script.src = '/student-dashboard.js?v=20261224-session-upload1';
+        script.src = '/student-dashboard.js?v=20261224-homework-timer1';
         script.async = false;
 
         dashboardAssetsPromise = new Promise((resolve, reject) => {
