@@ -35,6 +35,7 @@
   const $ = (id) => document.getElementById(id);
   const screens = [$('startScreen'), $('quizScreen'), $('resultScreen')];
   const requestedFormation = new URLSearchParams(window.location.search).get('formation');
+  let quizExitLogoutStarted = false;
 
   function showScreen(active) {
     screens.forEach((screen) => { screen.hidden = screen !== active; });
@@ -59,6 +60,64 @@
       state.timerId = null;
     }
   }
+
+  function logoutQuizSessionOnExit() {
+    if (quizExitLogoutStarted || !state.quizId || $('quizScreen').hidden) return;
+    quizExitLogoutStarted = true;
+    let token = window.caStudentAccessToken || '';
+    try {
+      token = token || localStorage.getItem('ca_token') || sessionStorage.getItem('ca_token') || '';
+    } catch (error) {
+      console.warn('Le jeton de session du quiz ne peut pas être lu.', error);
+    }
+    stopQuestionTimer();
+    state.quizId = '';
+    state.question = null;
+    try {
+      localStorage.removeItem('ca_token');
+      localStorage.removeItem('competence_academy_user');
+      localStorage.removeItem('user');
+      sessionStorage.removeItem('ca_token');
+      sessionStorage.removeItem('competence_academy_user');
+      sessionStorage.removeItem('user');
+      sessionStorage.removeItem('ca_access_challenge_id');
+    } catch (error) {
+      console.warn('La session du quiz ne peut pas être effacée localement.', error);
+    }
+    try {
+      const request = fetch(`${ACCOUNT_API_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+        keepalive: true,
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          ...(token && token !== 'undefined' ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+      request.then((response) => {
+        if (!response.ok) console.error('La déconnexion du quiz a échoué:', response.status);
+      }).catch((error) => {
+        console.error('La fermeture de session du quiz a échoué:', error);
+      });
+    } catch (error) {
+      console.error('La fermeture de session du quiz a échoué:', error);
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      logoutQuizSessionOnExit();
+    } else if (quizExitLogoutStarted) {
+      window.location.replace(new URL('Login.html', window.location.href).href);
+    }
+  });
+  window.addEventListener('pagehide', logoutQuizSessionOnExit);
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted && quizExitLogoutStarted) {
+      window.location.replace(new URL('Login.html', window.location.href).href);
+    }
+  });
 
   function updateTimerDisplay() {
     const timer = $('questionTimer');
