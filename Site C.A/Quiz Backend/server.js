@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 const { createHmac, timingSafeEqual } = require('crypto');
 const { renderCertificateInMemory } = require('./certificate-renderer');
+const { hasModuleAssignmentsApproved } = require('../features/devoirs/workflow');
 
 const app = express();
 const PORT = Number(process.env.PORT || 5100);
@@ -1584,8 +1585,42 @@ async function synchronizeStudentModuleProgress(userId, formation) {
   const completedVideoIds = new Set(courseProgress.completedVideoIds || []);
   const synchronized = [];
   let previousModulesPassed = true;
+  let previousHomeworkApproved = true;
+  let blockedByHomework = '';
+  const assignmentTasks = modules.length
+    ? await mongoose.connection.collection('courseassignments').find({
+      courseId: modules[0].courseId,
+      moduleId: { $in: modules.map((module) => module._id) },
+      active: true
+    }, {
+      projection: { _id: 1, moduleId: 1, createdAt: 1 }
+    }).toArray()
+    : [];
+  const assignmentSubmissions = assignmentTasks.length
+    ? await mongoose.connection.collection('studentassignments').find({
+      userId: new mongoose.Types.ObjectId(userId),
+      taskId: { $in: assignmentTasks.map((task) => task._id) }
+    }, {
+      projection: { taskId: 1, status: 1, createdAt: 1 }
+    }).sort({ createdAt: -1, _id: -1 }).toArray()
+    : [];
+  const latestStatusByTaskId = new Map();
+  assignmentSubmissions.forEach((submission) => {
+    const key = String(submission.taskId);
+    if (!latestStatusByTaskId.has(key)) {
+      latestStatusByTaskId.set(key, submission.status || 'en_attente');
+    }
+  });
+  const assignmentTasksByModuleId = new Map();
+  assignmentTasks.forEach((task) => {
+    const key = String(task.moduleId);
+    const groupedTasks = assignmentTasksByModuleId.get(key) || [];
+    groupedTasks.push(task);
+    assignmentTasksByModuleId.set(key, groupedTasks);
+  });
 
   for (const module of modules) {
+    const blockedByHomeworkForModule = blockedByHomework;
     const videosCompleted = (module.videoIds || []).every((videoId) => completedVideoIds.has(videoId));
     const activeQuestionCount = module.quizActive
       ? await getModuleQuestionCount(module)
@@ -1598,7 +1633,7 @@ async function synchronizeStudentModuleProgress(userId, formation) {
       try {
         progress = await QuizModuleProgress.create({
           ...filter,
-          status: previousModulesPassed ? 'en_cours' : 'verrouille'
+          status: previousModulesPassed && previousHomeworkApproved ? 'en_cours' : 'verrouille'
         });
       } catch (error) {
         if (error.code !== 11000) throw error;
@@ -1609,10 +1644,11 @@ async function synchronizeStudentModuleProgress(userId, formation) {
 
     const wasPassed = progress.status === 'reussi' || progress.manuallyUnlocked;
     let nextStatus = 'verrouille';
-    if (wasPassed || (isNewProgress && module.videoIds?.length > 0 && videosCompleted)
-        || (videosCompleted && !quizRequired && previousModulesPassed)) {
+    if (wasPassed
+        || (isNewProgress && module.videoIds?.length > 0 && videosCompleted && previousHomeworkApproved)
+        || (videosCompleted && !quizRequired && previousModulesPassed && previousHomeworkApproved)) {
       nextStatus = 'reussi';
-    } else if (previousModulesPassed) {
+    } else if (previousModulesPassed && previousHomeworkApproved) {
       nextStatus = videosCompleted && quizRequired ? 'quiz_a_passer' : 'en_cours';
     }
     if (nextStatus !== progress.status) {
@@ -1621,8 +1657,22 @@ async function synchronizeStudentModuleProgress(userId, formation) {
       if (nextStatus === 'reussi' && !progress.passedAt) progress.passedAt = new Date();
       await progress.save();
     }
-    synchronized.push({ module, progress, quizRequired, videosCompleted, activeQuestionCount });
+    synchronized.push({
+      module,
+      progress,
+      quizRequired,
+      videosCompleted,
+      activeQuestionCount,
+      blockedByHomework: blockedByHomeworkForModule
+    });
+    const moduleAssignmentsApproved = hasModuleAssignmentsApproved(
+      progress,
+      assignmentTasksByModuleId.get(String(module._id)) || [],
+      latestStatusByTaskId
+    );
     previousModulesPassed = nextStatus === 'reussi';
+    previousHomeworkApproved = previousHomeworkApproved && moduleAssignmentsApproved;
+    if (!moduleAssignmentsApproved && !blockedByHomework) blockedByHomework = module.title;
   }
 
   for (const entry of synchronized) {
@@ -1637,6 +1687,7 @@ async function synchronizeStudentModuleProgress(userId, formation) {
 }
 
 function serializeStudentModule(entry, hasActiveAttempt = false) {
+  const status = entry.blockedByHomework ? 'verrouille' : entry.progress.status;
   return {
     id: String(entry.module._id),
     key: entry.module.key,
@@ -1650,11 +1701,11 @@ function serializeStudentModule(entry, hasActiveAttempt = false) {
     questionCount: entry.module.questionCount,
     passingPercentage: entry.module.passingPercentage,
     maxAttempts: entry.module.maxAttempts,
-    status: entry.progress.status,
+    status,
     bestScore: entry.progress.bestScore,
     attempts: entry.progress.attempts,
     hasActiveAttempt,
-    canStart: entry.progress.status === 'quiz_a_passer' && entry.quizRequired,
+    canStart: status === 'quiz_a_passer' && entry.quizRequired,
     attemptsRemaining: entry.module.maxAttempts === null
       ? null
       : Math.max(0, entry.module.maxAttempts - entry.progress.attempts)
@@ -1680,6 +1731,14 @@ async function loadStudentModuleContext(req, res, moduleId) {
   const entry = modules.find((item) => String(item.module._id) === String(module._id));
   if (!entry) {
     res.status(404).json({ success: false, message: 'Module introuvable dans cette formation.' });
+    return null;
+  }
+  if (entry.blockedByHomework) {
+    res.status(403).json({
+      success: false,
+      code: 'HOMEWORK_APPROVAL_REQUIRED',
+      message: `Faites approuver le devoir du module « ${entry.blockedByHomework} » pour continuer.`
+    });
     return null;
   }
   return { module, entry, modules };
