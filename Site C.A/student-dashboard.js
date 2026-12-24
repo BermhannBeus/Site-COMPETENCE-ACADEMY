@@ -98,6 +98,8 @@
     let previousFocus = null;
     const homeworkFileSelections = new Map();
     const homeworkUploadsInFlight = new Set();
+    const homeworkUploadIdempotencyKeys = new Map();
+    const homeworkUploadsNeedingStatusCheck = new Set();
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;',
@@ -213,15 +215,17 @@
         }
 
         const { timeoutMs = 25000, ...requestOptions } = options;
-        const headers = { Accept: 'application/json', ...authHeaders(), ...requestOptions.headers };
-        if (requestOptions.body && !(requestOptions.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+        const buildHeaders = () => ({ Accept: 'application/json', ...requestOptions.headers, ...authHeaders() });
+        if (requestOptions.body && !(requestOptions.body instanceof FormData)) {
+            requestOptions.headers = { ...requestOptions.headers, 'Content-Type': 'application/json' };
+        }
         const controller = new AbortController();
         const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
         try {
             let response = await fetch(`${apiBase}${path}`, {
                 ...requestOptions,
                 credentials: 'include',
-                headers,
+                headers: buildHeaders(),
                 signal: controller.signal
             });
             if (response.status === 401 && window.caRefreshStudentSession) {
@@ -229,7 +233,7 @@
                 response = await fetch(`${apiBase}${path}`, {
                     ...requestOptions,
                     credentials: 'include',
-                    headers,
+                    headers: buildHeaders(),
                     signal: controller.signal
                 });
             }
@@ -845,6 +849,8 @@
         const taskCards = tasks.map((task) => {
             const course = courses.find((item) => item.id === task.courseId);
             if (!course || !authorized.has(course.id)) return '';
+            const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : NaN;
+            const isPastDue = Number.isFinite(dueTime) && dueTime < Date.now();
             const status = task.status || 'a_rendre';
             const statusLabels = {
                 a_rendre: 'À rendre',
@@ -860,6 +866,7 @@
                     <div class="sd-card-copy">
                         <h3>${escapeHtml(task.title)}</h3>
                         <p>${escapeHtml(course.name)}${moduleTitle} · À rendre avant le ${escapeHtml(formatDeadline(task.dueAt))}</p>
+                        ${isPastDue ? '<p class="sd-deadline">Échéance passée : le serveur ne refuse pas les envois après cette date.</p>' : ''}
                         <p>${escapeHtml(task.instructions || '')}</p>
                         ${status === 'refuse' && task.reviewComment ? `<p class="sd-deadline">Commentaire : ${escapeHtml(task.reviewComment)}</p>` : ''}
                     </div>
@@ -921,6 +928,53 @@
 
     function homeworkUploadKey(courseId, taskId = '') {
         return `${courseId}:${taskId || ''}`;
+    }
+
+    function homeworkUploadFileSignature(file) {
+        return JSON.stringify({ name: file.name, size: file.size, lastModified: file.lastModified });
+    }
+
+    async function hashHomeworkFile(file) {
+        const digest = await window.crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+        return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+
+    function homeworkUploadPersistenceKey(uploadKey) {
+        return `ca_student_assignment_upload:${encodeURIComponent(uploadKey)}`;
+    }
+
+    function readPersistedHomeworkUpload(uploadKey, file) {
+        try {
+            const persisted = JSON.parse(localStorage.getItem(homeworkUploadPersistenceKey(uploadKey)) || 'null');
+            if (persisted?.fileSignature === homeworkUploadFileSignature(file)
+                && typeof persisted.idempotencyKey === 'string'
+                && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(persisted.idempotencyKey)) {
+                return persisted;
+            }
+        } catch (error) {
+            console.warn('La clé de reprise du devoir ne peut pas être lue.', error);
+        }
+        return null;
+    }
+
+    function persistHomeworkUpload(uploadKey, file, idempotencyKey, needsStatusCheck = false) {
+        try {
+            localStorage.setItem(homeworkUploadPersistenceKey(uploadKey), JSON.stringify({
+                fileSignature: homeworkUploadFileSignature(file),
+                idempotencyKey,
+                needsStatusCheck
+            }));
+        } catch (error) {
+            console.warn('La clé de reprise du devoir ne peut pas être mémorisée.', error);
+        }
+    }
+
+    function clearPersistedHomeworkUpload(uploadKey) {
+        try {
+            localStorage.removeItem(homeworkUploadPersistenceKey(uploadKey));
+        } catch (error) {
+            console.warn('La clé de reprise du devoir ne peut pas être effacée.', error);
+        }
     }
 
     function syncHomeworkFormState(form) {
@@ -1558,6 +1612,21 @@
         return '';
     }
 
+    function homeworkUploadErrorMessage(error) {
+        if (error?.status === 401) return 'Votre session a expiré. Reconnectez-vous puis renvoyez le devoir.';
+        if (error?.status === 403) return 'Vous n’avez pas accès à ce devoir.';
+        if (error?.status === 413) return 'Fichier trop volumineux (20 Mo maximum).';
+        if (error?.status === 415) return 'Format de fichier non accepté.';
+        if (error?.status >= 500) return 'Erreur du serveur. Réessayez dans un instant.';
+        if (error?.status === 408 || error?.name === 'AbortError' || !Number.isInteger(error?.status)) {
+            return 'Envoi interrompu.';
+        }
+        return sanitizeUiErrorMessage(
+            error?.message,
+            'Une erreur est survenue pendant l’envoi. Vérifiez le fichier puis réessayez.'
+        );
+    }
+
     async function submitHomework(form) {
         const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
         if (homeworkUploadsInFlight.has(uploadKey)) return;
@@ -1568,28 +1637,98 @@
             return;
         }
         homeworkFileSelections.set(uploadKey, file);
+        let idempotencyKey = homeworkUploadIdempotencyKeys.get(uploadKey);
+        if (!idempotencyKey) {
+            idempotencyKey = crypto.randomUUID();
+            homeworkUploadIdempotencyKeys.set(uploadKey, idempotencyKey);
+        }
+        persistHomeworkUpload(
+            uploadKey,
+            file,
+            idempotencyKey,
+            homeworkUploadsNeedingStatusCheck.has(uploadKey)
+        );
         homeworkUploadsInFlight.add(uploadKey);
-        const body = new FormData();
-        body.append('courseId', form.dataset.sdUpload);
-        const taskId = form.dataset.sdTaskId;
-        if (taskId) body.append('taskId', taskId);
-        body.append('file', file, file.name);
         setBusy(form, true);
         syncHomeworkFormState(form);
-        setStatus('Envoi du devoir au serveur…');
+        setStatus(homeworkUploadsNeedingStatusCheck.has(uploadKey)
+            ? 'Vérification de la réception du fichier…'
+            : 'Envoi du devoir au serveur…');
+        let submitted = false;
         try {
-            await apiRequest('/student/assignments', { method: 'POST', body, timeoutMs: 120000 });
-            homeworkFileSelections.delete(uploadKey);
-            form.querySelector('.sd-file-input').value = '';
-            await loadDashboard();
-            setActiveTab('homework');
-            render();
-            setStatus('Le devoir a été enregistré.');
+            if (homeworkUploadsNeedingStatusCheck.has(uploadKey)) {
+                const contentSha256 = await hashHomeworkFile(file);
+                const query = new URLSearchParams({
+                    courseId: form.dataset.sdUpload,
+                    taskId: form.dataset.sdTaskId || '',
+                    key: idempotencyKey,
+                    sha256: contentSha256
+                });
+                const uploadStatus = await apiRequest(`/student/assignments/upload-status?${query}`);
+                if (uploadStatus.received) {
+                    homeworkFileSelections.delete(uploadKey);
+                    homeworkUploadIdempotencyKeys.delete(uploadKey);
+                    homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                    clearPersistedHomeworkUpload(uploadKey);
+                    form.querySelector('.sd-file-input').value = '';
+                    submitted = true;
+                } else if (uploadStatus.conflict) {
+                    idempotencyKey = crypto.randomUUID();
+                    homeworkUploadIdempotencyKeys.set(uploadKey, idempotencyKey);
+                    homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                    persistHomeworkUpload(uploadKey, file, idempotencyKey);
+                } else if (uploadStatus.processing) {
+                    throw Object.assign(new Error('Cet envoi est toujours en cours côté serveur.'), { status: 409 });
+                } else {
+                    homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                }
+            }
+            if (!submitted) {
+                const body = new FormData();
+                body.append('courseId', form.dataset.sdUpload);
+                const taskId = form.dataset.sdTaskId;
+                if (taskId) body.append('taskId', taskId);
+                body.append('file', file, file.name);
+                const result = await apiRequest('/student/assignments', {
+                    method: 'POST',
+                    body,
+                    timeoutMs: 120000,
+                    headers: { 'Idempotency-Key': idempotencyKey }
+                });
+                if (!result.assignment) {
+                    throw new Error('Le serveur n’a pas confirmé la réception du devoir.');
+                }
+                homeworkFileSelections.delete(uploadKey);
+                homeworkUploadIdempotencyKeys.delete(uploadKey);
+                homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                clearPersistedHomeworkUpload(uploadKey);
+                form.querySelector('.sd-file-input').value = '';
+                submitted = true;
+            }
+            if (submitted) {
+                setStatus('Le devoir a été enregistré.');
+                try {
+                    await loadDashboard();
+                    setActiveTab('homework');
+                    render();
+                    setStatus('Le devoir a été enregistré.');
+                } catch (refreshError) {
+                    console.warn('Le devoir est enregistré, mais la liste des devoirs ne s’est pas actualisée.', refreshError);
+                    setStatus('Le devoir a été enregistré. La liste sera actualisée prochainement.');
+                }
+            }
         } catch (error) {
             console.warn('Le dépôt du devoir a échoué.', error);
-            setStatus(userFacingError(error, 'Ce contenu n’est pas disponible pour le moment.', {
-                suppressSessionRedirect: true
-            }), true);
+            if (error?.status !== 401 && error?.status !== 403 && error?.status !== 413 && error?.status !== 415) {
+                homeworkUploadsNeedingStatusCheck.add(uploadKey);
+            }
+            persistHomeworkUpload(
+                uploadKey,
+                file,
+                idempotencyKey,
+                homeworkUploadsNeedingStatusCheck.has(uploadKey)
+            );
+            setStatus(homeworkUploadErrorMessage(error), true);
         } finally {
             homeworkUploadsInFlight.delete(uploadKey);
             setBusy(form, false);
@@ -1821,13 +1960,33 @@
         const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
         const validationError = file ? validateFile(file) : 'Choisissez un fichier.';
         if (validationError) {
-            homeworkFileSelections.delete(uploadKey);
             input.value = '';
             syncHomeworkFormState(form);
             if (!file) return;
             setStatus(validationError, true);
         } else {
+            const previousFile = homeworkFileSelections.get(uploadKey);
+            const sameSelection = previousFile
+                && previousFile.name === file.name
+                && previousFile.size === file.size
+                && previousFile.lastModified === file.lastModified;
+            if (!sameSelection) {
+                const persisted = readPersistedHomeworkUpload(uploadKey, file);
+                if (persisted) {
+                    homeworkUploadIdempotencyKeys.set(uploadKey, persisted.idempotencyKey);
+                    homeworkUploadsNeedingStatusCheck.add(uploadKey);
+                } else {
+                    homeworkUploadIdempotencyKeys.set(uploadKey, crypto.randomUUID());
+                    homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                }
+            }
             homeworkFileSelections.set(uploadKey, file);
+            persistHomeworkUpload(
+                uploadKey,
+                file,
+                homeworkUploadIdempotencyKeys.get(uploadKey),
+                homeworkUploadsNeedingStatusCheck.has(uploadKey)
+            );
             syncHomeworkFormState(form);
             setStatus('');
         }
