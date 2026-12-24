@@ -259,6 +259,14 @@
     else checkConnectionImmediately();
   }
 
+  if (!document.querySelector('script[data-ca-visitor-tracker]')) {
+    const visitorTracker = document.createElement('script');
+    visitorTracker.src = '/features/visiteurs/tracker.js?v=20261224-visitors1';
+    visitorTracker.async = true;
+    visitorTracker.dataset.caVisitorTracker = 'true';
+    document.head.appendChild(visitorTracker);
+  }
+
   if (!('serviceWorker' in navigator)) {
     console.warn('Ce navigateur ne prend pas en charge les Service Workers.');
     return;
