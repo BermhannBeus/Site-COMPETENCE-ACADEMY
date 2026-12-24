@@ -100,6 +100,9 @@
     const homeworkUploadsInFlight = new Set();
     const homeworkUploadIdempotencyKeys = new Map();
     const homeworkUploadsNeedingStatusCheck = new Set();
+    const homeworkGracePeriodMs = 15 * 60 * 1000;
+    let homeworkServerTimeAtSync = NaN;
+    let homeworkServerTimePerformanceAtSync = 0;
 
     const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
         '&': '&amp;',
@@ -241,6 +244,7 @@
             if (!response.ok || data.success === false) {
                 const error = new Error(data.message || '');
                 error.status = response.status;
+                error.code = data.code || '';
                 throw error;
             }
             return data;
@@ -527,6 +531,105 @@
         if (!Number.isFinite(value) || value < 0) return '';
         if (value < 1024 * 1024) return `${Math.max(1, Math.round(value / 1024))} Ko`;
         return `${(value / (1024 * 1024)).toFixed(1)} Mo`;
+    }
+
+    function syncHomeworkServerClock(data) {
+        const serverTimes = [
+            ...(Array.isArray(data?.homeworkTaskStates) ? data.homeworkTaskStates : []),
+            ...(Array.isArray(data?.homeworkTasks) ? data.homeworkTasks : [])
+        ].map((task) => Date.parse(task?.serverNow));
+        const serverTime = serverTimes.find((value) => Number.isFinite(value));
+        if (!Number.isFinite(serverTime)) return;
+        homeworkServerTimeAtSync = serverTime;
+        homeworkServerTimePerformanceAtSync = performance.now();
+    }
+
+    function getHomeworkServerNow() {
+        if (!Number.isFinite(homeworkServerTimeAtSync)) return NaN;
+        return homeworkServerTimeAtSync + (performance.now() - homeworkServerTimePerformanceAtSync);
+    }
+
+    function formatHomeworkRemaining(milliseconds) {
+        const totalSeconds = Math.max(0, Math.ceil(milliseconds / 1000));
+        const days = Math.floor(totalSeconds / 86400);
+        const hours = Math.floor((totalSeconds % 86400) / 3600);
+        const minutes = Math.floor((totalSeconds % 3600) / 60);
+        const seconds = totalSeconds % 60;
+        const clock = `${String(hours).padStart(2, '0')} h ${String(minutes).padStart(2, '0')} min ${String(seconds).padStart(2, '0')} s`;
+        return days ? `${days} j ${clock}` : clock;
+    }
+
+    function getHomeworkDeadlinePresentation(deadlineAt, state, taskStatus) {
+        const deadlineTime = Date.parse(deadlineAt);
+        const serverNow = getHomeworkServerNow();
+        const status = state?.status || 'open';
+        const penalty = Number(state?.penalty) || 0;
+        const message = String(state?.message || '');
+        if (!Number.isFinite(deadlineTime)) return null;
+        if (status === 'submitted' && taskStatus !== 'refuse') {
+            return { text: 'Devoir envoyé', expired: false, deadlineRefusal: false };
+        }
+        if (status === 'refused' && (message || penalty > 0)) {
+            return {
+                text: `Refusé : délai dépassé, -${penalty || 15} %`,
+                expired: true,
+                deadlineRefusal: true
+            };
+        }
+        if (!Number.isFinite(serverNow)) {
+            return { text: `Échéance : ${formatDeadline(deadlineAt)}`, expired: false, deadlineRefusal: false };
+        }
+        const graceEndsAt = deadlineTime + homeworkGracePeriodMs;
+        if (serverNow > graceEndsAt) {
+            const submittedWindow = status === 'submitted';
+            return {
+                text: submittedWindow
+                    ? 'Refusé : délai de renvoi dépassé'
+                    : `Refusé : délai dépassé, -${penalty || 15} %`,
+                expired: true,
+                deadlineRefusal: !submittedWindow
+            };
+        }
+        if (serverNow > deadlineTime) {
+            return {
+                text: `Tolérance 15 min · reste ${formatHomeworkRemaining(graceEndsAt - serverNow)}`,
+                expired: false,
+                deadlineRefusal: false
+            };
+        }
+        return {
+            text: `Temps restant : ${formatHomeworkRemaining(deadlineTime - serverNow)}`,
+            expired: false,
+            deadlineRefusal: false
+        };
+    }
+
+    function updateHomeworkCountdowns() {
+        if (!dashboard || activeTab !== 'homework') return;
+        panel.querySelectorAll('[data-sd-homework-countdown]').forEach((countdown) => {
+            const state = {
+                status: countdown.dataset.windowStatus,
+                message: countdown.dataset.deadlineMessage,
+                penalty: Number(countdown.dataset.penalty)
+            };
+            const presentation = getHomeworkDeadlinePresentation(
+                countdown.dataset.deadlineAt,
+                state,
+                countdown.dataset.taskStatus
+            );
+            if (!presentation) return;
+            countdown.textContent = presentation.text;
+            const card = countdown.closest('.sd-homework-card');
+            const statusChip = card?.querySelector('.sd-chip');
+            if (presentation.deadlineRefusal && statusChip) {
+                statusChip.textContent = 'Refusé';
+                statusChip.classList.add('sd-due-badge');
+            }
+            const form = card?.querySelector('.sd-assignment-form');
+            if (!form) return;
+            form.dataset.sdDeadlineExpired = String(presentation.expired);
+            syncHomeworkFormState(form);
+        });
     }
 
     function resumeCourse() {
@@ -845,34 +948,87 @@
             return '<p class="sd-empty">Aucune formation accessible n’est associée à votre compte.</p>';
         }
         const tasks = Array.isArray(dashboard.homeworkTasks) ? dashboard.homeworkTasks : [];
+        const homeworkTaskStates = Array.isArray(dashboard.homeworkTaskStates) ? dashboard.homeworkTaskStates : [];
+        const taskStatesById = new Map(homeworkTaskStates.map((state) => [String(state.taskId), state]));
+        const taskIds = new Set(tasks.map((task) => String(task.id)));
         const scheduledCourseIds = new Set(dashboard.homeworkCourseIds || []);
+        const lockedTaskCards = homeworkTaskStates
+            .filter((state) => state.status === 'locked' && !taskIds.has(String(state.taskId)))
+            .map((state) => {
+                const course = courses.find((item) => item.id === state.courseId);
+                if (!course || !authorized.has(course.id)) return '';
+                const moduleTitle = state.moduleTitle ? ` · ${escapeHtml(state.moduleTitle)}` : '';
+                return `<article class="sd-card sd-homework-card">
+                    <div class="sd-card-row">
+                        <span class="sd-card-icon">${icon('task')}</span>
+                        <div class="sd-card-copy">
+                            <h3>${escapeHtml(state.title)}</h3>
+                            <p>${escapeHtml(course.name)}${moduleTitle}</p>
+                            <p class="sd-deadline">Ce devoir se débloquera lorsque vous atteindrez l’étape devoir du module.</p>
+                        </div>
+                        <span class="sd-chip">${icon('lock')}Verrouillé</span>
+                    </div>
+                </article>`;
+            }).join('');
         const taskCards = tasks.map((task) => {
             const course = courses.find((item) => item.id === task.courseId);
             if (!course || !authorized.has(course.id)) return '';
-            const dueTime = task.dueAt ? new Date(task.dueAt).getTime() : NaN;
-            const isPastDue = Number.isFinite(dueTime) && dueTime < Date.now();
-            const status = task.status || 'a_rendre';
+            const taskStatus = task.status || 'a_rendre';
+            const deadlineState = taskStatesById.get(String(task.id)) || {
+                status: task.deadlineStatus || 'open',
+                deadlineAt: task.deadlineAt,
+                serverNow: task.serverNow,
+                penalty: task.penalty,
+                message: task.deadlineMessage
+            };
+            const deadlineAt = deadlineState.deadlineAt || task.deadlineAt || '';
+            const deadlinePresentation = deadlineAt
+                ? getHomeworkDeadlinePresentation(deadlineAt, deadlineState, taskStatus)
+                : null;
+            const serverDeadlineRefusal = deadlineState.status === 'refused'
+                && (deadlineState.message || Number(deadlineState.penalty) > 0);
+            const isDeadlineExpired = Boolean(serverDeadlineRefusal || deadlinePresentation?.expired);
+            const isLocked = deadlineState.status === 'locked';
+            const status = isDeadlineExpired
+                ? 'refuse'
+                : deadlineState.status === 'submitted' && taskStatus === 'a_rendre'
+                    ? 'submitted'
+                    : taskStatus;
             const statusLabels = {
                 a_rendre: 'À rendre',
                 en_attente: 'En attente',
                 approuve: 'Approuvé',
-                refuse: 'Refusé'
+                refuse: 'Refusé',
+                submitted: 'Envoyé'
             };
-            const canSubmit = status === 'a_rendre' || status === 'refuse';
+            const statusAllowsSubmission = taskStatus === 'a_rendre' || taskStatus === 'refuse';
+            const alreadySubmitted = deadlineState.status === 'submitted' && taskStatus !== 'refuse';
+            const canSubmit = statusAllowsSubmission && !isLocked && !isDeadlineExpired && !alreadySubmitted;
             const moduleTitle = task.moduleTitle ? ` · ${escapeHtml(task.moduleTitle)}` : '';
+            const deadlineMarkup = deadlineAt
+                ? `<p class="sd-deadline">Échéance : ${escapeHtml(formatDeadline(deadlineAt))}</p>
+                    <p class="sd-deadline" data-sd-homework-countdown
+                        data-deadline-at="${escapeHtml(deadlineAt)}"
+                        data-window-status="${escapeHtml(deadlineState.status || 'open')}"
+                        data-deadline-message="${escapeHtml(deadlineState.message || '')}"
+                        data-penalty="${Number(deadlineState.penalty) || 0}"
+                        data-task-status="${escapeHtml(taskStatus)}">${escapeHtml(deadlinePresentation?.text || 'Calcul du délai…')}</p>`
+                : task.dueAt
+                    ? `<p class="sd-deadline">Date de référence : ${escapeHtml(formatDeadline(task.dueAt))}</p>`
+                    : '';
             return `<article class="sd-card sd-homework-card">
                 <div class="sd-card-row">
                     <span class="sd-card-icon">${icon('task')}</span>
                     <div class="sd-card-copy">
                         <h3>${escapeHtml(task.title)}</h3>
-                        <p>${escapeHtml(course.name)}${moduleTitle} · À rendre avant le ${escapeHtml(formatDeadline(task.dueAt))}</p>
-                        ${isPastDue ? '<p class="sd-deadline">Échéance passée : le serveur ne refuse pas les envois après cette date.</p>' : ''}
+                        <p>${escapeHtml(course.name)}${moduleTitle}</p>
+                        ${deadlineMarkup}
                         <p>${escapeHtml(task.instructions || '')}</p>
-                        ${status === 'refuse' && task.reviewComment ? `<p class="sd-deadline">Commentaire : ${escapeHtml(task.reviewComment)}</p>` : ''}
+                        ${taskStatus === 'refuse' && task.reviewComment ? `<p class="sd-deadline">Commentaire : ${escapeHtml(task.reviewComment)}</p>` : ''}
                     </div>
                     <span class="sd-chip ${status === 'approuve' ? 'sd-active' : 'sd-due-badge'}">${escapeHtml(statusLabels[status] || 'En attente')}</span>
                 </div>
-                ${canSubmit ? renderAssignmentForm(course, task) : ''}
+                ${canSubmit ? renderAssignmentForm(course, task, { deadlineExpired: isDeadlineExpired, locked: isLocked }) : ''}
             </article>`;
         }).join('');
         const assignmentItems = (dashboard.assignments || []).map((assignment) => {
@@ -901,27 +1057,28 @@
                 <div class="sd-card-row"><span class="sd-card-icon">${icon('task')}</span><div class="sd-card-copy"><h3>${escapeHtml(course.name)}</h3><p>Aucun devoir planifié pour le moment.</p></div></div>
                 ${renderAssignmentForm(course)}
             </article>`).join('');
-        const emptyTasks = !tasks.length
+        const emptyTasks = !tasks.length && !lockedTaskCards
             ? scheduledCourseIds.size
                 ? '<p class="sd-empty">Les devoirs apparaîtront lorsque vous atteindrez les modules concernés.</p>'
                 : '<p class="sd-empty">Aucun devoir planifié pour le moment.</p>'
             : '';
-        return `${emptyTasks}${taskCards}${coursesWithoutTasks}${assignmentItems}${renderLiveCard()}`;
+        return `${emptyTasks}${lockedTaskCards}${taskCards}${coursesWithoutTasks}${assignmentItems}${renderLiveCard()}`;
     }
 
-    function renderAssignmentForm(course, task = null) {
+    function renderAssignmentForm(course, task = null, { deadlineExpired = false, locked = false } = {}) {
         const uploadKey = homeworkUploadKey(course.id, task?.id);
         const selectedFile = homeworkFileSelections.get(uploadKey);
         const uploadInFlight = homeworkUploadsInFlight.has(uploadKey);
-        return `<form class="sd-assignment-form" data-sd-upload="${escapeHtml(course.id)}" ${task ? `data-sd-task-id="${escapeHtml(task.id)}"` : ''}>
+        const disabled = deadlineExpired || locked;
+        return `<form class="sd-assignment-form" data-sd-upload="${escapeHtml(course.id)}" data-sd-deadline-expired="${deadlineExpired}" data-sd-homework-locked="${locked}" ${task ? `data-sd-task-id="${escapeHtml(task.id)}"` : ''}>
             <label class="sd-file-drop">
                 ${icon('upload')}
                 <span class="sd-file-name">${escapeHtml(selectedFile?.name || 'Déposer ou choisir un fichier')}</span>
-                <input class="sd-file-input" type="file" name="file" accept="${assignmentFileAccept}" required>
+                <input class="sd-file-input" type="file" name="file" accept="${assignmentFileAccept}" required${disabled ? ' disabled' : ''}>
             </label>
             <div class="sd-assignment-footer">
                 <span>PDF, Word, Excel, ZIP, image ou MP4 · 20 Mo maximum</span>
-                <button class="sd-button${selectedFile ? ' btn-upload-ready' : ''}" type="submit"${uploadInFlight ? ' disabled' : ''}>${icon('upload')}Envoyer</button>
+                <button class="sd-button${selectedFile ? ' btn-upload-ready' : ''}" type="submit"${uploadInFlight || disabled ? ' disabled' : ''}>${icon('upload')}Envoyer</button>
             </div>
         </form>`;
     }
@@ -985,9 +1142,14 @@
         const submitButton = form.querySelector('button[type="submit"]');
 
         if (fileName) fileName.textContent = selectedFile?.name || 'Déposer ou choisir un fichier';
-        if (fileInput) fileInput.required = !selectedFile;
+        const disabled = form.dataset.sdDeadlineExpired === 'true'
+            || form.dataset.sdHomeworkLocked === 'true';
+        if (fileInput) {
+            fileInput.disabled = disabled;
+            fileInput.required = !selectedFile && !disabled;
+        }
         submitButton?.classList.toggle('btn-upload-ready', Boolean(selectedFile));
-        if (submitButton) submitButton.disabled = homeworkUploadsInFlight.has(uploadKey);
+        if (submitButton) submitButton.disabled = homeworkUploadsInFlight.has(uploadKey) || disabled;
         return { uploadKey, fileInput, selectedFile };
     }
 
@@ -1092,6 +1254,7 @@
         };
         panel.innerHTML = views[activeTab]();
         restoreSelectedHomeworkFiles();
+        updateHomeworkCountdowns();
     }
 
     async function loadQuizDashboard(force = false) {
@@ -1461,6 +1624,7 @@
             for (let attempt = 0; attempt < 2; attempt += 1) {
                 try {
                     dashboard = await apiRequest('/student/dashboard');
+                    syncHomeworkServerClock(dashboard);
                     requestError = null;
                     break;
                 } catch (error) {
@@ -1614,6 +1778,7 @@
 
     function homeworkUploadErrorMessage(error) {
         if (error?.status === 401) return 'Votre session a expiré. Reconnectez-vous puis renvoyez le devoir.';
+        if (error?.code === 'DEADLINE_EXPIRED') return 'Refusé : délai dépassé, -15 %';
         if (error?.status === 403) return 'Vous n’avez pas accès à ce devoir.';
         if (error?.status === 413) return 'Fichier trop volumineux (20 Mo maximum).';
         if (error?.status === 415) return 'Format de fichier non accepté.';
@@ -1630,6 +1795,12 @@
     async function submitHomework(form) {
         const uploadKey = homeworkUploadKey(form.dataset.sdUpload, form.dataset.sdTaskId);
         if (homeworkUploadsInFlight.has(uploadKey)) return;
+        updateHomeworkCountdowns();
+        if (form.dataset.sdDeadlineExpired === 'true' || form.dataset.sdHomeworkLocked === 'true') {
+            setStatus(form.querySelector('[data-sd-homework-countdown]')?.textContent
+                || 'Refusé : délai dépassé, -15 %', true);
+            return;
+        }
         const file = form.querySelector('input[type="file"]').files[0] || homeworkFileSelections.get(uploadKey);
         const validationError = validateFile(file);
         if (validationError) {
@@ -1719,6 +1890,17 @@
             }
         } catch (error) {
             console.warn('Le dépôt du devoir a échoué.', error);
+            if (error?.code === 'DEADLINE_EXPIRED') {
+                homeworkFileSelections.delete(uploadKey);
+                homeworkUploadIdempotencyKeys.delete(uploadKey);
+                homeworkUploadsNeedingStatusCheck.delete(uploadKey);
+                clearPersistedHomeworkUpload(uploadKey);
+                form.querySelector('.sd-file-input').value = '';
+                form.dataset.sdDeadlineExpired = 'true';
+                await loadDashboard();
+                setStatus(homeworkUploadErrorMessage(error), true);
+                return;
+            }
             if (error?.status !== 401 && error?.status !== 403 && error?.status !== 413 && error?.status !== 415) {
                 homeworkUploadsNeedingStatusCheck.add(uploadKey);
             }
@@ -2022,6 +2204,8 @@
             }
         }
     });
+
+    window.setInterval(updateHomeworkCountdowns, 1000);
 
     let theme = 'light';
     try {
