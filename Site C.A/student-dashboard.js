@@ -1455,7 +1455,9 @@
         }
     }
 
-    function openDrawer() {
+    function openDrawer(event) {
+        event?.stopPropagation();
+        if (document.body.classList.contains('sd-open')) return;
         previousFocus = document.activeElement;
         document.body.classList.add('sd-open');
         drawer.setAttribute('aria-hidden', 'false');
@@ -1585,7 +1587,9 @@
 
     openButton.addEventListener('click', openDrawer);
     closeButton.addEventListener('click', closeDrawer);
-    scrim.addEventListener('click', closeDrawer);
+    scrim.addEventListener('click', (event) => {
+        if (event.target === scrim) closeDrawer();
+    });
     themeButton.addEventListener('click', () => setTheme(drawer.dataset.theme === 'dark' ? 'light' : 'dark'));
     logoutButton.addEventListener('click', () => {
         if (typeof window.deconnecterEtudiant !== 'function') {
