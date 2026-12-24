@@ -1695,6 +1695,12 @@ body,
     grid-template-columns: minmax(320px, .85fr) minmax(0, 1.35fr);
 }
 
+@media (max-width: 768px) {
+    .auth-wrapper.signup-layout .auth-container {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .signup-phone-control {
     display: flex;
     min-width: 0;
