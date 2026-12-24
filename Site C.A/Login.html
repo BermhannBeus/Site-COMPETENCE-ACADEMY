@@ -1229,7 +1229,7 @@
             } : {};
 
             try {
-                const response = await fetch(`${API_BASE_URL}/${endpoint}`, {
+                const requestOptions = {
                     method: 'POST',
                     credentials: 'include',
                     headers: { 'Content-Type': 'application/json' },
@@ -1240,9 +1240,25 @@
                         ...registrationDetails,
                         ...(endpoint === 'signup' ? { captchaToken: signupCaptchaToken } : {})
                     })
-                });
-
-                const data = await response.json();
+                };
+                let response = await fetch(`${API_BASE_URL}/${endpoint}`, requestOptions);
+                let data = await response.json();
+                if (endpoint === 'login'
+                    && response.status === 401
+                    && data.message === SINGLE_SESSION_MESSAGE) {
+                    try {
+                        const refreshResponse = await fetch(`${API_BASE_URL}/auth/refresh`, {
+                            method: 'POST',
+                            credentials: 'include'
+                        });
+                        if (refreshResponse.ok) {
+                            response = await fetch(`${API_BASE_URL}/login`, requestOptions);
+                            data = await response.json();
+                        }
+                    } catch (refreshError) {
+                        console.warn('La reprise de la session du navigateur a échoué.', refreshError);
+                    }
+                }
                 if (endpoint === 'signup') resetSignupCaptcha();
                 if (response.status === 401 && showSingleSessionNotice(data)) return;
 
