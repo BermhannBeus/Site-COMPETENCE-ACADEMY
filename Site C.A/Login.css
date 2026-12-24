@@ -1766,6 +1766,7 @@ body,
     flex-wrap: nowrap;
     width: 100%;
     min-width: 0;
+    height: 44px;
     min-height: 44px;
     align-items: center;
     gap: 12px;
@@ -1905,18 +1906,6 @@ body,
     color: #00033f;
 }
 
-@media (min-width: 480px) {
-    .signup-course-options {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 479px) {
-    .signup-course-options {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-
 @media (max-width: 768px) {
     .auth-wrapper.signup-layout {
         max-width: 520px;
@@ -2037,17 +2026,19 @@ body,
     }
 
     .signup-course-group .signup-course-option {
-        min-height: 40px;
-        height: 40px;
-        justify-content: center;
+        min-height: 44px;
+        height: 44px;
+        justify-content: flex-start;
         gap: 8px;
         padding: 6px 8px;
         border-radius: 999px;
-        text-align: center;
+        text-align: left;
+        font-weight: 600;
+        border-width: 1px;
     }
 
     .signup-course-option > span:not(.signup-course-check) {
-        flex: 0 1 auto;
+        flex: 1 1 auto;
     }
 
     .signup-consent {
@@ -2079,12 +2070,26 @@ body,
         margin-inline: auto;
     }
 
+    .signup-captcha-frame,
+    #signupCaptchaWidget,
+    #googleSignupSignInButton {
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        overflow: visible;
+    }
+
+    .signup-grid > .signup-captcha,
+    .signup-captcha-frame {
+        min-height: 78px;
+    }
+
     #signupCaptchaWidget {
-        min-height: 300px;
+        min-height: 78px;
     }
 }
 
-@media (max-width: 319px) {
+@media (max-width: 359px) {
     .signup-course-options {
         grid-template-columns: minmax(0, 1fr);
     }
