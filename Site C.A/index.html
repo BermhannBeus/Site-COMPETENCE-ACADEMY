@@ -76,7 +76,7 @@
     <script>
         window.caSplashStartedAt = performance.now();
     </script>
-    <link rel="stylesheet" href="style.css?v=20261223-perf1">
+    <link rel="stylesheet" href="style.css?v=20261223-perf2">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
         media="print" onload="this.media='all'">
     <noscript><link rel="stylesheet"
@@ -148,19 +148,73 @@
         }
 
         #splash-screen {
-            animation: ca-home-splash-expire 2000ms linear forwards;
+            position: fixed;
+            inset: 0;
+            z-index: 100000;
+            display: flex;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            max-width: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+            overflow: visible;
+            transition: opacity 220ms ease, visibility 0s linear 220ms;
         }
 
-        @keyframes ca-home-splash-expire {
-            0%, 88.5% {
-                opacity: 1;
-                visibility: visible;
-            }
-            100% {
-                opacity: 0;
-                visibility: hidden;
-                pointer-events: none;
-            }
+        #splash-screen .splash-content {
+            display: flex;
+            width: min(calc(100vw - 32px), 360px);
+            max-width: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: clamp(10px, 1.6vh, 18px);
+            padding: 24px;
+            box-sizing: border-box;
+        }
+
+        #splash-screen .splash-card {
+            display: contents;
+        }
+
+        #splash-screen .splash-logo {
+            display: block;
+            width: clamp(96px, 14vmin, 132px);
+            height: clamp(96px, 14vmin, 132px);
+            aspect-ratio: auto;
+            object-fit: contain;
+            flex-shrink: 0;
+            overflow: visible;
+            border: 0;
+            border-radius: 0;
+            clip-path: none;
+        }
+
+        #splash-screen .splash-title {
+            display: block;
+            width: auto;
+            max-width: calc(100vw - 48px);
+            margin: 0;
+            line-height: 1.1;
+            text-align: center;
+            white-space: nowrap;
+            font-size: clamp(18px, 2.4vmin, 22px);
+        }
+
+        #splash-screen .splash-loader-bar {
+            width: clamp(160px, 20vmin, 190px);
+            max-width: calc(100vw - 48px);
+            height: 3px;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+
+        #splash-screen .splash-title span {
+            display: block;
+            white-space: nowrap;
         }
     </style>
 
@@ -451,7 +505,7 @@
     <link rel="shortcut icon" href="./ico/favicon.ico?v=5">
     <link rel="apple-touch-icon" sizes="180x180" href="./ico/apple-touch-icon.png?v=5">
     <link rel="stylesheet" href="./pwa-ui.css?v=6">
-    <script defer src="/splash-pwa.js?v=20261223-perf1"></script>
+    <script defer src="/splash-pwa.js?v=20261223-perf2"></script>
     <script defer src="/pwa-register.js?v=20261223-perf1"></script>
     <script>window.__caGlobalLoadingTrackingOnly = true;</script>
     <script defer src="/global-loading.js?v=20261223-perf1"></script>
@@ -462,8 +516,8 @@
         aria-label="Chargement de la page">
         <div class="splash-content">
             <div class="splash-card">
-                <img src="Logo.png?v=20261223-perf1" width="3810" height="3810" decoding="async" alt="" aria-hidden="true"
-                    class="splash-logo" style="width: 180%; height: 180%; max-width: none; max-height: none;">
+                <img src="./ico/apple-touch-icon.png?v=5" width="180" height="180" decoding="async" alt="" aria-hidden="true"
+                    class="splash-logo">
             </div>
             <h2 class="splash-title"><span>COMPETENCE</span><span>ACADEMY</span></h2>
             <div class="splash-loader-bar">
@@ -474,15 +528,18 @@
             (() => {
                 const splash = document.getElementById('splash-screen');
                 if (!splash) return;
+                if (splash.dataset.caHomeSplashStarted === 'true') return;
+                splash.dataset.caHomeSplashStarted = 'true';
                 const startedAt = Number(window.caSplashStartedAt) || performance.now();
                 const deadline = startedAt + 2000;
-                const fadeDuration = 230;
+                const fadeDuration = 220;
                 const fadeDelay = Math.max(0, deadline - performance.now() - fadeDuration);
                 window.setTimeout(() => {
                     splash.style.pointerEvents = 'none';
                     splash.classList.add('hide');
                     window.setTimeout(() => {
                         splash.hidden = true;
+                        document.documentElement.classList.add('ca-splash-seen');
                     }, Math.max(0, deadline - performance.now()));
                 }, fadeDelay);
             })();
