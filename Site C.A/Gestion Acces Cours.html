@@ -385,6 +385,8 @@
                 <button id="dashboardLiveToggle" class="dashboard-live-toggle" type="button" aria-pressed="true" aria-label="Mettre à jour le tableau de bord en direct" hidden>
                     <span class="dashboard-live-dot" aria-hidden="true"></span><span id="dashboardLiveLabel">En direct</span>
                 </button>
+                <span id="dashboardMonthlyVisitorLabel" class="muted" hidden>Visiteurs ce mois</span>
+                <span id="dashboardMonthlyVisitorBadge" class="admin-online-badge" aria-live="polite" hidden>—</span>
                 <button id="dashboardRefreshButton" class="dashboard-refresh-toggle" type="button" aria-label="Actualiser le tableau de bord" title="Actualiser le tableau de bord" hidden><i class="fa-solid fa-rotate" aria-hidden="true"></i></button>
                 <button id="themeToggle" class="theme-toggle" type="button" aria-label="Activer le thème sombre" aria-pressed="false" title="Changer le thème"><i class="fa-solid fa-moon" aria-hidden="true"></i></button>
                 <span id="adminThemeNotice" class="theme-notice" role="status" aria-live="polite" hidden></span>
@@ -645,7 +647,7 @@
         <div id="homeworkPanel" class="admin-tabpanel" role="tabpanel" aria-labelledby="homeworkTab" hidden>
             <section class="panel" aria-labelledby="courseHomeworkTitle">
                 <div class="section-heading"><i class="fa-solid fa-calendar-check" aria-hidden="true"></i><h2 id="courseHomeworkTitle">Planifier un devoir</h2></div>
-                <p class="muted">Le titre, la consigne et l’échéance seront affichés aux étudiants ayant accès à la formation.</p>
+                <p class="muted">Le devoir est associé à un module et s’affiche aux étudiants autorisés lorsqu’ils l’atteignent.</p>
                 <form id="courseHomeworkForm">
                     <div class="field-grid">
                         <div>
@@ -662,6 +664,7 @@
                                 <option value="depannage-ordinateur">Dépannage d’ordinateur</option>
                             </select>
                         </div>
+                        <div><label for="homeworkModule">Module</label><select id="homeworkModule" required disabled><option value="">Chargement des modules…</option></select></div>
                         <div><label for="homeworkTitle">Titre du devoir</label><input id="homeworkTitle" maxlength="120" required></div>
                         <div><label for="homeworkDueAt">Date et heure limite (heure locale)</label><input id="homeworkDueAt" type="datetime-local" required></div>
                         <div><label for="homeworkInstructions">Consigne</label><textarea id="homeworkInstructions" rows="4" maxlength="2000" required></textarea></div>
@@ -673,6 +676,13 @@
                 </form>
                 <div id="courseHomeworkNotice" class="notice" role="status" hidden></div>
                 <div id="courseHomeworkList" class="access-list" aria-live="polite"></div>
+            </section>
+
+            <section class="panel" aria-labelledby="studentAssignmentsTitle">
+                <div class="section-heading"><i class="fa-solid fa-inbox" aria-hidden="true"></i><h2 id="studentAssignmentsTitle">Devoirs reçus</h2></div>
+                <div class="actions"><button id="refreshStudentAssignments" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button></div>
+                <div id="studentAssignmentsNotice" class="notice" role="status" hidden></div>
+                <div id="studentAssignmentsList" class="access-list" aria-live="polite"></div>
             </section>
 
             <section class="panel" aria-labelledby="liveSessionsTitle">
@@ -1162,8 +1172,11 @@
         const courseSyllabiList = document.getElementById('courseSyllabiList');
         const courseHomeworkForm = document.getElementById('courseHomeworkForm');
         const homeworkCourseInput = document.getElementById('homeworkCourse');
+        const homeworkModuleInput = document.getElementById('homeworkModule');
         const courseHomeworkNotice = document.getElementById('courseHomeworkNotice');
         const courseHomeworkList = document.getElementById('courseHomeworkList');
+        const studentAssignmentsNotice = document.getElementById('studentAssignmentsNotice');
+        const studentAssignmentsList = document.getElementById('studentAssignmentsList');
         const liveSessionForm = document.getElementById('liveSessionForm');
         const liveSessionTitleInput = document.getElementById('liveSessionTitle');
         const liveSessionStartsAtInput = document.getElementById('liveSessionStartsAt');
@@ -1181,6 +1194,8 @@
         const dashboardLiveToggle = document.getElementById('dashboardLiveToggle');
         const dashboardRefreshButton = document.getElementById('dashboardRefreshButton');
         const dashboardLiveLabel = document.getElementById('dashboardLiveLabel');
+        const dashboardMonthlyVisitorLabel = document.getElementById('dashboardMonthlyVisitorLabel');
+        const dashboardMonthlyVisitorBadge = document.getElementById('dashboardMonthlyVisitorBadge');
         const dashboardOnlineBadge = document.getElementById('dashboardOnlineBadge');
         const dashboardRangeButtons = Array.from(document.querySelectorAll('[data-dashboard-range]'));
         const dashboardConnectionsChart = document.getElementById('dashboardConnectionsChart');
@@ -1246,6 +1261,7 @@
         let dashboardAccountsPages = 1;
         let dashboardAccountRequestId = 0;
         let dashboardOverviewRequestId = 0;
+        let monthlyVisitorRequestId = 0;
         let dashboardLiveEnabled = true;
         let dashboardRefreshFailed = false;
         let dashboardPollingTimer = null;
@@ -1387,6 +1403,8 @@
             const isDashboardSelected = selectedTab.id === 'dashboardTab';
             dashboardLiveToggle.hidden = !isDashboardSelected;
             dashboardRefreshButton.hidden = !isDashboardSelected;
+            dashboardMonthlyVisitorLabel.hidden = !isDashboardSelected || !adminToken;
+            dashboardMonthlyVisitorBadge.hidden = !isDashboardSelected || !adminToken;
             if (moveFocus) selectedTab.focus();
             if (selectedTab.id === 'dashboardTab' && adminToken) loadDashboard();
             if (selectedTab.id === 'paymentsTab') {
@@ -1402,6 +1420,7 @@
             }
             if (selectedTab.id === 'homeworkTab') {
                 loadCourseAssignments();
+                loadStudentAssignments();
                 loadLiveSessions();
             }
             if (selectedTab.id === 'quizTab' && adminToken) loadQuizModules();
@@ -1685,6 +1704,8 @@
             adminApp.classList.add('is-unauthenticated');
             dashboardLiveToggle.hidden = true;
             dashboardRefreshButton.hidden = true;
+            dashboardMonthlyVisitorLabel.hidden = true;
+            dashboardMonthlyVisitorBadge.hidden = true;
             adminPageTitle.textContent = 'Connexion administrateur';
             adminEmailForm.hidden = false;
             adminOtpForm.hidden = true;
@@ -2403,6 +2424,7 @@
                 const data = await adminRequest(`/admin/dashboard/overview?${query}`, { method: 'GET' });
                 if (requestId !== dashboardOverviewRequestId) return false;
                 renderDashboardOverview(data);
+                void loadMonthlyVisitorCount();
                 return true;
             } catch (error) {
                 if (requestId !== dashboardOverviewRequestId) return false;
@@ -2414,6 +2436,25 @@
                     : 'Aucune réponse récente du serveur.';
                 syncDashboardLiveUi();
                 return false;
+            }
+        }
+
+        async function loadMonthlyVisitorCount() {
+            const requestId = ++monthlyVisitorRequestId;
+            try {
+                const data = await adminRequest('/admin/visitors/monthly', { method: 'GET' });
+                if (requestId !== monthlyVisitorRequestId) return;
+                dashboardMonthlyVisitorBadge.textContent = formatDashboardCount(data.count) || '—';
+                dashboardMonthlyVisitorLabel.textContent = `Visiteurs ce mois (${data.monthKey})`;
+                dashboardMonthlyVisitorBadge.setAttribute(
+                    'aria-label',
+                    `${dashboardMonthlyVisitorBadge.textContent} visiteurs uniques ce mois`
+                );
+            } catch (error) {
+                if (requestId !== monthlyVisitorRequestId) return;
+                dashboardMonthlyVisitorBadge.textContent = '—';
+                dashboardMonthlyVisitorLabel.textContent = 'Visiteurs ce mois';
+                console.error('Admin monthly visitor count request failed:', error);
             }
         }
 
@@ -3061,13 +3102,15 @@
                 title.textContent = assignment.title;
                 const course = document.createElement('span');
                 course.textContent = assignment.courseName || assignment.courseId;
+                const module = document.createElement('span');
+                module.textContent = assignment.moduleTitle || 'Module archivé';
                 const instructions = document.createElement('span');
                 instructions.className = 'muted';
                 instructions.textContent = assignment.instructions;
                 const deadline = document.createElement('span');
                 deadline.className = 'muted';
                 deadline.textContent = `À rendre avant le ${formatAdminDate(assignment.dueAt)}`;
-                details.append(title, course, instructions, deadline);
+                details.append(title, course, module, instructions, deadline);
                 const remove = document.createElement('button');
                 remove.type = 'button';
                 remove.className = 'danger';
@@ -3078,6 +3121,29 @@
             });
         }
 
+        async function loadHomeworkModules() {
+            homeworkModuleInput.disabled = true;
+            homeworkModuleInput.replaceChildren(new Option('Chargement des modules…', ''));
+            try {
+                const courseId = encodeURIComponent(homeworkCourseInput.value);
+                const data = await adminRequest(`/admin/course-assignments/modules?courseId=${courseId}`, { method: 'GET' });
+                homeworkModuleInput.replaceChildren();
+                data.modules.forEach((module) => {
+                    homeworkModuleInput.add(new Option(module.title, module.id));
+                });
+                if (!data.modules.length) {
+                    homeworkModuleInput.add(new Option('Aucun module actif', ''));
+                    showNotice(courseHomeworkNotice, 'Créez d’abord un module actif pour cette formation.', true);
+                } else {
+                    courseHomeworkNotice.hidden = true;
+                    homeworkModuleInput.disabled = false;
+                }
+            } catch (error) {
+                homeworkModuleInput.replaceChildren(new Option('Modules indisponibles', ''));
+                showNotice(courseHomeworkNotice, error.message, true);
+            }
+        }
+
         async function loadCourseAssignments() {
             courseHomeworkList.replaceChildren();
             try {
@@ -3086,6 +3152,91 @@
                 renderCourseAssignments(data.assignments);
             } catch (error) {
                 showNotice(courseHomeworkNotice, error.message, true);
+            }
+            await loadHomeworkModules();
+        }
+
+        function renderStudentAssignments(assignments) {
+            studentAssignmentsList.replaceChildren();
+            if (!assignments.length) {
+                const empty = document.createElement('p');
+                empty.className = 'quiz-empty';
+                empty.textContent = 'Aucun devoir reçu pour cette formation.';
+                studentAssignmentsList.appendChild(empty);
+                return;
+            }
+            assignments.forEach((assignment) => {
+                const assignmentStatus = assignment.status || 'en_attente';
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                row.dataset.studentAssignmentId = assignment.id;
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const file = document.createElement('strong');
+                file.textContent = assignment.fileName;
+                const student = document.createElement('span');
+                student.textContent = `${assignment.studentName} · ${assignment.studentEmail}`;
+                const course = document.createElement('span');
+                course.textContent = `${assignment.courseName} · ${assignment.moduleTitle}`;
+                const type = document.createElement('span');
+                type.textContent = `${assignment.mimeType} · ${Math.ceil(assignment.size / 1024)} Ko`;
+                const submitted = document.createElement('span');
+                submitted.textContent = `Reçu le ${formatAdminDate(assignment.createdAt)}`;
+                const status = document.createElement('span');
+                status.textContent = {
+                    en_attente: 'En attente',
+                    approuve: 'Approuvé',
+                    refuse: 'Refusé'
+                }[assignmentStatus] || 'En attente';
+                details.append(file, student, course, type, submitted, status);
+                if (assignment.reviewComment) {
+                    const comment = document.createElement('span');
+                    comment.className = 'muted';
+                    comment.textContent = `Commentaire : ${assignment.reviewComment}`;
+                    details.appendChild(comment);
+                }
+                const actions = document.createElement('div');
+                actions.className = 'actions';
+                const download = document.createElement('button');
+                download.type = 'button';
+                download.className = 'secondary';
+                download.dataset.downloadStudentAssignment = assignment.id;
+                download.textContent = 'Télécharger';
+                actions.appendChild(download);
+                if (assignmentStatus === 'en_attente') {
+                    const commentInput = document.createElement('textarea');
+                    commentInput.rows = 2;
+                    commentInput.maxLength = 1000;
+                    commentInput.placeholder = 'Commentaire obligatoire en cas de refus';
+                    commentInput.setAttribute('aria-label', `Commentaire pour ${assignment.studentName}`);
+                    const approve = document.createElement('button');
+                    approve.type = 'button';
+                    approve.className = 'primary';
+                    approve.dataset.reviewStudentAssignment = assignment.id;
+                    approve.dataset.reviewStatus = 'approuve';
+                    approve.textContent = 'Approuver';
+                    const refuse = document.createElement('button');
+                    refuse.type = 'button';
+                    refuse.className = 'danger';
+                    refuse.dataset.reviewStudentAssignment = assignment.id;
+                    refuse.dataset.reviewStatus = 'refuse';
+                    refuse.textContent = 'Refuser';
+                    actions.append(commentInput, approve, refuse);
+                }
+                row.append(details, actions);
+                studentAssignmentsList.appendChild(row);
+            });
+        }
+
+        async function loadStudentAssignments() {
+            studentAssignmentsList.replaceChildren();
+            try {
+                const courseId = encodeURIComponent(homeworkCourseInput.value);
+                const data = await adminRequest(`/admin/student-assignments?courseId=${courseId}`, { method: 'GET' });
+                renderStudentAssignments(data.assignments);
+                studentAssignmentsNotice.hidden = true;
+            } catch (error) {
+                showNotice(studentAssignmentsNotice, error.message, true);
             }
         }
 
@@ -3105,6 +3256,7 @@
                     method: 'POST',
                     body: JSON.stringify({
                         courseId: homeworkCourseInput.value,
+                        moduleId: homeworkModuleInput.value,
                         title: document.getElementById('homeworkTitle').value.trim(),
                         instructions: document.getElementById('homeworkInstructions').value.trim(),
                         dueAt: dueAt.toISOString()
@@ -4890,8 +5042,12 @@
         courseSyllabusForm.addEventListener('submit', uploadCourseSyllabus);
         document.getElementById('refreshCourseSyllabi').addEventListener('click', loadCourseSyllabi);
         courseHomeworkForm.addEventListener('submit', scheduleCourseHomework);
-        homeworkCourseInput.addEventListener('change', loadCourseAssignments);
+        homeworkCourseInput.addEventListener('change', function() {
+            loadCourseAssignments();
+            loadStudentAssignments();
+        });
         document.getElementById('refreshCourseHomework').addEventListener('click', loadCourseAssignments);
+        document.getElementById('refreshStudentAssignments').addEventListener('click', loadStudentAssignments);
         liveSessionForm.addEventListener('submit', saveLiveSession);
         document.getElementById('refreshLiveSessions').addEventListener('click', loadLiveSessions);
         liveSessionCancelButton.addEventListener('click', resetLiveSessionForm);
@@ -4912,6 +5068,42 @@
                 title: 'Retirer ce devoir ?',
                 message: 'Retirer ce devoir de l’espace étudiant ?',
                 confirmLabel: 'Retirer'
+            });
+            studentAssignmentsList.addEventListener('click', async function(event) {
+                const downloadButton = event.target.closest('[data-download-student-assignment]');
+                if (downloadButton && !downloadButton.disabled) {
+                    downloadButton.disabled = true;
+                    try {
+                        const assignmentId = encodeURIComponent(downloadButton.dataset.downloadStudentAssignment);
+                        await adminDownloadFile(`/admin/student-assignments/${assignmentId}/download`, 'devoir-etudiant');
+                    } catch (error) {
+                        showNotice(studentAssignmentsNotice, error.message, true);
+                    } finally {
+                        downloadButton.disabled = false;
+                    }
+                    return;
+                }
+                const reviewButton = event.target.closest('[data-review-student-assignment]');
+                if (!reviewButton || reviewButton.disabled) return;
+                const row = reviewButton.closest('[data-student-assignment-id]');
+                const comment = row.querySelector('textarea')?.value.trim() || '';
+                if (reviewButton.dataset.reviewStatus === 'refuse' && !comment) {
+                    showNotice(studentAssignmentsNotice, 'Un commentaire est obligatoire pour refuser le devoir.', true);
+                    return;
+                }
+                reviewButton.disabled = true;
+                try {
+                    const assignmentId = encodeURIComponent(reviewButton.dataset.reviewStudentAssignment);
+                    const data = await adminRequest(`/admin/student-assignments/${assignmentId}/review`, {
+                        method: 'POST',
+                        body: JSON.stringify({ status: reviewButton.dataset.reviewStatus, comment })
+                    });
+                    showNotice(studentAssignmentsNotice, data.message, false);
+                    await loadStudentAssignments();
+                } catch (error) {
+                    showNotice(studentAssignmentsNotice, error.message, true);
+                    reviewButton.disabled = false;
+                }
             });
             if (!confirmed) return;
             button.disabled = true;
