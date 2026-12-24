@@ -61,6 +61,18 @@
     const avatarImage = document.getElementById('sdAvatarImage');
     const avatarFallback = document.getElementById('sdAvatarFallback');
     let activeTab = 'courses';
+    function setActiveTab(nextTab) {
+        if (activeTab === 'quizzes' && nextTab !== 'quizzes') {
+            window.__CA_CONFIG__?.leaveQuizSession?.();
+            return false;
+        }
+        activeTab = nextTab;
+        if (window.__CA_CONFIG__) {
+            window.__CA_CONFIG__.studentQuizViewActive = activeTab === 'quizzes';
+        }
+        return true;
+    }
+
     let dashboard = null;
     let sessionUser = window.__CA_CONFIG__?.verifiedStudent || null;
     let dashboardLoading = false;
@@ -107,12 +119,12 @@
     }
 
     function isExpiredStudentSessionError(error) {
-        return error?.status === 401
-            || /non authentifié/i.test(String(error?.message || ''));
+        return error?.status === 401;
     }
 
     function redirectExpiredStudentSession(error) {
-        if (!isExpiredStudentSessionError(error)) return false;
+        if (!isExpiredStudentSessionError(error)
+            || window.__CA_CONFIG__?.courseSessionVerified !== true) return false;
 
         studentSessionState = 'expired';
         sessionUser = null;
@@ -462,8 +474,8 @@
         status.classList.toggle('sd-error', isError);
     }
 
-    function userFacingError(error, notFoundMessage = 'Ce contenu n’est pas disponible pour le moment.') {
-        redirectExpiredStudentSession(error);
+    function userFacingError(error, notFoundMessage = 'Ce contenu n’est pas disponible pour le moment.', options = {}) {
+        if (!options.suppressSessionRedirect) redirectExpiredStudentSession(error);
         if (isExpiredStudentSessionError(error)) return 'Contenu momentanément indisponible.';
         if (error?.status === 504) {
             return 'La synchronisation prend un peu plus de temps que prévu. Réessayez dans un instant.';
@@ -1272,7 +1284,7 @@
                 result: null,
                 review: []
             });
-            if (resumeAutomatically) activeTab = 'quizzes';
+            if (resumeAutomatically) setActiveTab('quizzes');
             setStatus(data.resumed
                 ? `Votre tentative du module « ${module.title} » a été reprise.`
                 : `Quiz du module « ${module.title} » commencé.`);
@@ -1556,11 +1568,14 @@
             homeworkFileSelections.delete(uploadKey);
             form.querySelector('.sd-file-input').value = '';
             await loadDashboard();
-            activeTab = 'homework';
+            setActiveTab('homework');
             render();
             setStatus('Le devoir a été enregistré.');
         } catch (error) {
-            setStatus(userFacingError(error), true);
+            console.warn('Le dépôt du devoir a échoué.', error);
+            setStatus(userFacingError(error, 'Ce contenu n’est pas disponible pour le moment.', {
+                suppressSessionRedirect: true
+            }), true);
         } finally {
             homeworkUploadsInFlight.delete(uploadKey);
             setBusy(form, false);
@@ -1596,7 +1611,7 @@
     tabsElement.addEventListener('click', (event) => {
         const tab = event.target.closest('[data-sd-tab]');
         if (!tab) return;
-        activeTab = tab.dataset.sdTab;
+        if (!setActiveTab(tab.dataset.sdTab)) return;
         render();
         setStatus('');
         if (activeTab === 'issued-certificates') {
@@ -1695,7 +1710,7 @@
         }
         const tabSwitch = event.target.closest('[data-sd-tab-switch]');
         if (tabSwitch) {
-            activeTab = tabSwitch.dataset.sdTabSwitch;
+            if (!setActiveTab(tabSwitch.dataset.sdTabSwitch)) return;
             render();
             setStatus('');
             tabsElement.querySelector(`[data-sd-tab="${activeTab}"]`)?.focus();
