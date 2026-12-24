@@ -918,6 +918,15 @@ body.sd-open .sd-drawer {
     padding: 6px 9px;
 }
 
+.sd-assignment-footer .sd-button.btn-upload-ready {
+    color: #fff;
+    background: var(--sd-green);
+}
+
+.sd-assignment-footer .sd-button.btn-upload-ready:hover:not(:disabled) {
+    background: #0b6843;
+}
+
 .sd-certificate-requirements {
     display: grid;
     gap: 5px;
