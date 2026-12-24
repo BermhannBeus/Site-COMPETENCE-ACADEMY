@@ -666,7 +666,25 @@
                         </div>
                         <div><label for="homeworkModule">Module</label><select id="homeworkModule" required disabled><option value="">Chargement des modules…</option></select></div>
                         <div><label for="homeworkTitle">Titre du devoir</label><input id="homeworkTitle" maxlength="120" required></div>
-                        <div><label for="homeworkDueAt">Date et heure limite (heure locale)</label><input id="homeworkDueAt" type="datetime-local" required></div>
+                        <div>
+                            <label for="homeworkDuration">Durée après déblocage</label>
+                            <select id="homeworkDuration" required>
+                                <option value="24" selected>24 h</option>
+                                <option value="48">48 h</option>
+                                <option value="72">72 h</option>
+                                <option value="custom">Personnalisée</option>
+                                <option value="none">Sans limite</option>
+                            </select>
+                        </div>
+                        <div id="homeworkCustomDurationField" hidden>
+                            <label for="homeworkCustomDuration">Durée personnalisée (heures)</label>
+                            <input id="homeworkCustomDuration" type="number" min="0.0001" step="any" inputmode="decimal">
+                        </div>
+                        <div>
+                            <label for="homeworkDueAt">Date de référence (requise sans limite)</label>
+                            <input id="homeworkDueAt" type="datetime-local">
+                            <p class="muted">Avec une durée, le compte à rebours commence au déblocage. Sans limite, cette date est informative.</p>
+                        </div>
                         <div><label for="homeworkInstructions">Consigne</label><textarea id="homeworkInstructions" rows="4" maxlength="2000" required></textarea></div>
                     </div>
                     <div class="actions">
@@ -680,9 +698,30 @@
 
             <section class="panel" aria-labelledby="studentAssignmentsTitle">
                 <div class="section-heading"><i class="fa-solid fa-inbox" aria-hidden="true"></i><h2 id="studentAssignmentsTitle">Devoirs reçus</h2></div>
+                <div class="field-grid">
+                    <div>
+                        <label for="studentAssignmentsStatus">Statut des devoirs</label>
+                        <select id="studentAssignmentsStatus">
+                            <option value="">Tous les envoyés et refusés</option>
+                            <option value="submitted">Envoyé</option>
+                            <option value="refused">Refusé pour délai</option>
+                            <option value="open">Fenêtre ouverte</option>
+                            <option value="en_attente">En attente de vérification</option>
+                            <option value="approuve">Approuvé</option>
+                            <option value="refuse">Refusé par l’administration</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="actions"><button id="refreshStudentAssignments" class="secondary" type="button"><i class="fa-solid fa-rotate" aria-hidden="true"></i> Actualiser</button></div>
                 <div id="studentAssignmentsNotice" class="notice" role="status" hidden></div>
                 <div id="studentAssignmentsList" class="access-list" aria-live="polite"></div>
+                <div class="dashboard-pagination">
+                    <span id="studentAssignmentsPageStatus" class="muted" role="status" aria-live="polite">Page 1 sur 1</span>
+                    <div>
+                        <button id="previousStudentAssignmentsPage" class="secondary" type="button" aria-label="Page précédente des devoirs" disabled><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                        <button id="nextStudentAssignmentsPage" class="secondary" type="button" aria-label="Page suivante des devoirs" disabled><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+                    </div>
+                </div>
             </section>
 
             <section class="panel" aria-labelledby="liveSessionsTitle">
@@ -1173,10 +1212,18 @@
         const courseHomeworkForm = document.getElementById('courseHomeworkForm');
         const homeworkCourseInput = document.getElementById('homeworkCourse');
         const homeworkModuleInput = document.getElementById('homeworkModule');
+        const homeworkDurationInput = document.getElementById('homeworkDuration');
+        const homeworkCustomDurationField = document.getElementById('homeworkCustomDurationField');
+        const homeworkCustomDurationInput = document.getElementById('homeworkCustomDuration');
+        const homeworkDueAtInput = document.getElementById('homeworkDueAt');
         const courseHomeworkNotice = document.getElementById('courseHomeworkNotice');
         const courseHomeworkList = document.getElementById('courseHomeworkList');
         const studentAssignmentsNotice = document.getElementById('studentAssignmentsNotice');
         const studentAssignmentsList = document.getElementById('studentAssignmentsList');
+        const studentAssignmentsStatusInput = document.getElementById('studentAssignmentsStatus');
+        const studentAssignmentsPageStatus = document.getElementById('studentAssignmentsPageStatus');
+        const previousStudentAssignmentsPageButton = document.getElementById('previousStudentAssignmentsPage');
+        const nextStudentAssignmentsPageButton = document.getElementById('nextStudentAssignmentsPage');
         const liveSessionForm = document.getElementById('liveSessionForm');
         const liveSessionTitleInput = document.getElementById('liveSessionTitle');
         const liveSessionStartsAtInput = document.getElementById('liveSessionStartsAt');
@@ -1250,11 +1297,14 @@
         let quizQuestionsRequestId = 0;
         let accountsPage = 1;
         let accountsPages = 1;
+        let studentAssignmentsPage = 1;
+        let studentAssignmentsPages = 1;
         let editingLiveSessionId = '';
         let liveSessionsById = new Map();
         let replacingCourseDocumentId = '';
         let replacingCourseSyllabusId = '';
         const accountsPageSize = 50;
+        const studentAssignmentsPageSize = 50;
         const dashboardAccountsPageSize = 10;
         let dashboardRangeDays = 14;
         let dashboardAccountsPage = 1;
@@ -3109,7 +3159,10 @@
                 instructions.textContent = assignment.instructions;
                 const deadline = document.createElement('span');
                 deadline.className = 'muted';
-                deadline.textContent = `À rendre avant le ${formatAdminDate(assignment.dueAt)}`;
+                const durationHours = Number(assignment.durationHours);
+                deadline.textContent = Number.isFinite(durationHours) && durationHours > 0
+                    ? `Durée après déblocage : ${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(durationHours)} h`
+                    : `Sans limite · date de référence : ${formatAdminDate(assignment.dueAt)}`;
                 details.append(title, course, module, instructions, deadline);
                 const remove = document.createElement('button');
                 remove.type = 'button';
@@ -3156,14 +3209,87 @@
             await loadHomeworkModules();
         }
 
-        function renderStudentAssignments(assignments) {
+        function renderStudentAssignments(assignments, timedAssignments) {
             studentAssignmentsList.replaceChildren();
-            if (!assignments.length) {
+            if (!assignments.length && !timedAssignments.length) {
                 const empty = document.createElement('p');
                 empty.className = 'quiz-empty';
                 empty.textContent = 'Aucun devoir reçu pour cette formation.';
                 studentAssignmentsList.appendChild(empty);
                 return;
+            }
+            if (timedAssignments.length) {
+                const heading = document.createElement('h3');
+                heading.textContent = 'Devoirs chronométrés';
+                studentAssignmentsList.appendChild(heading);
+            }
+            timedAssignments.forEach((assignment) => {
+                const row = document.createElement('div');
+                row.className = 'access-row';
+                const details = document.createElement('div');
+                details.className = 'account-details';
+                const title = document.createElement('strong');
+                title.textContent = assignment.taskTitle || 'Devoir archivé';
+                const student = document.createElement('span');
+                student.textContent = `${assignment.studentName} · ${assignment.studentEmail}`;
+                const module = document.createElement('span');
+                module.textContent = `${assignment.courseName} · ${assignment.moduleTitle}`;
+                const status = document.createElement('span');
+                const timedStatusLabels = {
+                    open: 'Fenêtre ouverte',
+                    submitted: 'Envoyé',
+                    refused: 'Refusé'
+                };
+                status.textContent = assignment.status === 'refused' && assignment.refusalReason === 'deadline'
+                    ? 'Refusé · délai dépassé'
+                    : timedStatusLabels[assignment.status] || assignment.status;
+                const dates = document.createElement('span');
+                dates.textContent = `Débloqué le ${formatAdminDate(assignment.unlockedAt)} · Échéance le ${formatAdminDate(assignment.deadlineAt)}`;
+                const submission = document.createElement('span');
+                submission.textContent = assignment.submittedAt
+                    ? `Reçu le ${formatAdminDate(assignment.submittedAt)}`
+                    : assignment.lateAttemptAt
+                        ? `Tentative hors délai le ${formatAdminDate(assignment.lateAttemptAt)}`
+                        : 'Aucun envoi reçu';
+                const late = document.createElement('span');
+                const expiredWithoutAttempt = assignment.status === 'refused'
+                    && assignment.refusalReason === 'deadline'
+                    && !assignment.submittedAt
+                    && !assignment.lateAttemptAt;
+                late.textContent = assignment.lateByMinutes > 0
+                    ? `Retard : ${assignment.lateByMinutes} min`
+                    : expiredWithoutAttempt
+                        ? 'Non envoyé avant la fin de la tolérance'
+                        : 'Retard : aucun';
+                const penalty = document.createElement('span');
+                penalty.textContent = assignment.penalty > 0
+                    ? `Pénalité : -${assignment.penalty} points de progression`
+                    : 'Pénalité : aucune';
+                const file = document.createElement('span');
+                const fileSize = Number.isFinite(assignment.size) ? ` · ${Math.ceil(assignment.size / 1024)} Ko` : '';
+                file.textContent = assignment.fileName
+                    ? `Fichier : ${assignment.fileName}${fileSize}`
+                    : assignment.lateAttemptAt
+                        ? 'Fichier : tentative refusée, fichier non conservé'
+                        : 'Fichier : aucun fichier reçu';
+                details.append(title, student, module, status, dates, submission, late, penalty, file);
+                const actions = document.createElement('div');
+                actions.className = 'actions';
+                if (assignment.fileUrl && assignment.studentAssignmentId) {
+                    const download = document.createElement('button');
+                    download.type = 'button';
+                    download.className = 'secondary';
+                    download.dataset.downloadStudentAssignment = assignment.studentAssignmentId;
+                    download.textContent = 'Télécharger';
+                    actions.appendChild(download);
+                }
+                row.append(details, actions);
+                studentAssignmentsList.appendChild(row);
+            });
+            if (assignments.length && timedAssignments.length) {
+                const heading = document.createElement('h3');
+                heading.textContent = 'Autres devoirs reçus';
+                studentAssignmentsList.appendChild(heading);
             }
             assignments.forEach((assignment) => {
                 const assignmentStatus = assignment.status || 'en_attente';
@@ -3231,21 +3357,73 @@
         async function loadStudentAssignments() {
             studentAssignmentsList.replaceChildren();
             try {
-                const courseId = encodeURIComponent(homeworkCourseInput.value);
-                const data = await adminRequest(`/admin/student-assignments?courseId=${courseId}`, { method: 'GET' });
-                renderStudentAssignments(data.assignments);
+                const query = new URLSearchParams({
+                    courseId: homeworkCourseInput.value,
+                    page: String(studentAssignmentsPage),
+                    limit: String(studentAssignmentsPageSize)
+                });
+                if (studentAssignmentsStatusInput.value) {
+                    query.set('status', studentAssignmentsStatusInput.value);
+                }
+                const data = await adminRequest(`/admin/student-assignments?${query.toString()}`, { method: 'GET' });
+                const timedAssignments = Array.isArray(data.timedAssignments) ? data.timedAssignments : [];
+                const assignments = Array.isArray(data.assignments) ? data.assignments : [];
+                const pagination = data.pagination || {};
+                const pages = Math.max(
+                    1,
+                    Number(pagination.pages) || 1,
+                    Number(pagination.legacyPages) || 1
+                );
+                if (Number(pagination.page) > pages) {
+                    studentAssignmentsPage = pages;
+                    await loadStudentAssignments();
+                    return;
+                }
+                studentAssignmentsPages = pages;
+                studentAssignmentsPage = Number(pagination.page) || studentAssignmentsPage;
+                studentAssignmentsPageStatus.textContent = `Page ${studentAssignmentsPage} sur ${studentAssignmentsPages} · ${Number(pagination.timedTotal) || 0} devoir(s) chronométré(s)`;
+                previousStudentAssignmentsPageButton.disabled = studentAssignmentsPage <= 1;
+                nextStudentAssignmentsPageButton.disabled = studentAssignmentsPage >= studentAssignmentsPages;
+                renderStudentAssignments(assignments, timedAssignments);
                 studentAssignmentsNotice.hidden = true;
             } catch (error) {
+                studentAssignmentsPageStatus.textContent = 'Pagination indisponible';
+                previousStudentAssignmentsPageButton.disabled = true;
+                nextStudentAssignmentsPageButton.disabled = true;
                 showNotice(studentAssignmentsNotice, error.message, true);
             }
         }
 
+        function syncHomeworkDurationFields() {
+            const durationChoice = homeworkDurationInput.value;
+            const isCustom = durationChoice === 'custom';
+            homeworkCustomDurationField.hidden = !isCustom;
+            homeworkCustomDurationInput.disabled = !isCustom;
+            homeworkCustomDurationInput.required = isCustom;
+            homeworkDueAtInput.required = durationChoice === 'none';
+        }
+
         async function scheduleCourseHomework(event) {
             event.preventDefault();
-            const localDeadline = document.getElementById('homeworkDueAt').value;
-            const dueAt = new Date(localDeadline);
-            if (!localDeadline || !Number.isFinite(dueAt.getTime()) || dueAt.getTime() <= Date.now()) {
-                showNotice(courseHomeworkNotice, 'Choisissez une date limite future.', true);
+            const durationChoice = homeworkDurationInput.value;
+            const durationHours = durationChoice === 'none'
+                ? null
+                : durationChoice === 'custom'
+                    ? Number(homeworkCustomDurationInput.value)
+                    : Number(durationChoice);
+            if (durationHours !== null && (!Number.isFinite(durationHours) || durationHours <= 0)) {
+                showNotice(courseHomeworkNotice, 'Saisissez une durée personnalisée supérieure à zéro.', true);
+                return;
+            }
+            const localDeadline = homeworkDueAtInput.value;
+            const dueAtDate = localDeadline ? new Date(localDeadline) : null;
+            if (localDeadline && !Number.isFinite(dueAtDate.getTime())) {
+                showNotice(courseHomeworkNotice, 'La date de référence est invalide.', true);
+                return;
+            }
+            if (durationHours === null
+                && (!dueAtDate || dueAtDate.getTime() <= Date.now())) {
+                showNotice(courseHomeworkNotice, 'Choisissez une date de référence future pour un devoir sans limite.', true);
                 return;
             }
             const submitButton = courseHomeworkForm.querySelector('button[type="submit"]');
@@ -3259,13 +3437,17 @@
                         moduleId: homeworkModuleInput.value,
                         title: document.getElementById('homeworkTitle').value.trim(),
                         instructions: document.getElementById('homeworkInstructions').value.trim(),
-                        dueAt: dueAt.toISOString()
+                        durationHours,
+                        dueAt: dueAtDate ? dueAtDate.toISOString() : null
                     })
                 });
                 showNotice(courseHomeworkNotice, data.message, false);
                 document.getElementById('homeworkTitle').value = '';
                 document.getElementById('homeworkInstructions').value = '';
-                document.getElementById('homeworkDueAt').value = '';
+                homeworkDueAtInput.value = '';
+                homeworkCustomDurationInput.value = '';
+                homeworkDurationInput.value = '24';
+                syncHomeworkDurationFields();
                 await loadCourseAssignments();
             } catch (error) {
                 showNotice(courseHomeworkNotice, error.message, true);
@@ -5041,10 +5223,29 @@
         document.getElementById('refreshCourseDocuments').addEventListener('click', loadCourseDocuments);
         courseSyllabusForm.addEventListener('submit', uploadCourseSyllabus);
         document.getElementById('refreshCourseSyllabi').addEventListener('click', loadCourseSyllabi);
+        syncHomeworkDurationFields();
+        homeworkDurationInput.addEventListener('change', syncHomeworkDurationFields);
         courseHomeworkForm.addEventListener('submit', scheduleCourseHomework);
         homeworkCourseInput.addEventListener('change', function() {
             loadCourseAssignments();
+            studentAssignmentsPage = 1;
             loadStudentAssignments();
+        });
+        studentAssignmentsStatusInput.addEventListener('change', function() {
+            studentAssignmentsPage = 1;
+            loadStudentAssignments();
+        });
+        previousStudentAssignmentsPageButton.addEventListener('click', function() {
+            if (studentAssignmentsPage > 1) {
+                studentAssignmentsPage -= 1;
+                loadStudentAssignments();
+            }
+        });
+        nextStudentAssignmentsPageButton.addEventListener('click', function() {
+            if (studentAssignmentsPage < studentAssignmentsPages) {
+                studentAssignmentsPage += 1;
+                loadStudentAssignments();
+            }
         });
         document.getElementById('refreshCourseHomework').addEventListener('click', loadCourseAssignments);
         document.getElementById('refreshStudentAssignments').addEventListener('click', loadStudentAssignments);
