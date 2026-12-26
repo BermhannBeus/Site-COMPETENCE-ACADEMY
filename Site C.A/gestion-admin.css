@@ -2472,9 +2472,9 @@ body {
 
 .admin-sidebar .logo {
     display: flex;
-    flex: 0 0 86px;
-    width: 86px;
-    height: 86px;
+    flex: 0 0 120px;
+    width: 120px;
+    height: 120px;
     align-items: center;
     justify-content: center;
     border-radius: 50%;
@@ -2482,9 +2482,9 @@ body {
 
 .admin-sidebar .logo img {
     display: block;
-    flex: 0 0 86px;
-    width: 86px;
-    height: 86px;
+    flex: 0 0 120px;
+    width: 120px;
+    height: 120px;
     flex-shrink: 0;
     border-radius: 50%;
     object-fit: contain;
