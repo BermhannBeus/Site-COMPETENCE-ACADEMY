@@ -928,3 +928,128 @@ button { cursor: pointer; }
 @media (max-width: 620px) {
     .admin-main .admin-live-course-options { grid-template-columns: minmax(0, 1fr); }
 }
+
+html,
+body {
+    min-width: 0;
+    overflow-x: clip;
+}
+
+.admin-app,
+.admin-main,
+.admin-content,
+.admin-tabpanel {
+    min-width: 0;
+}
+
+.admin-sidebar {
+    max-height: 100vh;
+    max-height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.admin-tabs {
+    min-height: 0;
+}
+
+.sidebar-footer {
+    flex: 0 0 auto;
+}
+
+.dashboard-table-wrap {
+    max-width: 100%;
+    overscroll-behavior-x: contain;
+}
+
+.dashboard-table {
+    max-width: none;
+}
+
+.admin-main .notice {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+}
+
+.admin-session-notice > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.admin-modal {
+    max-height: min(90vh, 700px);
+    max-height: min(90dvh, 700px);
+}
+
+@media (max-width: 899px) {
+    .admin-main .topbar {
+        flex-wrap: wrap;
+    }
+
+    .admin-sidebar,
+    .admin-app.is-collapsed .admin-sidebar {
+        height: 100vh;
+        height: 100dvh;
+        max-width: 100vw;
+    }
+
+    .theme-notice:not([hidden]) {
+        flex: 1 1 100%;
+        min-width: 0;
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
+
+    .admin-session-notice:not([hidden]) {
+        flex-basis: 100%;
+        max-width: 100%;
+    }
+}
+
+@media (max-width: 620px) {
+    .admin-main .topbar {
+        align-items: center;
+    }
+
+    .topbar-spacer {
+        display: none;
+    }
+
+    .topbar-heading {
+        flex: 1 1 0;
+    }
+
+    .admin-main .topbar > button {
+        flex: 0 0 auto;
+    }
+
+    .admin-main .section-heading,
+    .admin-main .dashboard-card-heading,
+    .admin-main .dashboard-dialog-heading {
+        min-width: 0;
+        flex-wrap: wrap;
+    }
+
+    .admin-main .panel,
+    .admin-main .quiz-question-card,
+    .admin-main .result-record,
+    .admin-main .admin-live-course-select {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .admin-modal {
+        width: min(100vw - 20px, 600px);
+        width: min(100dvw - 20px, 600px);
+    }
+}
+
+@media (max-width: 380px) {
+    .theme-notice:not([hidden]) {
+        position: static;
+        inset: auto;
+        width: 100%;
+        max-width: 100%;
+    }
+}
