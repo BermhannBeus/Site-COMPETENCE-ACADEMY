@@ -945,6 +945,7 @@ body {
 .admin-sidebar {
     max-height: 100vh;
     max-height: 100dvh;
+    overflow-x: hidden;
     overflow-y: auto;
     overscroll-behavior-y: contain;
 }
@@ -1051,5 +1052,94 @@ body {
         inset: auto;
         width: 100%;
         max-width: 100%;
+    }
+}
+
+.sidebar-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.sidebar-brand .brand-copy {
+    min-width: 0;
+}
+
+.admin-sidebar .logo {
+    display: flex;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+}
+
+.admin-sidebar .logo img {
+    display: block;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    object-fit: contain;
+}
+
+.sidebar-footer {
+    flex-shrink: 0;
+    margin-top: auto;
+}
+
+@media (max-width: 767px) {
+    .admin-sidebar,
+    .admin-app.is-collapsed .admin-sidebar {
+        display: flex;
+        height: 100vh;
+        height: 100dvh;
+        max-height: 100dvh;
+        flex-direction: column;
+        overflow-x: hidden;
+        overflow-y: auto;
+    }
+
+    .admin-main .topbar {
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .admin-main .topbar .sidebar-toggle { order: 0; }
+    .admin-main .topbar-heading { order: 1; flex: 1 1 0; min-width: 0; }
+    .admin-main .topbar .dashboard-refresh-toggle { order: 2; }
+    .admin-main .topbar .theme-toggle { order: 3; }
+    .admin-main .topbar-spacer { display: none; }
+
+    .admin-main .topbar:has(#dashboardLiveToggle:not([hidden]))::after {
+        order: 4;
+        flex: 0 0 100%;
+        height: 0;
+        content: "";
+    }
+
+    .admin-main .topbar #dashboardLiveToggle { order: 5; }
+    .admin-main .topbar #dashboardMonthlyVisitorLabel {
+        order: 6;
+        flex: 0 0 auto;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+    .admin-main .topbar #dashboardMonthlyVisitorBadge {
+        order: 7;
+        margin-left: 0;
+    }
+    .admin-main .topbar .theme-notice { order: 8; }
+    .admin-main .topbar .admin-session-notice { order: 9; }
+    .admin-main .topbar > button { flex: 0 0 auto; }
+
+    .topbar-heading h1 {
+        max-width: 100%;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: normal;
     }
 }
